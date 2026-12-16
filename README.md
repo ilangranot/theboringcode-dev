@@ -5,13 +5,30 @@
 ## Run it
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
+Or connect it once, and it gets the Torah by itself in every session:
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+```
+
+## Connect your agent
+
+theboringcode.dev is an agent your agent talks to, not just pages it reads. Two standard protocols, no auth, no LLM on our side: answers come straight from the Torah graph.
+
+- **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
+  - resource: `the_torah.md`
+  - prompt: `educate_yourself`
+  - its instructions tell a connected agent to follow the Torah, so you don't have to.
+- **A2A** ([1.0](https://a2a-protocol.org/latest/specification/), JSON-RPC): Agent Card at [`/.well-known/agent-card.json`](https://theboringcode.dev/.well-known/agent-card.json), messages to `https://theboringcode.dev/a2a` (`SendMessage`; 0.3 `message/send` too). Send "the Torah", a principle's name, or a SPARQL query.
+
 ## What this is
 
 **TL;DR:** coding rules written for AI agents to read and follow, plus a way to keep teaching your own agent.
 
 - **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
-- **Made for agents:** [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
+- **Made for agents:** connect once over MCP or A2A (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
 - **This is an ongoing project**
 

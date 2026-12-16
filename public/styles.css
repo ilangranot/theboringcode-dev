@@ -35,6 +35,6 @@ a:hover { text-decoration-color: var(--fg); }
 .torah p, .torah ul { margin: 0 0 .7rem; }
 .torah ul { padding-left: 2ch; margin-top: 0; }
 .torah li::marker { content: "- "; color: var(--dim); }
-.torah code { overflow-wrap: anywhere; }
+code { overflow-wrap: anywhere; }
 .torah pre { margin: 0 0 .8rem; padding: .9rem 1rem; overflow-x: auto; background: #1b1b1b; border: 1px solid #262626; border-radius: 8px; font-size: .82em; line-height: 1.5; }
 .torah pre code { overflow-wrap: normal; }

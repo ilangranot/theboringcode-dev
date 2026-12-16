@@ -16,6 +16,8 @@ If code should be only one thing, then it should be boring.
 
 Point your agent to theboringcode.dev
 
+Or connect it once: `claude mcp add --transport http theboringcode https://theboringcode.dev/mcp`
+
 ## The Torah
 
 The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
