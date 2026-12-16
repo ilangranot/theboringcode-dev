@@ -16,11 +16,14 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "marked": "^15.0.12",
     "rdf-validate-shacl": "^0.7.0",
     "wrangler": "^4.172.1"
   },
   "dependencies": {
-    "oxigraph": "^0.5.14"
+    "@modelcontextprotocol/server": "^2.4.0",
+    "oxigraph": "^0.5.14",
+    "zod": "^4.6.7"
   }
 }
