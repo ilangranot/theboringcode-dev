@@ -5,6 +5,7 @@
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 
 const APEX = "theboringcode.dev";
+const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
 const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
 export default {
@@ -24,8 +25,9 @@ export default {
     // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.
     const accept = request.headers.get("accept") || "";
     const wantsMarkdown = accept.includes("text/markdown") && !accept.includes("text/html");
-    if (wantsMarkdown && (url.pathname === "/" || url.pathname === "/index.html")) {
-      url.pathname = "/index.md";
+    const markdownTwinPathString = MARKDOWN_TWIN_PATH_DICT[url.pathname] || "/index.md";
+    if (wantsMarkdown && MARKDOWN_TWIN_PATH_DICT[url.pathname]) {
+      url.pathname = markdownTwinPathString;
     }
 
     const res = await env.ASSETS.fetch(new Request(url, request));
@@ -33,7 +35,7 @@ export default {
     if (!ext || !res.ok) {
       if (res.headers.get("content-type")?.startsWith("text/html")) {
         const out = new Response(res.body, res);
-        out.headers.append("Link", '</index.md>; rel="alternate"; type="text/markdown"');
+        out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
         out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
         out.headers.set("Vary", "Accept");
         return getHtmlResponseWithGoogleTag(out, env);

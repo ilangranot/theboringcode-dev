@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "node scripts/build.mjs && wrangler dev",
+    "dev": "node scripts/build.mjs && wrangler dev --local-upstream localhost:8787",
     "deploy": "node scripts/build.mjs && wrangler deploy",
     "logos": "python3 brand/make_logos.py",
     "build": "node scripts/build.mjs",

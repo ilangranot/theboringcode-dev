@@ -20,6 +20,8 @@ Point your agent to theboringcode.dev
 
 The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
 
+As a graph: [theboringcode.dev/graph](https://theboringcode.dev/graph.md)
+
 ## GitHub
 
 [github.com/ilangranot/theboringcode-dev](https://github.com/ilangranot/theboringcode-dev)

@@ -7,6 +7,7 @@
 <meta name="description" content="Query and explore the Torah as an RDF graph with SPARQL.">
 <link rel="canonical" href="https://theboringcode.dev/graph">
 <link rel="icon" href="/favicon.ico">
+<link rel="alternate" type="text/markdown" href="/graph.md" title="Markdown">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@matdata/yasgui@6.18.0/build/yasgui.min.css">
@@ -25,10 +26,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@matdata/yasgui-graph-plugin@1.8.0/dist/yasgui-graph-plugin.min.js"></script>
 <script>
   const TORAH_QUERY_STRING = `PREFIX t: <https://theboringcode.dev/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
 # Every principle of the Torah with its rules, statements and examples
-CONSTRUCT { ?block t:partOf ?principle . ?principle t:title ?title . }
-WHERE { ?principle a t:Principle ; t:title ?title . ?block t:partOf ?principle . }`;
+CONSTRUCT { ?block t:partOf ?principle ; rdfs:label ?blockLabel . ?principle rdfs:label ?title . }
+WHERE { ?principle a t:Principle ; t:title ?title . ?block t:partOf ?principle ; rdfs:label ?blockLabel . }`;
   Yasgui.Yasqe.defaults.value = TORAH_QUERY_STRING;
   const yasgui = new Yasgui(document.getElementById("yasgui"), {
     requestConfig: { endpoint: `${location.origin}/sparql`, method: "POST" },
