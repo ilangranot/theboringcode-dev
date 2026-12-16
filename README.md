@@ -4,6 +4,15 @@
 
 Point your agent to [theboringcode.dev](https://theboringcode.dev/llms.txt)
 
+## What this is
+
+**TL;DR:** coding rules written for AI agents to read and follow, plus a way to keep teaching your own agent.
+
+- **The Torah:** five short rules for boring code: educate yourself, naming, minimal LOC, structure, docs.
+- **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
+- **Made for agents:** [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
+- **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
+
 ## The Torah
 
 - [00_educate_yourself.md](content/the_torah/00_educate_yourself.md)
