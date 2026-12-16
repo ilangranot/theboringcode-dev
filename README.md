@@ -2,7 +2,9 @@
 
 > If code should be only one thing, then it should be boring.
 
-Point your agent to [theboringcode.dev](https://theboringcode.dev/llms.txt)
+
+## Run it
+Just tell your agent "go to the [theboringcode.dev]"(https://theboringcode.dev/llms.txt)
 
 ## What this is
 
@@ -23,16 +25,6 @@ Point your agent to [theboringcode.dev](https://theboringcode.dev/llms.txt)
 - [04_docs.md](content/the_torah/04_docs.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
-
-## Run it
-
-```sh
-npm install
-npm run dev      # build + local server
-npm run deploy   # build + deploy to Cloudflare Workers
-```
-
-`content/` is the source; `scripts/build.mjs` builds it into `public/`; `src/index.js` is the Worker. Logos: `npm run logos` (`brand/make_logos.py`).
 
 ## Studies & tests
 
