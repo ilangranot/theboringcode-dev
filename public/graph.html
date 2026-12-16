@@ -18,7 +18,7 @@
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section>
     <p class="cmd"><span class="p">&gt;</span> sparql the_torah</p>
-    <p>The Torah as a graph. Drag, zoom, or edit the query and run it. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
+    <p>The Torah as a graph. Hover a node to read it; drag, zoom, or edit the query and run it. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
     <div id="yasgui"></div>
   </section>
 </main>
@@ -28,9 +28,16 @@
   const TORAH_QUERY_STRING = `PREFIX t: <https://theboringcode.dev/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-# Every principle of the Torah with its rules, statements and examples
-CONSTRUCT { ?block t:partOf ?principle ; rdfs:label ?blockLabel . ?principle rdfs:label ?title . }
-WHERE { ?principle a t:Principle ; t:title ?title . ?block t:partOf ?principle ; rdfs:label ?blockLabel . }`;
+# Every principle of the Torah with its rules, statements and examples (hover a node for its text)
+CONSTRUCT { ?block t:partOf ?principle ; rdfs:label ?blockLabel ; rdfs:comment ?description . ?principle rdfs:label ?title . }
+WHERE {
+  ?principle a t:Principle ; t:title ?title .
+  ?block t:partOf ?principle ; rdfs:label ?blockLabel .
+  OPTIONAL { ?block t:text ?text } OPTIONAL { ?block t:code ?code }
+  BIND(COALESCE(?text, ?code) AS ?description)
+}`;
+  const GRAPH_SETTINGS_KEY_STRING = "yasgui-graph-plugin-settings";
+  if (!localStorage.getItem(GRAPH_SETTINGS_KEY_STRING)) localStorage.setItem(GRAPH_SETTINGS_KEY_STRING, JSON.stringify({ compactMode: true }));
   Yasgui.Yasqe.defaults.value = TORAH_QUERY_STRING;
   const yasgui = new Yasgui(document.getElementById("yasgui"), {
     requestConfig: { endpoint: `${location.origin}/sparql`, method: "POST" },
