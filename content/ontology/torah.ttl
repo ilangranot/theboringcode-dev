@@ -198,4 +198,4 @@ t:docs-2 a t:Statement ;
 t:docs-3 a t:Statement ;
   t:partOf t:docs ;
   t:order 3 ;
-  t:text "For humans (READMEs, PRs, replies): always TL;DR first. Don't BS, ever." .
+  t:text "For humans (READMEs, PRs, replies): always TL;DR first, and always think what's in it for them. Don't BS, ever." .
