@@ -1,7 +1,9 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, everything else from ./public.
+// serve Markdown to agents that ask for it, SPARQL at /sparql, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
+
 const APEX = "theboringcode.dev";
 const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
@@ -13,6 +15,10 @@ export default {
       url.hostname = APEX;
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname === "/sparql") {
+      ctx.waitUntil(sendAgentFetchEvent(request, url, env));
+      return getSparqlResponse(request, env);
     }
 
     // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.

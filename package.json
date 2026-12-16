@@ -17,8 +17,10 @@
   "type": "commonjs",
   "devDependencies": {
     "marked": "^15.0.12",
-    "oxigraph": "^0.5.14",
     "rdf-validate-shacl": "^0.7.0",
     "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "oxigraph": "^0.5.14"
   }
 }

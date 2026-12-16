@@ -26,7 +26,7 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 
-As a graph: [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
+As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
 
 ## Studies & tests
 
