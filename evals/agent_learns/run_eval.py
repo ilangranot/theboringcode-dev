@@ -30,7 +30,7 @@ def run_eval(run_count: int, model_string: str) -> Path:
         Path of the batch folder holding each run and report.md.
     """
     batch_dir_path = RUNS_DIR_PATH / datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    task_string = (EVAL_DIR_PATH / "task_unpaid_invoices.md").read_text()
+    task_string = (EVAL_DIR_PATH / "test_task_unpaid_invoices.md").read_text()
     result_list = []
     for condition_string in CONDITION_LIST:
         for run_index in range(1, run_count + 1):

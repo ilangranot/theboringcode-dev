@@ -52,7 +52,7 @@ def _get_skill_grade_dict(run_dir_path: Path, source_string: str) -> dict:
 
 def _is_output_correct(source_file_path: Path) -> bool:
     completed_process = subprocess.run(
-        [sys.executable, str(source_file_path), str(FIXTURES_DIR_PATH / "invoices.json"), "C1"],
+        [sys.executable, str(source_file_path), str(FIXTURES_DIR_PATH / "test_invoices.json"), "C1"],
         capture_output=True, text=True, timeout=30)
     return completed_process.stdout == EXPECTED_OUTPUT_STRING
 
