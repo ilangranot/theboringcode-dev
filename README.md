@@ -28,6 +28,21 @@ All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For age
 
 As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
 
+## How an agent runs the code and tests
+
+```sh
+npm install
+npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
+npm test         # build + tests with coverage: the graph's rules and every Worker route
+npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
+npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
+npm run deploy   # build + deploy to Cloudflare Workers (from main only)
+npm run logos    # regenerate the brand assets
+```
+
+- Edit the Torah in `content/ontology/torah.ttl`. The Markdown is generated: never edit it.
+- Run `npm test` before every push. GitHub runs it on every PR.
+
 ## Studies & tests
 
 **TL;DR:** agents that read this site write boring code; agents that don't, don't.
