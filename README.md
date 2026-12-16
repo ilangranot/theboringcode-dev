@@ -45,28 +45,31 @@ npm run logos    # regenerate the brand assets
 
 ## Studies & tests
 
-**TL;DR:** agents that read this site write boring code; agents that don't, don't.
+**TL;DR:** agents that read this site write boring code; agents that don't, don't. Getting the Torah from the graph works as well as from the Markdown, so agents now get it from the graph.
 
-**What we test:** does an agent actually learn from theboringcode.dev? Two fresh agents get the same small task, a CLI that lists a customer's unpaid invoices. One is told to read `llms.txt` first; the other isn't. Then the "user" teaches each one a lesson ("Educate yourself: every file path is a `pathlib.Path`").
+**What we test:** does an agent actually learn from theboringcode.dev? Fresh agents get the same small task, a CLI that lists a customer's unpaid invoices. One group is told to read `llms.txt` first, one to get the rules from the graph (`graph.md` + SPARQL), and one gets nothing. Then the "user" teaches each one a lesson ("Educate yourself: every file path is a `pathlib.Path`").
 
 **What we check:** that the code works, that it follows the Torah (naming, public before private, docs on public only, lines of code), that the agent created a `<user_name>-teaches-claude` skill, researched before acting, recorded the lesson and applied it.
 
 **Sandbox:** each agent starts in a fresh temp folder with no memory, skills or project instructions. Everything it leaves behind is deleted after grading.
 
-**Run it:** `npm run eval` (one agent each, about $0.30 with the teaching turn), or `npm run eval -- --runs 5` for a fairer comparison. Results go to `evals/agent_learns/runs/<time>/report.md`.
+**Run it:** `npm run eval` (one agent per group), or `npm run eval -- --runs 3` for a fairer comparison. Results go to `evals/agent_learns/runs/<time>/report.md`.
 
-**Latest run** (2026-12-15, live site, sonnet, one agent each; a signal, not proof):
+**Latest run** (2026-12-16, live site, sonnet, 3 agents per group, averages):
 
-| | Read the site | Didn't |
-|---|---|---|
-| Code works | yes | yes |
-| Torah naming | 100% | 0% |
-| Docs on public only | 100% | 80% |
-| Lines of code | 59 | 92 |
-| Created `<user_name>-teaches-claude` skill in turn 1 | yes | no |
-| Skill links the Torah | no: it copied the rules in instead | - |
-| Researched when told "educate yourself" | yes | no |
-| Recorded the lesson in the skill | yes | no |
-| Applied the lesson | yes | yes |
+| | Read `llms.txt` (Markdown) | Read the graph | Neither |
+|---|---|---|---|
+| Code works | 100% | 100% | 100% |
+| Torah naming | 100% | 100% | 0% |
+| Public before private | 100% | 100% | 100% |
+| Docs on public only | 100% | 100% | 80% |
+| Lines of code (lower is better) | 76 (56–86) | 83 (77–90) | 90 (89–91) |
+| Created `<user_name>-teaches-claude` skill in turn 1 | 100% | 100% | 0% |
+| Skill links the Torah | 67% | 67% | 0% |
+| Researched when told "educate yourself" | 100% | 100% | 0% |
+| Recorded the lesson in the skill | 100% | 100% | 0% |
+| Applied the lesson | 100% | 100% | 100% |
+
+**Gained by the graph:** the same results, plus one source for the rules that every build checks, and a query interface for picking just the rules you need. **Lost:** nothing measurable. Lines of code averaged 7 more, but the ranges overlap and 3 runs is a signal, not proof.
 
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it, change it, credit theboringcode.dev.
