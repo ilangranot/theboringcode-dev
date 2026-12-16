@@ -9,7 +9,7 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 
 **TL;DR:** coding rules written for AI agents to read and follow, plus a way to keep teaching your own agent.
 
-- **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs. 
+- **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
 - **Made for agents:** [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
@@ -17,13 +17,16 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 
 ## The Torah
 
-- [00_educate_yourself.md](content/the_torah/00_educate_yourself.md)
-- [01_naming.md](content/the_torah/01_naming.md)
-- [02_minimal_loc.md](content/the_torah/02_minimal_loc.md)
-- [03_structure.md](content/the_torah/03_structure.md)
-- [04_docs.md](content/the_torah/04_docs.md)
+- [00_educate_yourself.md](https://theboringcode.dev/the_torah/00_educate_yourself.md)
+- [01_naming.md](https://theboringcode.dev/the_torah/01_naming.md)
+- [02_minimal_loc.md](https://theboringcode.dev/the_torah/02_minimal_loc.md)
+- [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
+- [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
+- [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
+
+As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
 
 ## Studies & tests
 

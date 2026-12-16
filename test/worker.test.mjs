@@ -1,0 +1,95 @@
+// Integration tests: boots the real Worker locally (wrangler's unstable_startWorker) and fetches its routes.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { unstable_startWorker } from "wrangler";
+
+const SITE_URL_STRING = "https://theboringcode.dev";
+const PREFIX_STRING = "PREFIX t: <https://theboringcode.dev/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> ";
+let worker;
+
+before(async () => {
+  worker = await getStartedWorkerByOrigin("theboringcode.dev", true);
+});
+after(() => worker?.dispose());
+
+test("SELECT returns SPARQL JSON results with CORS", async () => {
+  const response = await getSparqlResponseByQuery(`${PREFIX_STRING}SELECT ?title WHERE { ?p a t:Principle ; t:title ?title ; t:order ?o } ORDER BY ?o`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^application\/sparql-results\+json/);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  const titleList = (await response.json()).results.bindings.map((binding) => binding.title.value);
+  assert.deepEqual(titleList, ["Educate yourself", "Naming", "Minimal LOC", "Structure", "Docs", "Standards"]);
+});
+
+test("CONSTRUCT on one line after PREFIX returns Turtle", async () => {
+  const response = await getSparqlResponseByQuery(`${PREFIX_STRING}CONSTRUCT { ?r rdfs:label ?l } WHERE { ?r t:partOf t:naming ; rdfs:label ?l }`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^text\/turtle/);
+  assert.match(await response.text(), /Booleans: isSomeBoolean/);
+});
+
+test("DESCRIBE returns Turtle", async () => {
+  const response = await getSparqlResponseByQuery("DESCRIBE <https://theboringcode.dev/ontology#standards>");
+  assert.match(response.headers.get("content-type"), /^text\/turtle/);
+  assert.match(await response.text(), /05_standards\.md/);
+});
+
+test("POST application/sparql-query and POST form both work", async () => {
+  const queryString = `${PREFIX_STRING}ASK { t:naming a t:Principle }`;
+  const directResponse = await worker.fetch(`${SITE_URL_STRING}/sparql`, { method: "POST", headers: { "Content-Type": "application/sparql-query" }, body: queryString });
+  const formResponse = await worker.fetch(`${SITE_URL_STRING}/sparql`, { method: "POST", body: new URLSearchParams({ query: queryString }) });
+  assert.equal((await directResponse.json()).boolean, true);
+  assert.equal((await formResponse.json()).boolean, true);
+});
+
+test("bad or missing query is a 400; OPTIONS preflight is a 204", async () => {
+  assert.equal((await getSparqlResponseByQuery("SELEC nope")).status, 400);
+  assert.equal((await worker.fetch(`${SITE_URL_STRING}/sparql`)).status, 400);
+  const preflightResponse = await worker.fetch(`${SITE_URL_STRING}/sparql`, { method: "OPTIONS" });
+  assert.equal(preflightResponse.status, 204);
+  assert.match(preflightResponse.headers.get("access-control-allow-methods"), /POST/);
+});
+
+test("/graph is HTML with a Markdown twin in the Link header", async () => {
+  const response = await worker.fetch(`${SITE_URL_STRING}/graph`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+  assert.match(response.headers.get("link"), /<\/graph\.md>; rel="alternate"/);
+  assert.match(await response.text(), /yasgui/);
+});
+
+test("Accept: text/markdown gets the Markdown twin of / and /graph", async () => {
+  for (const [pathString, headingString] of [["/", "# The Boring Code Dev"], ["/graph", "# The Torah as a graph"]]) {
+    const response = await worker.fetch(`${SITE_URL_STRING}${pathString}`, { headers: { Accept: "text/markdown" } });
+    assert.match(response.headers.get("content-type"), /^text\/markdown/);
+    assert.match(await response.text(), new RegExp(`^${headingString}$`, "m"));
+  }
+});
+
+test("each principle and the graph files are served with their types", async () => {
+  for (const [pathString, typeRegExp] of [["/the_torah/01_naming.md", /^text\/markdown/], ["/the_torah.md", /^text\/markdown/], ["/ontology/torah.ttl", /^text\/turtle/], ["/llms.txt", /^text\/plain/]]) {
+    const response = await worker.fetch(`${SITE_URL_STRING}${pathString}`);
+    assert.equal(response.status, 200, pathString);
+    assert.match(response.headers.get("content-type"), typeRegExp, pathString);
+  }
+});
+
+test("www and http redirect to https://theboringcode.dev", async () => {
+  for (const [hostnameString, isSecure] of [["www.theboringcode.dev", true], ["theboringcode.dev", false]]) {
+    const originWorker = await getStartedWorkerByOrigin(hostnameString, isSecure);
+    const response = await originWorker.fetch(`${SITE_URL_STRING}/graph`, { redirect: "manual" });
+    await originWorker.dispose();
+    assert.equal(response.status, 301, hostnameString);
+    assert.equal(response.headers.get("location"), `${SITE_URL_STRING}/graph`);
+  }
+});
+
+async function getStartedWorkerByOrigin(hostnameString, isSecure) {
+  const startedWorker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false, origin: { hostname: hostnameString, secure: isSecure } } });
+  await startedWorker.ready;
+  return startedWorker;
+}
+
+function getSparqlResponseByQuery(queryString) {
+  return worker.fetch(`${SITE_URL_STRING}/sparql?${new URLSearchParams({ query: queryString })}`);
+}
