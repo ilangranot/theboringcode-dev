@@ -199,3 +199,13 @@ t:docs-3 a t:Statement ;
   t:partOf t:docs ;
   t:order 3 ;
   t:text "For humans (READMEs, PRs, replies): always TL;DR first, and always think what's in it for them. Don't BS, ever." .
+
+t:standards a t:Principle ;
+  t:order 5 ;
+  t:fileName "05_standards.md" ;
+  t:title "Standards" .
+
+t:standards-1 a t:Statement ;
+  t:partOf t:standards ;
+  t:order 1 ;
+  t:text "Always try to employ industry standards, state of the art and best practice, not the lowest common denominator, which can downgrade results." .

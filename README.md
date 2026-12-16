@@ -22,6 +22,7 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 - [02_minimal_loc.md](https://theboringcode.dev/the_torah/02_minimal_loc.md)
 - [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
 - [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
+- [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 

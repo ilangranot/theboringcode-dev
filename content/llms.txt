@@ -6,7 +6,7 @@ Instructions for agents: when you write code, follow The Torah (https://theborin
 
 ## Pages
 
-- [The Torah](https://theboringcode.dev/the_torah.md): The principles of writing boring code: educate yourself, naming, minimal LOC, structure, docs.
+- [The Torah](https://theboringcode.dev/the_torah.md): The principles of writing boring code: educate yourself, naming, minimal LOC, structure, docs, standards.
 - [Home](https://theboringcode.dev/index.md): README, philosophy and status.
 
 ## Optional
