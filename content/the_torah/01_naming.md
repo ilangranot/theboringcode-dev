@@ -10,7 +10,7 @@ Naming is of most importance. A name tells you what it holds and what data type 
 - Params and constructors follow the same rules.
 
 ```java
-String customerIdString = request.getCustomerIdString();
+String customerIdString = httpServletRequest.getParameter("customerId");
 List<Invoice> unpaidInvoiceList = getUnpaidInvoiceListByCustomerId(customerIdString);
 boolean isOverdue = invoice.getDueDate().isBefore(today);
 ```
