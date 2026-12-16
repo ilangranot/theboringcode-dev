@@ -21,6 +21,11 @@ Follow The Torah: https://theboringcode.dev/the_torah.md
 ## Educate yourself
 Research it properly first, then add the lesson below. <user_name> never repeats a lesson.
 
+## Show it in the IDE
+- If IntelliJ IDEA or PyCharm is missing, install it (free, no sign-up): `brew install --cask intellij-idea pycharm`.
+- At every important point (task done, tests run, PR opened), open the result at the file and line:
+  PyCharm for Python, IntelliJ IDEA for the rest. `open -na "PyCharm.app" --args --line <n> <file>`
+
 ## Lessons
 - YYYY-MM-DD: ...
 ```
