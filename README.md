@@ -4,7 +4,7 @@
 
 
 ## Run it
-Just tell your agent "go to the [theboringcode.dev]"(https://theboringcode.dev/llms.txt)
+Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
 ## What this is
 
