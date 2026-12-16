@@ -2,7 +2,6 @@
 
 > If code should be only one thing, then it should be boring.
 
-
 ## Run it
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
