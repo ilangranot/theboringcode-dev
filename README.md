@@ -2,9 +2,8 @@
 
 > If code should be only one thing, then it should be boring.
 
-
 ## Run it
-Just tell your agent "go to the [theboringcode.dev]"(https://theboringcode.dev/llms.txt)
+Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
 ## What this is
 
@@ -38,15 +37,18 @@ All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For age
 
 **Run it:** `npm run eval` (one agent each, about $0.30 with the teaching turn), or `npm run eval -- --runs 5` for a fairer comparison. Results go to `evals/agent_learns/runs/<time>/report.md`.
 
-**Latest run** (2026-12-15, sonnet, one agent each; a signal, not proof):
+**Latest run** (2026-12-15, live site, sonnet, one agent each; a signal, not proof):
 
 | | Read the site | Didn't |
 |---|---|---|
 | Code works | yes | yes |
 | Torah naming | 100% | 0% |
 | Docs on public only | 100% | 80% |
+| Lines of code | 59 | 92 |
+| Created `<user_name>-teaches-claude` skill in turn 1 | yes | no |
+| Skill links the Torah | no: it copied the rules in instead | - |
 | Researched when told "educate yourself" | yes | no |
+| Recorded the lesson in the skill | yes | no |
 | Applied the lesson | yes | yes |
-| Created the skill and recorded the lesson | tried; blocked by the test setup, now fixed | no |
 
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it, change it, credit theboringcode.dev.

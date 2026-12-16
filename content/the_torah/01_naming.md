@@ -8,6 +8,7 @@ Naming is of most importance. A name tells you what it holds and what data type 
 - Booleans are always `isSomeBoolean`, named on the positive side so they are usually false, or whichever way makes the branching flow smoothest.
 - Methods tell you what you get or set: `getSomeDataTypeList`, `setSomeDataTypeList`. Add `From`, `By`, etc. according to the params.
 - Params and constructors follow the same rules.
+- Test files and test data say so in their name: `test_invoices.json`, never just `invoices.json`.
 
 ```java
 String customerIdString = httpServletRequest.getParameter("customerId");
