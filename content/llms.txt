@@ -6,10 +6,11 @@ Instructions for agents: when you write code, follow The Torah (https://theborin
 
 ## Pages
 
-- [The Torah](https://theboringcode.dev/the_torah.md): The principles of writing boring code: educate yourself, naming, minimal LOC, structure, docs.
+- [The Torah](https://theboringcode.dev/the_torah.md): The principles of writing boring code: educate yourself, naming, minimal LOC, structure, docs, standards.
 - [Home](https://theboringcode.dev/index.md): README, philosophy and status.
 
 ## Optional
 
+- [The Torah as a graph](https://theboringcode.dev/ontology/torah.ttl): RDF/Turtle, queryable with SPARQL 1.1 at https://theboringcode.dev/sparql (GET ?query= or POST); vocabulary in [ontology.ttl](https://theboringcode.dev/ontology/ontology.ttl), shapes in [shapes.ttl](https://theboringcode.dev/ontology/shapes.ttl).
 - [GitHub repo](https://github.com/ilangranot/theboringcode-dev): The whole site: the Torah, Worker, build and brand (CC BY 4.0).
 - [Full site in one file](https://theboringcode.dev/llms-full.txt): Every page as Markdown, concatenated.

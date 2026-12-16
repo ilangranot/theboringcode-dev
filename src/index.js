@@ -1,9 +1,12 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, everything else from ./public.
+// serve Markdown to agents that ask for it, SPARQL at /sparql, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
-// (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+// and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
+
 const APEX = "theboringcode.dev";
-const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8" };
+const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
+const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
 export default {
   async fetch(request, env, ctx) {
@@ -14,20 +17,25 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
     }
+    if (url.pathname === "/sparql") {
+      ctx.waitUntil(sendAgentFetchEvent(request, url, env));
+      return getSparqlResponse(request, env);
+    }
 
     // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.
     const accept = request.headers.get("accept") || "";
     const wantsMarkdown = accept.includes("text/markdown") && !accept.includes("text/html");
-    if (wantsMarkdown && (url.pathname === "/" || url.pathname === "/index.html")) {
-      url.pathname = "/index.md";
+    const markdownTwinPathString = MARKDOWN_TWIN_PATH_DICT[url.pathname] || "/index.md";
+    if (wantsMarkdown && MARKDOWN_TWIN_PATH_DICT[url.pathname]) {
+      url.pathname = markdownTwinPathString;
     }
 
     const res = await env.ASSETS.fetch(new Request(url, request));
-    const ext = url.pathname.match(/\.(md|txt)$/)?.[0];
+    const ext = url.pathname.match(/\.(md|txt|ttl)$/)?.[0];
     if (!ext || !res.ok) {
       if (res.headers.get("content-type")?.startsWith("text/html")) {
         const out = new Response(res.body, res);
-        out.headers.append("Link", '</index.md>; rel="alternate"; type="text/markdown"');
+        out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
         out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
         out.headers.set("Vary", "Accept");
         return getHtmlResponseWithGoogleTag(out, env);
