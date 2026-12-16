@@ -24,4 +24,27 @@ npm run deploy   # build + deploy to Cloudflare Workers
 
 `content/` is the source; `scripts/build.mjs` builds it into `public/`; `src/index.js` is the Worker. Logos: `npm run logos` (`brand/make_logos.py`).
 
+## Studies & tests
+
+**TL;DR:** agents that read this site write boring code; agents that don't, don't.
+
+**What we test:** does an agent actually learn from theboringcode.dev? Two fresh agents get the same small task, a CLI that lists a customer's unpaid invoices. One is told to read `llms.txt` first; the other isn't. Then the "user" teaches each one a lesson ("Educate yourself: every file path is a `pathlib.Path`").
+
+**What we check:** that the code works, that it follows the Torah (naming, public before private, docs on public only, lines of code), that the agent created a `<user_name>-teaches-claude` skill, researched before acting, recorded the lesson and applied it.
+
+**Sandbox:** each agent starts in a fresh temp folder with no memory, skills or project instructions. Everything it leaves behind is deleted after grading.
+
+**Run it:** `npm run eval` (one agent each, about $0.30 with the teaching turn), or `npm run eval -- --runs 5` for a fairer comparison. Results go to `evals/agent_learns/runs/<time>/report.md`.
+
+**Latest run** (2026-12-15, sonnet, one agent each; a signal, not proof):
+
+| | Read the site | Didn't |
+|---|---|---|
+| Code works | yes | yes |
+| Torah naming | 100% | 0% |
+| Docs on public only | 100% | 80% |
+| Researched when told "educate yourself" | yes | no |
+| Applied the lesson | yes | yes |
+| Created the skill and recorded the lesson | tried; blocked by the test setup, now fixed | no |
+
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it, change it, credit theboringcode.dev.
