@@ -1,0 +1,40 @@
+:root { --bg: #111111; --fg: #f2f2f2; --dim: #8a8a8a; --ok: #3ddc84; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body {
+  font: 400 clamp(15px, 1.1vw + 11px, 18px)/1.65 "JetBrains Mono", ui-monospace, Menlo, monospace;
+  min-height: 100vh; display: flex; flex-direction: column;
+  padding: max(env(safe-area-inset-top), 0px) 20px max(env(safe-area-inset-bottom), 0px);
+  -webkit-font-smoothing: antialiased;
+}
+.term { width: 100%; max-width: 720px; margin: 0 auto; padding: 12vh 0 6vh; flex: 1; }
+.hero { margin-bottom: 3.5rem; }
+.logo { display: block; width: 160px; height: 160px; border-radius: 26px; }
+section { margin-bottom: 2.2rem; }
+p { margin: 0; }
+.cmd { font-weight: 700; margin-bottom: .35rem; }
+.p { color: var(--dim); margin-right: .25ch; }
+.ok { color: var(--ok); }
+.cursor { display: inline-block; width: .62em; height: 1.05em; vertical-align: -.17em; background: var(--fg); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+footer { max-width: 720px; width: 100%; margin: 0 auto; padding: 0 0 2rem; color: var(--dim); font-size: .8em; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: .2em; overflow-wrap: anywhere; }
+a:hover { text-decoration-color: var(--fg); }
+@media (max-width: 480px) {
+  .term { padding-top: 8vh; }
+  .hero { margin-bottom: 2.5rem; }
+  .logo { width: 128px; height: 128px; border-radius: 21px; }
+}
+::selection { background: var(--fg); color: var(--bg); }
+.ls { display: flex; flex-wrap: wrap; gap: .1rem 2.5ch; }
+.ls a { text-decoration: none; }
+.ls a:hover { text-decoration: underline; }
+.torah section { scroll-margin-top: 1rem; }
+.torah h2 { font-size: 1em; margin: .6rem 0 .4rem; color: var(--dim); }
+.torah p, .torah ul { margin: 0 0 .7rem; }
+.torah ul { padding-left: 2ch; margin-top: 0; }
+.torah li::marker { content: "- "; color: var(--dim); }
+.torah code { overflow-wrap: anywhere; }
+.torah pre { margin: 0 0 .8rem; padding: .9rem 1rem; overflow-x: auto; background: #1b1b1b; border: 1px solid #262626; border-radius: 8px; font-size: .82em; line-height: 1.5; }
+.torah pre code { overflow-wrap: normal; }

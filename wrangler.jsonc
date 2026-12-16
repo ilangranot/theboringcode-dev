@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "theboringcode-dev",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  "workers_dev": true,
+  // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
+  "vars": { "GA_MEASUREMENT_ID": "G-N7DZVYNWDN" },
+  "routes": [
+    { "pattern": "theboringcode.dev", "custom_domain": true },
+    { "pattern": "www.theboringcode.dev", "custom_domain": true }
+  ]
+}

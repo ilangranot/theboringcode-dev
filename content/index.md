@@ -1,0 +1,29 @@
+---
+title: The Boring Code Dev
+description: If code should be only one thing, then it should be boring.
+url: https://theboringcode.dev/
+---
+
+# The Boring Code Dev
+
+> If code should be only one thing, then it should be boring.
+
+## Philosophy
+
+If code should be only one thing, then it should be boring.
+
+## README
+
+Point your agent to theboringcode.dev
+
+## The Torah
+
+The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
+
+## GitHub
+
+[github.com/ilangranot/theboringcode-dev](https://github.com/ilangranot/theboringcode-dev)
+
+## Status
+
+Public. More soon.
