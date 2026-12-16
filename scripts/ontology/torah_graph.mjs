@@ -15,12 +15,23 @@ const ONTOLOGY_NAMESPACE_STRING = "https://theboringcode.dev/ontology#";
  */
 export async function getValidTorahStore() {
   const torahStore = getStoreFromFileNameList(["ontology.ttl", "torah.ttl"]);
+  await validateTorahStore(torahStore);
+  return torahStore;
+}
+
+/**
+ * Checks a Torah graph against shapes.ttl.
+ *
+ * @param {oxigraph.Store} torahStore the graph to check
+ * @return {Promise<void>} resolves if the graph conforms
+ * @throws {Error} listing each violation if it does not
+ */
+export async function validateTorahStore(torahStore) {
   const validationReport = await new SHACLValidator(getStoreFromFileNameList(["shapes.ttl"]).match()).validate(torahStore);
   if (!validationReport.conforms) {
     const messageList = validationReport.results.map((result) => `${result.focusNode.value} ${result.path?.value ?? ""}: ${result.message.map((message) => message.value).join(", ")}`);
     throw new Error(`Torah graph breaks shapes.ttl:\n${messageList.join("\n")}`);
   }
-  return torahStore;
 }
 
 /**
