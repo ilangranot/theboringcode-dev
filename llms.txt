@@ -11,4 +11,5 @@ Instructions for agents: when you write code, follow The Torah (https://theborin
 
 ## Optional
 
+- [GitHub repo](https://github.com/ilangranot/theboringcode-dev): The Torah and llms.txt as files.
 - [Full site in one file](https://theboringcode.dev/llms-full.txt): Every page as Markdown, concatenated.
