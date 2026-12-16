@@ -17,13 +17,15 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 
 ## The Torah
 
-- [00_educate_yourself.md](content/the_torah/00_educate_yourself.md)
-- [01_naming.md](content/the_torah/01_naming.md)
-- [02_minimal_loc.md](content/the_torah/02_minimal_loc.md)
-- [03_structure.md](content/the_torah/03_structure.md)
-- [04_docs.md](content/the_torah/04_docs.md)
+- [00_educate_yourself.md](https://theboringcode.dev/the_torah/00_educate_yourself.md)
+- [01_naming.md](https://theboringcode.dev/the_torah/01_naming.md)
+- [02_minimal_loc.md](https://theboringcode.dev/the_torah/02_minimal_loc.md)
+- [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
+- [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
+
+As a graph: [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
 
 ## Studies & tests
 

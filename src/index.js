@@ -1,9 +1,9 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
 // serve Markdown to agents that ask for it, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
-// (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+// and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 const APEX = "theboringcode.dev";
-const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8" };
+const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
 export default {
   async fetch(request, env, ctx) {
@@ -23,7 +23,7 @@ export default {
     }
 
     const res = await env.ASSETS.fetch(new Request(url, request));
-    const ext = url.pathname.match(/\.(md|txt)$/)?.[0];
+    const ext = url.pathname.match(/\.(md|txt|ttl)$/)?.[0];
     if (!ext || !res.ok) {
       if (res.headers.get("content-type")?.startsWith("text/html")) {
         const out = new Response(res.body, res);
