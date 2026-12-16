@@ -12,6 +12,18 @@ The Torah is an RDF graph. Explore it at https://theboringcode.dev/graph, or que
 - Vocabulary: [ontology.ttl](https://theboringcode.dev/ontology/ontology.ttl)
 - Shapes (SHACL): [shapes.ttl](https://theboringcode.dev/ontology/shapes.ttl)
 
+The whole Torah, every principle and every block in reading order (`?text` for statements and rules, `?code` for examples):
+
+```sparql
+PREFIX t: <https://theboringcode.dev/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?principle ?type ?label ?text ?language ?code WHERE {
+  ?p a t:Principle ; t:title ?principle ; t:order ?principleOrder .
+  ?block t:partOf ?p ; a ?type ; rdfs:label ?label ; t:order ?blockOrder .
+  OPTIONAL { ?block t:text ?text } OPTIONAL { ?block t:language ?language ; t:code ?code }
+} ORDER BY ?principleOrder ?blockOrder
+```
+
 Every rule of one principle:
 
 ```sparql

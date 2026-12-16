@@ -90,6 +90,23 @@ async function getStartedWorkerByOrigin(hostnameString, isSecure) {
   return startedWorker;
 }
 
+test("graph.md's whole-Torah query returns every block of every principle, in order", async () => {
+  const graphMarkdownString = await (await worker.fetch(`${SITE_URL_STRING}/graph.md`)).text();
+  const wholeTorahQueryString = graphMarkdownString.match(/```sparql\n([\s\S]*?)```/)[1];
+  const bindingList = (await (await getSparqlResponseByQuery(wholeTorahQueryString)).json()).results.bindings;
+  assert.equal(bindingList.length, 28);
+  assert.equal(bindingList[0].principle.value, "Educate yourself");
+  assert.equal(bindingList.at(-1).principle.value, "Standards");
+  bindingList.forEach((binding) => assert.ok(binding.text || binding.code, binding.label.value));
+});
+
+test("the /graph page's default query gives every block its text as rdfs:comment", async () => {
+  const graphHtmlString = await (await worker.fetch(`${SITE_URL_STRING}/graph`)).text();
+  const defaultQueryString = graphHtmlString.match(/TORAH_QUERY_STRING = `([\s\S]*?)`;/)[1];
+  const turtleString = await (await getSparqlResponseByQuery(defaultQueryString)).text();
+  assert.equal(turtleString.match(/rdf-schema#comment>/g).length, 28);
+});
+
 function getSparqlResponseByQuery(queryString) {
   return worker.fetch(`${SITE_URL_STRING}/sparql?${new URLSearchParams({ query: queryString })}`);
 }
