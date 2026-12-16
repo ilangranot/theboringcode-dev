@@ -13,3 +13,5 @@ Point your agent to [theboringcode.dev](https://theboringcode.dev/llms.txt)
 - [04_docs.md](the_torah/04_docs.md)
 
 All in one file: [the_torah.md](the_torah.md). For agents: [llms.txt](llms.txt).
+
+Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it, change it, credit theboringcode.dev.
