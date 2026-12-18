@@ -111,7 +111,7 @@ test("the /graph page's default query gives every block its text as rdfs:comment
 test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one principle", async () => {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
-  assert.match(mcpClient.getInstructions(), /follow the Torah/);
+  assert.match(mcpClient.getInstructions(), /call get_the_torah first/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah"]);
   const wholeTorahString = (await mcpClient.callTool({ name: "get_the_torah", arguments: {} })).content[0].text;
   assert.equal(wholeTorahString, await (await worker.fetch(`${SITE_URL_STRING}/the_torah.md`)).text());
