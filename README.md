@@ -100,4 +100,4 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 - **The graph alone teaches the code rules but not the setup:** agents that read only `graph.md` skip the skill. `llms.txt` and MCP carry that step.
 - **Caveat:** 3 runs per group is a signal, not proof.
 
-Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it, change it, credit theboringcode.dev.
+Licensed under [AGPL-3.0](LICENSE) (`AGPL-3.0-only`): use it and change it; if you run a changed version for others, including over a network, share your source under the same license.
