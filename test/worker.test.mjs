@@ -154,6 +154,13 @@ function getA2aResponse(rpcRequestDict) {
   return worker.fetch(`${SITE_URL_STRING}/a2a`, { method: "POST", headers: { "Content-Type": "application/json", "A2A-Version": "1.0" }, body: JSON.stringify(rpcRequestDict) });
 }
 
+test("the homepage footer carries the build time as a machine-readable last-updated timestamp", async () => {
+  const homepageHtmlString = await (await worker.fetch(`${SITE_URL_STRING}/`)).text();
+  const updatedIsoString = homepageHtmlString.match(/<time id="updated" datetime="([^"]+)">/)[1];
+  assert.match(updatedIsoString, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  assert.ok(Date.now() - Date.parse(updatedIsoString) < 60 * 60 * 1000, "built in the last hour");
+});
+
 async function getBlockCountInteger() {
   const countJsonDict = await (await getSparqlResponseByQuery(`${PREFIX_STRING}SELECT (COUNT(?block) AS ?count) WHERE { ?block t:partOf ?principle }`)).json();
   return Number(countJsonDict.results.bindings[0].count.value);
