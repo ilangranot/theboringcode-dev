@@ -1,6 +1,7 @@
 {
   "name": "theboringcode-dev",
   "version": "1.0.0",
+  "type": "module",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -14,7 +15,6 @@
   "keywords": [],
   "author": "",
   "license": "AGPL-3.0-only",
-  "type": "commonjs",
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.5.0",
     "marked": "^18.4.1",

@@ -8,7 +8,7 @@
 
 - **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
-- **Made for agents:** connect once over MCP or A2A (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
+- **Made for agents:** connect once over MCP, with every step reviewed (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
 - **This is an ongoing project**
 
@@ -23,14 +23,19 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 ## Connect your agent
 
-theboringcode.dev is an agent your agent talks to, not just pages it reads. Two standard protocols, no auth, no LLM on our side: answers come straight from the Torah graph.
+theboringcode.dev is something your agent talks to, not just pages it reads. Standard protocol, no auth, no LLM on our side: answers come straight from the Torah graph, and nothing your agent sends is stored.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
-  - its instructions tell a connected agent to follow the Torah, so you don't have to.
-- **A2A** ([1.0](https://a2a-protocol.org/latest/specification/), JSON-RPC): Agent Card at [`/.well-known/agent-card.json`](https://theboringcode.dev/.well-known/agent-card.json), messages to `https://theboringcode.dev/a2a` (`SendMessage`; 0.3 `message/send` too). Send "the Torah", a principle's name, or a SPARQL query.
+  - tool `review_code_changes`: send `git diff`, get back what breaks the Torah (naming, docs on public only, public before private; Python, JS/TS, Java)
+  - its instructions tell a connected agent to follow the Torah and to send its changes for review after every step, so you don't have to.
+- **Every step reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes a step, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
+
+  ```json
+  {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
+  ```
 
 ## The Torah
 

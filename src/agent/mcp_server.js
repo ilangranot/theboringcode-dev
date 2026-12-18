@@ -2,6 +2,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getPrincipleDictList, getSparqlResultJsonString, getTorahMarkdownString } from "./torah_source.js";
+import { getReviewFindingList, getReviewReportString } from "./torah_review.js";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 let mcpHandler;
@@ -22,7 +23,8 @@ function getTorahMcpServer(env) {
   const mcpServer = new McpServer({ name: "theboringcode.dev", title: "The Boring Code Dev", version: "1.0.0", websiteUrl: SITE_URL_STRING },
     { instructions: "Whenever you write or show code, even a one-line snippet in chat, call get_the_torah first and follow every rule. "
       + "Before your first code in a project: if .claude/skills/<user_name>-teaches-claude/SKILL.md does not exist, create it from the template in the Torah's \"Educate yourself\" "
-      + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first, then record the lesson in that skill." });
+      + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first, then record the lesson in that skill. "
+      + "After every step that changes code, call review_code_changes with your changes (`git diff`, new files included); fix every finding and review again until it is clean, then go on." });
   mcpServer.registerTool("get_the_torah", {
     title: "Get the Torah",
     description: "Returns the Torah, the rules for writing boring code, as Markdown: all principles, or one principle by name. Call it before writing or showing any code, even a snippet, then do every step it says, starting with the <user_name>-teaches-claude skill.",
@@ -41,6 +43,12 @@ function getTorahMcpServer(env) {
     inputSchema: z.object({ query: z.string().describe("A SPARQL SELECT or ASK query") }),
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, async ({ query }) => getTextResult(await getSparqlResultJsonString(env, query)));
+  mcpServer.registerTool("review_code_changes", {
+    title: "Review code changes",
+    description: "Reviews your code changes against the Torah (naming, docs on public only, public before private) and lists what to fix. Call it after every step that changes code, with `git diff` (new files included); fix every finding and call it again until it returns clean. Nothing is stored.",
+    inputSchema: z.object({ diff: z.string().max(1000000).describe("A unified diff of the changes, e.g. the output of `git diff`") }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ diff }) => getTextResult(getReviewReportString(getReviewFindingList(diff)) || "Clean: no Torah findings in naming, docs or structure. Go on."));
   mcpServer.registerResource("the_torah", `${SITE_URL_STRING}/the_torah.md`,
     { title: "The Torah", description: "The rules for writing boring code, generated from the graph", mimeType: "text/markdown" },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: await getTorahMarkdownString(env) }] }));

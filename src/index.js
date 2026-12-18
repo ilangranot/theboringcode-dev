@@ -1,11 +1,11 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
 // serve Markdown to agents that ask for it, SPARQL at /sparql, an MCP server at /mcp,
-// an A2A agent at /a2a (Agent Card at /.well-known/agent-card.json), everything else from ./public.
+// a code review at /review (POST a diff; nothing stored), everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
-import { getA2aResponse, getAgentCardResponse } from "./agent/a2a_server.js";
+import { getReviewResponse } from "./agent/review_endpoint.js";
 
 const APEX = "theboringcode.dev";
 const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
@@ -23,8 +23,7 @@ export default {
     const agentEndpointDict = {
       "/sparql": () => getSparqlResponse(request, env),
       "/mcp": () => getMcpResponse(request, env),
-      "/a2a": () => getA2aResponse(request, env),
-      "/.well-known/agent-card.json": getAgentCardResponse,
+      "/review": () => getReviewResponse(request),
     };
     if (agentEndpointDict[url.pathname]) {
       ctx.waitUntil(sendAgentFetchEvent(request, url, env));
