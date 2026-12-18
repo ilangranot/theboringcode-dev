@@ -1,0 +1,12 @@
+{
+  "name": "theboringcode",
+  "description": "Plugins from theboringcode.dev: AI agents that write boring code.",
+  "owner": { "name": "Ilan Granot", "url": "https://github.com/ilangranot" },
+  "plugins": [
+    {
+      "name": "theboringcode",
+      "source": "./plugin",
+      "description": "The Torah over MCP, plus a review of every step your agent takes."
+    }
+  ]
+}

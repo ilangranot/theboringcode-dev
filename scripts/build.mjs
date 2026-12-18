@@ -10,6 +10,7 @@ writeFileSync("public/the_torah.md", getTorahMarkdownString());
 cpSync("content/ontology", "public/ontology", { recursive: true });
 writeFileSync("public/index.html", getIndexHtmlString());
 copyFileSync("content/index.md", "public/index.md");
+copyFileSync("plugin/scripts/torah_review.sh", "public/hooks/torah_review.sh");
 copyFileSync("content/graph.md", "public/graph.md");
 copyFileSync("content/llms.txt", "public/llms.txt");
 writeFileSync("public/llms-full.txt", getLlmsFullString());

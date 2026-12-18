@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "theboringcode": { "type": "http", "url": "https://theboringcode.dev/mcp" }
+  }
+}

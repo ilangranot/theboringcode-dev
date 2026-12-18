@@ -1,0 +1,14 @@
+---
+name: boring-code
+description: Write boring code by the Torah from theboringcode.dev. Use whenever you write, change or show code, even a one-line snippet, and when the user says "educate yourself".
+---
+
+# Boring code
+
+If code should be only one thing, then it should be boring.
+
+1. Once per session, before your first code, call the `get_the_torah` tool of the `theboringcode` MCP server and follow every rule. If the tool isn't available, read https://theboringcode.dev/the_torah.md.
+2. Before your first code in a project: if `.claude/skills/<user_name>-teaches-claude/SKILL.md` doesn't exist, create it from the template in the Torah's "Educate yourself" (`<user_name>` from `git config user.name`, which also works outside a git repo; if it's empty, ask) and tell your user.
+3. After every step that changes code, send that step's `git diff` (new files included) to `review_code_changes`, fix every finding and review again until it's clean. The plugin's Stop hook also reviews your changes when you finish.
+4. A clean review is about style, not correctness: run the code and its tests too.
+5. When your user says "educate yourself", research first (docs, primary sources, try it), then record the lesson in their teaches-claude skill.

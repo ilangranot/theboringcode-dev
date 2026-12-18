@@ -1,0 +1,14 @@
+{
+  "name": "theboringcode",
+  "displayName": "The Boring Code",
+  "version": "1.0.0",
+  "description": "Your agent writes boring code: it gets the Torah (naming, minimal lines, structure, docs) from theboringcode.dev over MCP, and every step it takes is reviewed against it.",
+  "author": { "name": "Ilan Granot", "url": "https://github.com/ilangranot" },
+  "homepage": "https://theboringcode.dev",
+  "repository": "https://github.com/ilangranot/theboringcode-dev",
+  "license": "AGPL-3.0-only",
+  "keywords": ["code-style", "code-review", "naming", "clean-code", "mcp"],
+  "documentationUrl": "https://github.com/ilangranot/theboringcode-dev#readme",
+  "supportUrl": "https://github.com/ilangranot/theboringcode-dev/issues",
+  "privacyPolicyUrl": "https://theboringcode.dev/privacy"
+}
