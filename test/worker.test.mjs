@@ -137,6 +137,7 @@ test("/review: a diff in, Torah findings out as text; empty when clean; POST onl
 });
 
 test("the Claude Code hook script is served", async () => {
+  assert.match(await (await worker.fetch(`${SITE_URL_STRING}/.well-known/mcp-registry-auth`)).text(), /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+\/]{43}=\n?$/);
   assert.match(await (await worker.fetch(`${SITE_URL_STRING}/hooks/torah_review.sh`)).text(), /^#!\/bin\/sh[\s\S]*theboringcode\.dev\/review/);
 });
 
