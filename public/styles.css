@@ -38,3 +38,13 @@ a:hover { text-decoration-color: var(--fg); }
 code { overflow-wrap: anywhere; }
 .torah pre { margin: 0 0 .8rem; padding: .9rem 1rem; overflow-x: auto; background: #1b1b1b; border: 1px solid #262626; border-radius: 8px; font-size: .82em; line-height: 1.5; }
 .torah pre code { overflow-wrap: normal; }
+.form label { display: flex; gap: 1ch; align-items: baseline; margin-bottom: .5rem; }
+.form input, .form textarea { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: #1b1b1b; border: 1px solid #262626; border-radius: 6px; padding: .3rem .5rem; }
+.form textarea { resize: vertical; }
+button { font: inherit; color: var(--bg); background: var(--fg); border: 0; border-radius: 6px; padding: .2rem .9rem; cursor: pointer; }
+#signed-in button, #delete-key { color: var(--fg); background: none; border: 1px solid var(--dim); }
+.hint, #message, #status { color: var(--dim); font-size: .85em; margin-bottom: .6rem; }
+.gap { margin-top: 1.4rem; }
+.chat { white-space: pre-wrap; margin-bottom: 1rem; }
+.chat.user::before { content: "> "; color: var(--dim); }
+.chat.assistant { padding-left: 2ch; border-left: 1px solid #262626; }

@@ -8,7 +8,7 @@
 
 - **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
-- **Made for agents:** connect once over MCP or A2A (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
+- **Made for agents:** connect once over MCP, with every step reviewed (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
 - **This is an ongoing project**
 
@@ -23,14 +23,26 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 ## Connect your agent
 
-theboringcode.dev is an agent your agent talks to, not just pages it reads. Two standard protocols, no auth, no LLM on our side: answers come straight from the Torah graph.
+theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP), no auth, and nothing your agent sends is stored.
+
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat at [/chat](https://theboringcode.dev/chat). Replies come from theboringcode.dev's agent and are billed to your key; chats aren't stored.
+
+Two modes, chosen per call:
+- **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
+- **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
-  - its instructions tell a connected agent to follow the Torah, so you don't have to.
-- **A2A** ([1.0](https://a2a-protocol.org/latest/specification/), JSON-RPC): Agent Card at [`/.well-known/agent-card.json`](https://theboringcode.dev/.well-known/agent-card.json), messages to `https://theboringcode.dev/a2a` (`SendMessage`; 0.3 `message/send` too). Send "the Torah", a principle's name, or a SPARQL query.
+  - tool `review_code_changes`: send `git diff`, get back what breaks the Torah and how to fix it (Python, JS/TS, Java)
+  - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
+  - its instructions tell a connected agent to follow the Torah and to send its changes for review after every step, so you don't have to.
+- **Every step reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes a step, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
+
+  ```json
+  {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
+  ```
 
 ## The Torah
 
@@ -53,7 +65,7 @@ npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
 npm test         # build + tests with coverage: the graph's rules and every Worker route
 npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
 npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
-npm run deploy   # build + deploy by hand; normally not needed: every update to main deploys itself after the tests pass (GitHub Actions)
+npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
 npm run logos    # regenerate the brand assets
 ```
 

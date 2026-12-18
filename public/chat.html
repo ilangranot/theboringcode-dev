@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Talk to the agent · The Boring Code Dev</title>
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="term">
+  <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a> · <a href="/account">account</a></p>
+  <section>
+    <p class="cmd"><span class="p">&gt;</span> talk theboringcode.dev</p>
+    <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your Anthropic key; nothing here is stored.</p>
+  </section>
+  <section id="log" aria-live="polite"></section>
+  <form class="form" id="chat-form">
+    <label class="wide"><span class="p">&gt;</span><textarea name="message" rows="4" required placeholder="How should I name a list of invoices?"></textarea></label>
+    <p><button>send</button> <span id="status" role="status"></span></p>
+  </form>
+</main>
+<script>
+  const messageList = [];
+  const addLine = (roleString, textString) => {
+    const lineElement = document.createElement("div");
+    lineElement.className = `chat ${roleString}`;
+    lineElement.textContent = textString;
+    document.getElementById("log").append(lineElement);
+    lineElement.scrollIntoView({ block: "nearest" });
+  };
+  document.getElementById("chat-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const statusElement = document.getElementById("status");
+    const messageString = new FormData(event.target).get("message").trim();
+    if (!messageString) return;
+    messageList.push({ role: "user", content: messageString });
+    addLine("user", messageString);
+    event.target.reset();
+    statusElement.textContent = "thinking…";
+    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageList }) });
+    const resultDict = await response.json();
+    statusElement.textContent = "";
+    if (response.status === 401 || resultDict.errorString === "Add your Anthropic key first.") { location.href = "/account"; return; }
+    if (!response.ok) { messageList.pop(); statusElement.textContent = resultDict.errorString; return; }
+    messageList.push({ role: "assistant", content: resultDict.replyString });
+    addLine("assistant", resultDict.replyString);
+  });
+  fetch("/api/me").then((response) => response.ok ? response.json() : null).then((meDict) => { if (!meDict?.isKeySet) location.href = "/account"; });
+</script>
+</body>
+</html>

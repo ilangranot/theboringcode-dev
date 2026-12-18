@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Account · The Boring Code Dev</title>
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="term">
+  <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
+  <section id="signed-out" hidden>
+    <p class="cmd"><span class="p">&gt;</span> login</p>
+    <form class="form" id="auth-form">
+      <label>username <input name="username" autocomplete="username" required pattern="[a-z0-9_\-]{3,32}"></label>
+      <label>password <input name="password" type="password" autocomplete="current-password" required minlength="15" maxlength="128"></label>
+      <p class="hint">New here? The same form signs you up. Passwords: 15+ characters, a few random words work well.</p>
+      <p><button data-action="login">login</button> <button data-action="signup">sign up</button></p>
+    </form>
+  </section>
+  <section id="signed-in" hidden>
+    <p class="cmd"><span class="p">&gt;</span> whoami</p>
+    <p><span id="username"></span> · <button id="logout">logout</button></p>
+    <p class="cmd gap"><span class="p">&gt;</span> anthropic key</p>
+    <p id="key-status"></p>
+    <form class="form" id="key-form">
+      <label>key <input name="anthropicKey" type="password" autocomplete="off" placeholder="sk-ant-…" required></label>
+      <p class="hint">Used only to talk to theboringcode.dev's agent for you, billed to your Anthropic account. Stored encrypted; never shown again. Get one at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
+      <p><button>save key</button> <button type="button" id="delete-key" hidden>remove key</button></p>
+    </form>
+    <p class="cmd gap"><span class="p">&gt;</span> <a href="/chat">talk to the agent</a></p>
+  </section>
+  <p id="message" role="status"></p>
+</main>
+<script>
+  const getApiDict = async (pathString, methodString = "GET", bodyDict) => {
+    const response = await fetch(pathString, { method: methodString, headers: { "Content-Type": "application/json" }, body: bodyDict && JSON.stringify(bodyDict) });
+    const resultDict = await response.json();
+    document.getElementById("message").textContent = resultDict.errorString || "";
+    return response.ok ? resultDict : null;
+  };
+  const showMe = (meDict) => {
+    document.getElementById("signed-out").hidden = Boolean(meDict);
+    document.getElementById("signed-in").hidden = !meDict;
+    if (!meDict) return;
+    document.getElementById("username").textContent = meDict.usernameString;
+    document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : "none yet";
+    document.getElementById("delete-key").hidden = !meDict.isKeySet;
+  };
+  document.getElementById("auth-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const formData = new FormData(event.target);
+    const pathString = event.submitter.dataset.action === "signup" ? "/api/signup" : "/api/login";
+    showMe(await getApiDict(pathString, "POST", { username: formData.get("username"), password: formData.get("password") }));
+  });
+  document.getElementById("key-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const meDict = await getApiDict("/api/anthropic-key", "PUT", { anthropicKey: new FormData(event.target).get("anthropicKey") });
+    if (meDict) { event.target.reset(); showMe(meDict); }
+  });
+  document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
+  document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
+  fetch("/api/me").then((response) => response.ok ? response.json() : null).then(showMe);
+</script>
+</body>
+</html>
