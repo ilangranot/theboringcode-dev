@@ -3,6 +3,7 @@
 // a code review at /review (POST a diff; nothing stored), customer accounts and chat at /api/*, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+// Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
@@ -14,16 +15,23 @@ const APEX = "theboringcode.dev";
 const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
 const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
+const TRACKING_COOKIE_DICT = {
+  "?notrack": "tbc_notrack=1; Max-Age=34560000; Path=/; Secure; SameSite=Lax",
+  "?track": "tbc_notrack=; Max-Age=0; Path=/; Secure; SameSite=Lax",
+};
+
 const oauthProviderDict = {};
 
 export default {
   async fetch(request, env, ctx) {
     oauthProviderDict[env.SITE_ORIGIN] ??= getOAuthProvider(env.SITE_ORIGIN);
     const response = await oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx);
-    if (env.ENVIRONMENT_NAME !== "staging") return response;
-    const stagingResponse = new Response(response.body, response);
-    stagingResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
-    return stagingResponse;
+    const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
+    if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
+    const changedResponse = new Response(response.body, response);
+    if (trackingCookieString) changedResponse.headers.append("Set-Cookie", trackingCookieString);
+    if (env.ENVIRONMENT_NAME === "staging") changedResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return changedResponse;
   },
 };
 
@@ -86,7 +94,7 @@ async function getRoutedResponse(request, env, ctx) {
       out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       out.headers.set("Vary", "Accept");
-      return getHtmlResponseWithGoogleTag(out, env);
+      return getHtmlResponseWithGoogleTag(request, out, env);
     }
     return res;
   }
@@ -100,12 +108,13 @@ async function getRoutedResponse(request, env, ctx) {
 
 /**
  * Injects the GA4 gtag.js snippet into the page's <head>.
+ * @param {Request} request the incoming request
  * @param {Response} htmlResponse the HTML page response
  * @param {object} env Worker env with GA_MEASUREMENT_ID
- * @returns {Response} the page with the Google tag, or unchanged if no measurement id is set
+ * @returns {Response} the page with the Google tag, or unchanged if no measurement id is set or the visitor opted out
  */
-function getHtmlResponseWithGoogleTag(htmlResponse, env) {
-  if (!env.GA_MEASUREMENT_ID) return htmlResponse;
+function getHtmlResponseWithGoogleTag(request, htmlResponse, env) {
+  if (!env.GA_MEASUREMENT_ID || !isTracked(request)) return htmlResponse;
   const googleTagHtmlString = `<script async src="https://www.googletagmanager.com/gtag/js?id=${env.GA_MEASUREMENT_ID}"></script>`
     + `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${env.GA_MEASUREMENT_ID}');</script>`;
   return new HTMLRewriter().on("head", { element: (headElement) => headElement.append(googleTagHtmlString, { html: true }) }).transform(htmlResponse);
@@ -120,7 +129,7 @@ function getHtmlResponseWithGoogleTag(htmlResponse, env) {
  * @returns {Promise<void>}
  */
 async function sendAgentFetchEvent(request, url, env) {
-  if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET) return;
+  if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET || !isTracked(request)) return;
   const userAgentString = request.headers.get("user-agent") || "unknown";
   const userAgentHashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userAgentString));
   const userAgentHashView = new DataView(userAgentHashBuffer);
@@ -136,4 +145,9 @@ async function sendAgentFetchEvent(request, url, env) {
     } }],
   });
   await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${env.GA_MEASUREMENT_ID}&api_secret=${env.GA_API_SECRET}`, { method: "POST", body: eventBodyString });
+}
+
+function isTracked(request) {
+  const searchString = new URL(request.url).search;
+  return searchString !== "?notrack" && (searchString === "?track" || !(request.headers.get("cookie") || "").includes("tbc_notrack=1"));
 }

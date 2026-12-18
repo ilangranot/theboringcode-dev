@@ -157,3 +157,15 @@ async function getBlockCountInteger() {
 function getSparqlResponseByQuery(queryString) {
   return worker.fetch(`${SITE_URL_STRING}/sparql?${new URLSearchParams({ query: queryString })}`);
 }
+
+test("?notrack keeps a browser out of Google Analytics until ?track", async () => {
+  const getTaggedBoolean = async (response) => (await response.text()).includes("googletagmanager.com");
+  assert.equal(await getTaggedBoolean(await worker.fetch(`${SITE_URL_STRING}/`)), true);
+  const notrackResponse = await worker.fetch(`${SITE_URL_STRING}/?notrack`);
+  assert.match(notrackResponse.headers.get("set-cookie"), /^tbc_notrack=1;/);
+  assert.equal(await getTaggedBoolean(notrackResponse), false);
+  assert.equal(await getTaggedBoolean(await worker.fetch(`${SITE_URL_STRING}/`, { headers: { cookie: "tbc_notrack=1" } })), false);
+  const trackResponse = await worker.fetch(`${SITE_URL_STRING}/?track`, { headers: { cookie: "tbc_notrack=1" } });
+  assert.match(trackResponse.headers.get("set-cookie"), /^tbc_notrack=; Max-Age=0/);
+  assert.equal(await getTaggedBoolean(trackResponse), true);
+});
