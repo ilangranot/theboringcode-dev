@@ -261,7 +261,7 @@ t:pipeline_pinned_actions a t:Rule ;
   rdfs:label "Pinned actions" ;
   t:partOf t:standards ;
   t:order 5 ;
-  t:text "Lock third-party actions: a lockfile (`gh actions-lock`) where available, else a full commit SHA with the version as a same-line comment. Dependabot (`github-actions` ecosystem) keeps them current." .
+  t:text "Lock every action with GitHub's lockfile: run `gh actions-lock` (from `gh extension install github/gh-actions-lock`); it writes `.github/workflows/actions.lock`, which the runner enforces. Re-run it when actions change. Where there is no lockfile (e.g. GitHub Enterprise Server), pin a full commit SHA with the version as a same-line comment. Dependabot (`github-actions` ecosystem) keeps both current." .
 
 t:pipeline_secrets a t:Rule ;
   rdfs:label "Secrets: OIDC, then environments" ;
@@ -286,7 +286,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1 # locked in .github/workflows/actions.lock
         with:
           persist-credentials: false
       - run: npm ci && npm test
@@ -297,7 +297,7 @@ jobs:
     concurrency: deploy-production
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1 # locked in .github/workflows/actions.lock
         with:
           persist-credentials: false
       - run: npm ci && npm run deploy
