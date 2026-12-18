@@ -107,6 +107,29 @@ npm run logos    # regenerate the brand assets
 - Edit the Torah in `content/ontology/torah.ttl`. The Markdown is generated: never edit it.
 - Run `npm test` before every push. GitHub runs it on every PR.
 
+## Usage dashboard
+
+Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months.
+
+To see it in Grafana Cloud (the free plan):
+
+1. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, permission *Account* · *Account Analytics* · *Read*.
+2. Grafana Cloud → Connections → add the *Altinity plugin for ClickHouse* (`vertamedia-clickhouse-datasource`), then a data source:
+   - URL: `https://api.cloudflare.com/client/v4/accounts/cff3bb4ff8def71a13a2ac6f2b82bb53/analytics_engine/sql`
+   - all auth settings off
+   - one custom header: `Authorization`, with the value `Bearer <your token>`
+3. Dashboards → New → Import → upload [`analytics/grafana_dashboard.json`](analytics/grafana_dashboard.json), and pick that data source.
+
+The dashboard shows:
+- interactions over time
+- calls per tool
+- who calls (anonymous, trial, own key)
+- outcomes (agent answered, or which fallback)
+- agent answer time
+- estimated cost on our keys
+
+Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samples at high volume.
+
 ## Studies & tests
 
 **TL;DR:** connect your agent to theboringcode.dev once and it writes boring code without being told: 100% on every check, nothing in the prompt. Agents that are told to read the site do about as well; agents with neither don't.

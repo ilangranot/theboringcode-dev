@@ -69,7 +69,7 @@ async function getRoutedResponse(request, env, ctx) {
   const agentEndpointDict = {
     "/sparql": () => getSparqlResponse(request, env),
     "/mcp": () => getMcpResponse(request, env),
-    "/review": () => getReviewResponse(request),
+    "/review": () => getReviewResponse(request, env),
   };
   if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env);
   if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
