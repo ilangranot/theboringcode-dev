@@ -2,7 +2,8 @@
 // theboringcode.dev's agent on that key. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
 import Anthropic from "@anthropic-ai/sdk";
 import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
-import { getAgentReplyString } from "../agent/torah_agent.js";
+import { getAgentReplyDict } from "../agent/torah_agent.js";
+import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
@@ -22,6 +23,7 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
   "ALTER TABLE users ADD COLUMN google_sub TEXT",
   "ALTER TABLE users ADD COLUMN email TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)",
+  "ALTER TABLE users ADD COLUMN trial_spent_microdollar INTEGER NOT NULL DEFAULT 0",
 ];
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
@@ -72,7 +74,8 @@ export async function getSignedInUserRow(request, env) {
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the user's id
- * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null}|null>} the account, or null if it was deleted
+ * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null>} the account with
+ *   its own key and, if it has trial left, our trial key; or null if it was deleted
  */
 export async function getAccountDictByUserId(env, userIdInteger) {
   schemaPromise ??= getSchemaReadyPromise(env);
@@ -81,7 +84,7 @@ export async function getAccountDictByUserId(env, userIdInteger) {
   if (!userRow) return null;
   const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
     ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
-  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString };
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow) };
 }
 
 async function postSignupResponse(request, env) {
@@ -93,7 +96,7 @@ async function postSignupResponse(request, env) {
   const insertResult = await env.DB.prepare("INSERT INTO users (username, password_hash, password_salt, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING")
     .bind(usernameString, hashString, saltString, new Date().toISOString()).run();
   if (!insertResult.meta.changes) return getJsonResponse({ errorString: "That username is taken." }, 409);
-  return getSessionResponse(env, insertResult.meta.last_row_id, { usernameString, isKeySet: false, keyHintString: null }, 201);
+  return getSessionResponse(env, insertResult.meta.last_row_id, getMeDict(env, { username: usernameString }), 201);
 }
 
 async function postLoginResponse(request, env) {
@@ -101,7 +104,7 @@ async function postLoginResponse(request, env) {
   if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(usernameString).first();
   if (!userRow?.password_hash || !(await isPasswordMatching(passwordString, userRow.password_hash, userRow.password_salt))) return getJsonResponse({ errorString: "Wrong username or password." }, 401);
-  return getSessionResponse(env, userRow.id, getMeDict(userRow), 200);
+  return getSessionResponse(env, userRow.id, getMeDict(env, userRow), 200);
 }
 
 async function postLogoutResponse(request, env) {
@@ -112,7 +115,7 @@ async function postLogoutResponse(request, env) {
 
 async function getMeResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
-  return userRow ? getJsonResponse(getMeDict(userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
+  return userRow ? getJsonResponse(getMeDict(env, userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
 }
 
 async function putAnthropicKeyResponse(request, env) {
@@ -125,27 +128,30 @@ async function putAnthropicKeyResponse(request, env) {
   const keyHintString = `…${apiKeyString.slice(-4)}`;
   await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = ?, anthropic_key_hint = ? WHERE id = ?")
     .bind(await getEncryptedKeyString(apiKeyString, userRow.id, env.KEY_ENCRYPTION_SECRET), keyHintString, userRow.id).run();
-  return getJsonResponse({ ...getMeDict(userRow), isKeySet: true, keyHintString });
+  return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: true, keyHintString });
 }
 
 async function deleteAnthropicKeyResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = NULL, anthropic_key_hint = NULL WHERE id = ?").bind(userRow.id).run();
-  return getJsonResponse({ ...getMeDict(userRow), isKeySet: false, keyHintString: null });
+  return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: false, keyHintString: null });
 }
 
 async function postChatResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  if (!userRow.anthropic_key_ciphertext) return getJsonResponse({ errorString: "Add your Anthropic key first." }, 400);
+  const trialApiKeyString = userRow.anthropic_key_ciphertext ? null : getTrialApiKeyString(env, userRow);
+  if (!userRow.anthropic_key_ciphertext && !trialApiKeyString) return getJsonResponse({ errorString: "Add your Anthropic key first." }, 400);
   const { messageList = [] } = await request.json();
   const historyMessageList = messageList.slice(-20).filter((message) => ["user", "assistant"].includes(message.role) && typeof message.content === "string");
   const lastMessage = historyMessageList.pop();
   if (lastMessage?.role !== "user" || !lastMessage.content.trim()) return getJsonResponse({ errorString: "Send a message." }, 400);
-  const apiKeyString = await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
+  const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
   try {
-    return getJsonResponse({ replyString: await getAgentReplyString(env, lastMessage.content, "", apiKeyString, historyMessageList) });
+    const { replyString, usage } = await getAgentReplyDict(env, lastMessage.content, "", apiKeyString, historyMessageList);
+    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
+    return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
   } catch (error) {
     return getJsonResponse({ errorString: `Anthropic: ${error.message || error}` }, 502);
   }
@@ -177,7 +183,7 @@ async function getGoogleCallbackResponse(request, env) {
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
     ?? await getNewGoogleUserRow(env, identityDict);
   const nextPathString = decodeURIComponent(getCookieString(request, NEXT_COOKIE_STRING) || "");
-  const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : userRow.anthropic_key_ciphertext ? "/chat" : "/account";
+  const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : userRow.anthropic_key_ciphertext || getTrialApiKeyString(env, userRow) ? "/chat" : "/account";
   return getRedirectResponse(locationString, clearFlowCookieString, `${NEXT_COOKIE_STRING}=; Path=/; Secure; SameSite=Lax; Max-Age=0`, await getSessionCookieString(env, userRow.id));
 }
 
@@ -249,8 +255,9 @@ async function isAnthropicKeyWorking(apiKeyString, env) {
   }
 }
 
-function getMeDict(userRow) {
-  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint };
+function getMeDict(env, userRow) {
+  const trialLeftCentInteger = env.TRIAL_ANTHROPIC_API_KEY ? Math.floor(getTrialLeftMicrodollarInteger(userRow) / 10000) : 0;
+  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger };
 }
 
 function getJsonResponse(bodyDict, statusInteger = 200, headerDict = {}) {

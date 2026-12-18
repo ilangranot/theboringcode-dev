@@ -29,7 +29,7 @@ Or connect only the MCP server, and it gets the Torah by itself in every session
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 ```
 
-Or connect it signed in, so its agent runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
+Or connect it signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
@@ -41,7 +41,7 @@ Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a br
 
 theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Nothing your agent sends is stored.
 
-People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat at [/chat](https://theboringcode.dev/chat). Replies come from theboringcode.dev's agent and are billed to your key; chats aren't stored.
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat at [/chat](https://theboringcode.dev/chat). Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
 
 Two modes, chosen per call:
 - **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.

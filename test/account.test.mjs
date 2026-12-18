@@ -25,7 +25,7 @@ test("sign up, see yourself, log out, log back in; wrong password and taken user
   assert.equal(signupResponse.status, 201);
   const cookieString = getCookieString(signupResponse);
   assert.match(signupResponse.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax/);
-  assert.deepEqual(await (await getApiResponse("/api/me", "GET", null, cookieString)).json(), { usernameString, isKeySet: false, keyHintString: null });
+  assert.deepEqual(await (await getApiResponse("/api/me", "GET", null, cookieString)).json(), { usernameString, isKeySet: false, keyHintString: null, trialLeftCentInteger: 0 });
   assert.equal((await getApiResponse("/api/signup", "POST", { username: usernameString, password: TEST_PASSWORD_STRING })).status, 409);
   assert.equal((await getApiResponse("/api/login", "POST", { username: usernameString, password: "wrong password, long enough" })).status, 401);
   await getApiResponse("/api/logout", "POST", null, cookieString);
