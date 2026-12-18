@@ -18,6 +18,10 @@ Point your agent to theboringcode.dev
 
 Or connect it once: `claude mcp add --transport http theboringcode https://theboringcode.dev/mcp`
 
+## Talk to our agent
+
+[Sign up or log in](https://theboringcode.dev/account), add your Anthropic key, then [chat](https://theboringcode.dev/chat)
+
 ## The Torah
 
 The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
