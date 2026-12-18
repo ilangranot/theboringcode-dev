@@ -1,16 +1,25 @@
-// Customer accounts at /api/*: sign up and in with username + password, keep an Anthropic key (encrypted), and chat with
+// Customer accounts at /api/*: sign up and in with username + password or with Google, keep an Anthropic key (encrypted), and chat with
 // theboringcode.dev's agent on that key. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
 import Anthropic from "@anthropic-ai/sdk";
 import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
 import { getAgentReplyString } from "../agent/torah_agent.js";
+import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
+const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
+const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
+];
+// Added later; each may already exist. Google-only users have an empty password hash and salt.
+const SCHEMA_CHANGE_STATEMENT_LIST = [
+  "ALTER TABLE users ADD COLUMN google_sub TEXT",
+  "ALTER TABLE users ADD COLUMN email TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)",
 ];
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
@@ -20,6 +29,10 @@ const ROUTE_HANDLER_DICT = {
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "POST /api/chat": postChatResponse,
+  "DELETE /api/account": deleteAccountResponse,
+  "GET /api/auth/providers": getProvidersResponse,
+  "GET /api/auth/google/start": getGoogleStartResponse,
+  [`GET ${GOOGLE_CALLBACK_PATH_STRING}`]: getGoogleCallbackResponse,
 };
 let schemaPromise;
 
@@ -27,14 +40,14 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER and ASSETS
- * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and ASSETS
+ * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
 export async function getAccountApiResponse(request, env) {
   const routeHandler = ROUTE_HANDLER_DICT[`${request.method} ${new URL(request.url).pathname}`];
   if (!routeHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
-  schemaPromise ??= env.DB.batch(SCHEMA_STATEMENT_LIST.map((statementString) => env.DB.prepare(statementString)));
+  schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   return routeHandler(request, env);
 }
@@ -55,7 +68,7 @@ async function postLoginResponse(request, env) {
   const { username: usernameString = "", password: passwordString = "" } = await request.json();
   if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(usernameString).first();
-  if (!userRow || !(await isPasswordMatching(passwordString, userRow.password_hash, userRow.password_salt))) return getJsonResponse({ errorString: "Wrong username or password." }, 401);
+  if (!userRow?.password_hash || !(await isPasswordMatching(passwordString, userRow.password_hash, userRow.password_salt))) return getJsonResponse({ errorString: "Wrong username or password." }, 401);
   return getSessionResponse(env, userRow.id, getMeDict(userRow), 200);
 }
 
@@ -106,11 +119,65 @@ async function postChatResponse(request, env) {
   }
 }
 
+async function deleteAccountResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
+  return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+}
+
+async function getProvidersResponse(request, env) {
+  return getJsonResponse({ isGoogleEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
+}
+
+async function getGoogleStartResponse(request, env) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return getRedirectResponse("/account?error=google_off");
+  if (!(await isAllowedByRateLimit(request, env))) return getRedirectResponse("/account?error=too_many");
+  const { authUrlString, flowString } = await getGoogleStartDict(env.GOOGLE_CLIENT_ID, `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}`);
+  return getRedirectResponse(authUrlString, `${GOOGLE_FLOW_COOKIE_STRING}=${flowString}; Path=${GOOGLE_CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+}
+
+async function getGoogleCallbackResponse(request, env) {
+  const clearFlowCookieString = `${GOOGLE_FLOW_COOKIE_STRING}=; Path=${GOOGLE_CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const clientDict = { clientIdString: env.GOOGLE_CLIENT_ID, clientSecretString: env.GOOGLE_CLIENT_SECRET, redirectUrlString: `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}` };
+  const identityDict = env.GOOGLE_CLIENT_ID && await getGoogleIdentityDict(new URL(request.url).searchParams, getCookieString(request, GOOGLE_FLOW_COOKIE_STRING), clientDict);
+  if (!identityDict) return getRedirectResponse("/account?error=google", clearFlowCookieString);
+  const userRow = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
+    ?? await getNewGoogleUserRow(env, identityDict);
+  return getRedirectResponse(userRow.anthropic_key_ciphertext ? "/chat" : "/account", clearFlowCookieString, await getSessionCookieString(env, userRow.id));
+}
+
+async function getNewGoogleUserRow(env, identityDict) {
+  const baseUsernameString = (identityDict.emailString || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24).padEnd(3, "_");
+  for (let tryInteger = 0; tryInteger < 5; tryInteger++) {
+    const usernameString = tryInteger ? `${baseUsernameString}-${crypto.getRandomValues(new Uint16Array(1))[0]}` : baseUsernameString;
+    const insertResult = await env.DB.prepare("INSERT INTO users (username, password_hash, password_salt, google_sub, email, created_at) VALUES (?, '', '', ?, ?, ?) ON CONFLICT DO NOTHING")
+      .bind(usernameString, identityDict.googleSubString, identityDict.emailString, new Date().toISOString()).run();
+    if (insertResult.meta.changes) return env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(insertResult.meta.last_row_id).first();
+  }
+  throw new Error("Couldn't find a free username.");
+}
+
+async function getSchemaReadyPromise(env) {
+  await env.DB.batch(SCHEMA_STATEMENT_LIST.map((statementString) => env.DB.prepare(statementString)));
+  for (const statementString of SCHEMA_CHANGE_STATEMENT_LIST) {
+    try {
+      await env.DB.prepare(statementString).run();
+    } catch (error) {
+      if (!/duplicate column/i.test(error.message)) throw error;
+    }
+  }
+}
+
 async function getSessionResponse(env, userIdInteger, meDict, statusInteger) {
+  return getJsonResponse(meDict, statusInteger, { "Set-Cookie": await getSessionCookieString(env, userIdInteger) });
+}
+
+async function getSessionCookieString(env, userIdInteger) {
   const tokenString = getNewSessionTokenString();
   const expiresDate = new Date(Date.now() + SESSION_DAY_INTEGER * 86400000);
   await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(await getTokenHashString(tokenString), userIdInteger, expiresDate.toISOString()).run();
-  return getJsonResponse(meDict, statusInteger, { "Set-Cookie": `${SESSION_COOKIE_STRING}=${tokenString}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAY_INTEGER * 86400}` });
+  return `${SESSION_COOKIE_STRING}=${tokenString}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAY_INTEGER * 86400}`;
 }
 
 async function getSessionUserRow(request, env) {
@@ -121,7 +188,17 @@ async function getSessionUserRow(request, env) {
 }
 
 function getSessionTokenString(request) {
-  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_STRING}=([\\w-]+)`))?.[1] || null;
+  return getCookieString(request, SESSION_COOKIE_STRING);
+}
+
+function getCookieString(request, cookieNameString) {
+  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${cookieNameString}=([\\w.-]+)`))?.[1] || null;
+}
+
+function getRedirectResponse(locationString, ...cookieStringList) {
+  const headers = new Headers({ Location: locationString, "Cache-Control": "no-store" });
+  for (const cookieString of cookieStringList) headers.append("Set-Cookie", cookieString);
+  return new Response(null, { status: 302, headers });
 }
 
 async function isAllowedByRateLimit(request, env) {

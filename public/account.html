@@ -14,6 +14,7 @@
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section id="signed-out" hidden>
     <p class="cmd"><span class="p">&gt;</span> login</p>
+    <p id="google" hidden><a class="button" href="/api/auth/google/start">continue with Google</a> <span class="hint">or</span></p>
     <form class="form" id="auth-form">
       <label>username <input name="username" autocomplete="username" required pattern="[a-z0-9_\-]{3,32}"></label>
       <label>password <input name="password" type="password" autocomplete="current-password" required minlength="15" maxlength="128"></label>
@@ -32,8 +33,12 @@
       <p><button>save key</button> <button type="button" id="delete-key" hidden>remove key</button></p>
     </form>
     <p class="cmd gap"><span class="p">&gt;</span> <a href="/chat">talk to the agent</a></p>
+    <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
+    <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
+    <p><button id="delete-account" data-is-armed="false">delete my account</button></p>
   </section>
   <p id="message" role="status"></p>
+  <p class="hint gap"><a href="/privacy">privacy</a></p>
 </main>
 <script>
   const getApiDict = async (pathString, methodString = "GET", bodyDict) => {
@@ -63,6 +68,14 @@
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
   document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
+  const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute." };
+  const errorCodeString = new URLSearchParams(location.search).get("error");
+  if (errorCodeString) document.getElementById("message").textContent = ERROR_MESSAGE_DICT[errorCodeString] || "";
+  document.getElementById("delete-account").addEventListener("click", async (event) => {
+    if (event.target.dataset.isArmed !== "true") { event.target.dataset.isArmed = "true"; event.target.textContent = "click again to delete for good"; return; }
+    if (await getApiDict("/api/account", "DELETE")) { showMe(null); document.getElementById("message").textContent = "Account deleted."; }
+  });
+  fetch("/api/auth/providers").then((response) => response.json()).then((providerDict) => { document.getElementById("google").hidden = !providerDict.isGoogleEnabled; });
   fetch("/api/me").then((response) => response.ok ? response.json() : null).then(showMe);
 </script>
 </body>
