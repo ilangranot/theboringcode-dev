@@ -53,7 +53,7 @@ npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
 npm test         # build + tests with coverage: the graph's rules and every Worker route
 npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
 npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
-npm run deploy   # build + deploy to Cloudflare Workers (from main only)
+npm run deploy   # build + deploy by hand; normally not needed: every update to main deploys itself after the tests pass (GitHub Actions)
 npm run logos    # regenerate the brand assets
 ```
 
