@@ -1,0 +1,147 @@
+// Customer accounts at /api/*: sign up and in with username + password, keep an Anthropic key (encrypted), and chat with
+// theboringcode.dev's agent on that key. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
+import Anthropic from "@anthropic-ai/sdk";
+import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
+import { getAgentReplyString } from "../agent/torah_agent.js";
+
+const SESSION_COOKIE_STRING = "tbc_session";
+const SESSION_DAY_INTEGER = 30;
+const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
+const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
+const SCHEMA_STATEMENT_LIST = [
+  "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
+];
+const ROUTE_HANDLER_DICT = {
+  "POST /api/signup": postSignupResponse,
+  "POST /api/login": postLoginResponse,
+  "POST /api/logout": postLogoutResponse,
+  "GET /api/me": getMeResponse,
+  "PUT /api/anthropic-key": putAnthropicKeyResponse,
+  "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
+  "POST /api/chat": postChatResponse,
+};
+let schemaPromise;
+
+/**
+ * Answers a request to /api/*.
+ *
+ * @param {Request} request the HTTP request
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER and ASSETS
+ * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status
+ */
+export async function getAccountApiResponse(request, env) {
+  const routeHandler = ROUTE_HANDLER_DICT[`${request.method} ${new URL(request.url).pathname}`];
+  if (!routeHandler) return getJsonResponse({ errorString: "Not found." }, 404);
+  if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
+  schemaPromise ??= env.DB.batch(SCHEMA_STATEMENT_LIST.map((statementString) => env.DB.prepare(statementString)));
+  await schemaPromise;
+  return routeHandler(request, env);
+}
+
+async function postSignupResponse(request, env) {
+  const { username: usernameString = "", password: passwordString = "" } = await request.json();
+  if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
+  if (!USERNAME_REGEX.test(usernameString)) return getJsonResponse({ errorString: "Username: 3 to 32 of a-z, 0-9, _ or -." }, 400);
+  if (passwordString.length < MIN_PASSWORD_LENGTH_INTEGER || passwordString.length > 128) return getJsonResponse({ errorString: `Password: ${MIN_PASSWORD_LENGTH_INTEGER} to 128 characters. A few random words work well.` }, 400);
+  const { hashString, saltString } = await getPasswordHashDict(passwordString);
+  const insertResult = await env.DB.prepare("INSERT INTO users (username, password_hash, password_salt, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING")
+    .bind(usernameString, hashString, saltString, new Date().toISOString()).run();
+  if (!insertResult.meta.changes) return getJsonResponse({ errorString: "That username is taken." }, 409);
+  return getSessionResponse(env, insertResult.meta.last_row_id, { usernameString, isKeySet: false, keyHintString: null }, 201);
+}
+
+async function postLoginResponse(request, env) {
+  const { username: usernameString = "", password: passwordString = "" } = await request.json();
+  if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
+  const userRow = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(usernameString).first();
+  if (!userRow || !(await isPasswordMatching(passwordString, userRow.password_hash, userRow.password_salt))) return getJsonResponse({ errorString: "Wrong username or password." }, 401);
+  return getSessionResponse(env, userRow.id, getMeDict(userRow), 200);
+}
+
+async function postLogoutResponse(request, env) {
+  const tokenString = getSessionTokenString(request);
+  if (tokenString) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await getTokenHashString(tokenString)).run();
+  return getJsonResponse({ isLoggedOut: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+}
+
+async function getMeResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  return userRow ? getJsonResponse(getMeDict(userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
+}
+
+async function putAnthropicKeyResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  if (!env.KEY_ENCRYPTION_SECRET) return getJsonResponse({ errorString: "Saving keys isn't switched on yet." }, 503);
+  const { anthropicKey: apiKeyString = "" } = await request.json();
+  if (!/^sk-ant-[\w-]{20,200}$/.test(apiKeyString)) return getJsonResponse({ errorString: "That doesn't look like an Anthropic API key (sk-ant-…)." }, 400);
+  if (!(await isAnthropicKeyWorking(apiKeyString, env))) return getJsonResponse({ errorString: "Anthropic didn't accept that key." }, 400);
+  const keyHintString = `…${apiKeyString.slice(-4)}`;
+  await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = ?, anthropic_key_hint = ? WHERE id = ?")
+    .bind(await getEncryptedKeyString(apiKeyString, userRow.id, env.KEY_ENCRYPTION_SECRET), keyHintString, userRow.id).run();
+  return getJsonResponse({ ...getMeDict(userRow), isKeySet: true, keyHintString });
+}
+
+async function deleteAnthropicKeyResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = NULL, anthropic_key_hint = NULL WHERE id = ?").bind(userRow.id).run();
+  return getJsonResponse({ ...getMeDict(userRow), isKeySet: false, keyHintString: null });
+}
+
+async function postChatResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  if (!userRow.anthropic_key_ciphertext) return getJsonResponse({ errorString: "Add your Anthropic key first." }, 400);
+  const { messageList = [] } = await request.json();
+  const historyMessageList = messageList.slice(-20).filter((message) => ["user", "assistant"].includes(message.role) && typeof message.content === "string");
+  const lastMessage = historyMessageList.pop();
+  if (lastMessage?.role !== "user" || !lastMessage.content.trim()) return getJsonResponse({ errorString: "Send a message." }, 400);
+  const apiKeyString = await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
+  try {
+    return getJsonResponse({ replyString: await getAgentReplyString(env, lastMessage.content, "", apiKeyString, historyMessageList) });
+  } catch (error) {
+    return getJsonResponse({ errorString: `Anthropic: ${error.message || error}` }, 502);
+  }
+}
+
+async function getSessionResponse(env, userIdInteger, meDict, statusInteger) {
+  const tokenString = getNewSessionTokenString();
+  const expiresDate = new Date(Date.now() + SESSION_DAY_INTEGER * 86400000);
+  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(await getTokenHashString(tokenString), userIdInteger, expiresDate.toISOString()).run();
+  return getJsonResponse(meDict, statusInteger, { "Set-Cookie": `${SESSION_COOKIE_STRING}=${tokenString}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAY_INTEGER * 86400}` });
+}
+
+async function getSessionUserRow(request, env) {
+  const tokenString = getSessionTokenString(request);
+  if (!tokenString) return null;
+  return env.DB.prepare("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?")
+    .bind(await getTokenHashString(tokenString), new Date().toISOString()).first();
+}
+
+function getSessionTokenString(request) {
+  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_STRING}=([\\w-]+)`))?.[1] || null;
+}
+
+async function isAllowedByRateLimit(request, env) {
+  return !env.AUTH_RATE_LIMITER || (await env.AUTH_RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" })).success;
+}
+
+async function isAnthropicKeyWorking(apiKeyString, env) {
+  if (env.ANTHROPIC_KEY_CHECK === "skip") return true;
+  try {
+    await new Anthropic({ apiKey: apiKeyString }).models.list({ limit: 1 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getMeDict(userRow) {
+  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint };
+}
+
+function getJsonResponse(bodyDict, statusInteger = 200, headerDict = {}) {
+  return new Response(JSON.stringify(bodyDict), { status: statusInteger, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headerDict } });
+}

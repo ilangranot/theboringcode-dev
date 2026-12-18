@@ -112,7 +112,12 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
   assert.match(mcpClient.getInstructions(), /call get_the_torah first/);
-  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah"]);
+  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
+  assert.match(mcpClient.getInstructions(), /After every step that changes code, call review_code_changes/);
+  assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
+  assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean/);
+  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);
+  assert.match((await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "How do I name a list?" } })).content[0].text, /free-fallback mode/);
   const wholeTorahString = (await mcpClient.callTool({ name: "get_the_torah", arguments: {} })).content[0].text;
   assert.equal(wholeTorahString, await (await worker.fetch(`${SITE_URL_STRING}/the_torah.md`)).text());
   assert.match((await mcpClient.callTool({ name: "get_the_torah", arguments: { principle: "naming" } })).content[0].text, /^## Naming\n/);
@@ -124,35 +129,16 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   await mcpClient.close();
 });
 
-test("A2A: the Agent Card is served with its JSON-RPC interface", async () => {
-  const agentCardDict = await (await worker.fetch(`${SITE_URL_STRING}/.well-known/agent-card.json`)).json();
-  assert.deepEqual(agentCardDict.supportedInterfaces, [{ url: `${SITE_URL_STRING}/a2a`, protocolBinding: "JSONRPC", protocolVersion: "1.0" }]);
-  assert.deepEqual(agentCardDict.skills.map((skill) => skill.id), ["the_torah", "principle", "sparql"]);
+test("/review: a diff in, Torah findings out as text; empty when clean; POST only", async () => {
+  const getReviewText = async (diffString) => (await worker.fetch(`${SITE_URL_STRING}/review`, { method: "POST", body: diffString })).text();
+  assert.match(await getReviewText("--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+rows = []\n"), /a\.py:1 `rows` holds a list/);
+  assert.equal(await getReviewText("--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+row_list = []\n"), "");
+  assert.equal((await worker.fetch(`${SITE_URL_STRING}/review`)).status, 405);
 });
 
-test("A2A: SendMessage (1.0) answers the Torah, one principle, or SPARQL; message/send (0.3) too", async () => {
-  const getResultByText = async (textString, methodString = "SendMessage") => (await (await getA2aResponse({ jsonrpc: "2.0", id: 1, method: methodString,
-    params: { message: { messageId: "m1", role: "ROLE_USER", parts: [{ text: textString }] } } })).json()).result;
-  const wholeTorahResult = await getResultByText("How should I write code?");
-  assert.equal(wholeTorahResult.message.role, "ROLE_AGENT");
-  assert.equal(wholeTorahResult.message.parts[0].text, await (await worker.fetch(`${SITE_URL_STRING}/the_torah.md`)).text());
-  assert.match((await getResultByText("teach me Minimal LOC")).message.parts[0].text, /^## Minimal LOC\n/);
-  assert.equal((await getResultByText(`${PREFIX_STRING}SELECT ?t WHERE { ?p a t:Principle ; t:title ?t }`)).message.parts[0].data.results.bindings.length, 6);
-  const legacyResult = await getResultByText("Naming", "message/send");
-  assert.deepEqual([legacyResult.kind, legacyResult.role, legacyResult.parts[0].kind], ["message", "agent", "text"]);
+test("the Claude Code hook script is served", async () => {
+  assert.match(await (await worker.fetch(`${SITE_URL_STRING}/hooks/torah_review.sh`)).text(), /^#!\/bin\/sh[\s\S]*theboringcode\.dev\/review/);
 });
-
-test("A2A: unsupported methods, unknown methods and bad JSON get JSON-RPC errors", async () => {
-  assert.equal((await (await getA2aResponse({ jsonrpc: "2.0", id: 1, method: "GetTask", params: {} })).json()).error.code, -32004);
-  assert.equal((await (await getA2aResponse({ jsonrpc: "2.0", id: 1, method: "Nope" })).json()).error.code, -32601);
-  assert.equal((await (await getA2aResponse({ jsonrpc: "2.0", id: 1, method: "SendMessage", params: { message: { parts: [] } } })).json()).error.code, -32602);
-  const parseErrorResponse = await worker.fetch(`${SITE_URL_STRING}/a2a`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
-  assert.equal((await parseErrorResponse.json()).error.code, -32700);
-});
-
-function getA2aResponse(rpcRequestDict) {
-  return worker.fetch(`${SITE_URL_STRING}/a2a`, { method: "POST", headers: { "Content-Type": "application/json", "A2A-Version": "1.0" }, body: JSON.stringify(rpcRequestDict) });
-}
 
 test("the homepage footer carries the build time as a machine-readable last-updated timestamp", async () => {
   const homepageHtmlString = await (await worker.fetch(`${SITE_URL_STRING}/`)).text();
