@@ -28,7 +28,8 @@ function getIndexHtmlString() {
   ).join("\n");
   return readFileSync("content/index.html", "utf8")
     .replace("<!-- the_torah_ls -->", `<p class="ls">${torahLsHtmlString}</p>`)
-    .replace("<!-- the_torah_cat -->", torahCatHtmlString);
+    .replace("<!-- the_torah_cat -->", torahCatHtmlString)
+    .replaceAll("<!-- build_time -->", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
 }
 
 function getLlmsFullString() {
