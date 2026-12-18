@@ -1,6 +1,6 @@
-# The Boring Code Dev
+<p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a></p>
 
-[![The Boring Code MCP connector – tool definition quality and endpoint health on Glama](https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg)](https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode)
+# The Boring Code Dev
 
 > If code should be only one thing, then it should be boring.
 
