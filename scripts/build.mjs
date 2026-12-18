@@ -1,6 +1,5 @@
 // Builds ./public from ./content: index.html (with the_torah), *.md twins, llms.txt, llms-full.txt, the ontology.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync } from "node:fs";
-import { marked } from "marked";
 import { getValidTorahStore, getPrincipleMarkdownList } from "./ontology/torah_graph.mjs";
 
 const principleMarkdownList = getPrincipleMarkdownList(await getValidTorahStore());
@@ -22,13 +21,9 @@ function getTorahMarkdownString() {
 }
 
 function getIndexHtmlString() {
-  const torahLsHtmlString = principleMarkdownList.map(({ fileNameString }) => `<a href="#${fileNameString}">${fileNameString}</a>`).join("");
-  const torahCatHtmlString = principleMarkdownList.map(({ fileNameString, markdownString }) =>
-    `<section id="${fileNameString}"><p class="cmd"><span class="p">&gt;</span> cat the_torah/${fileNameString}</p>${marked.parse(markdownString)}</section>`
-  ).join("\n");
+  const torahLsHtmlString = principleMarkdownList.map(({ fileNameString }) => `<a href="/the_torah/${fileNameString}">${fileNameString}</a>`).join("");
   return readFileSync("content/index.html", "utf8")
     .replace("<!-- the_torah_ls -->", `<p class="ls">${torahLsHtmlString}</p>`)
-    .replace("<!-- the_torah_cat -->", torahCatHtmlString)
     .replaceAll("<!-- build_time -->", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
 }
 
