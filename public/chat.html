@@ -48,7 +48,7 @@
     messageList.push({ role: "assistant", content: resultDict.replyString });
     addLine("assistant", resultDict.replyString);
   });
-  fetch("/api/me").then((response) => response.ok ? response.json() : null).then((meDict) => { if (!meDict?.isKeySet) location.href = "/account"; });
+  fetch("/api/me").then((response) => response.ok ? response.json() : null).then((meDict) => { if (!meDict?.isKeySet && !meDict?.trialLeftCentInteger) location.href = "/account"; });
 </script>
 </body>
 </html>

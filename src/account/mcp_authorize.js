@@ -2,6 +2,7 @@
 // Not signed in → /account, then back here. Signed in → a consent page; Allow issues the client a token for /mcp/account.
 import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 import { getSignedInUserRow } from "./account_routes.js";
+import { getTrialApiKeyString } from "./free_trial.js";
 
 const SCOPE_STRING = "mcp";
 
@@ -38,7 +39,9 @@ async function getConsentPageResponse(request, env, userRow) {
   const clientNameString = getEscapedString(consentDict.clientName);
   const keyLineString = userRow.anthropic_key_ciphertext
     ? `Reviews and answers will run on your Anthropic key (${getEscapedString(userRow.anthropic_key_hint || "")}), billed to you.`
-    : `You have no Anthropic key saved, so it gets free-fallback answers. <a href="/account">Add a key</a> first if you want our agent.`;
+    : getTrialApiKeyString(env, userRow)
+      ? `You have no Anthropic key saved, so it runs on your free trial of our agent, then gets free-fallback answers. <a href="/account">Add a key</a> to keep our agent after that.`
+      : `You have no Anthropic key saved, so it gets free-fallback answers. <a href="/account">Add a key</a> first if you want our agent.`;
   const bodyString = `
     <p class="cmd"><span class="p">&gt;</span> connect ${clientNameString}</p>
     <p>Let <strong>${clientNameString}</strong> use theboringcode.dev as <strong>${getEscapedString(userRow.username)}</strong>?</p>

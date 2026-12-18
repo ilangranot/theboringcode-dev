@@ -14,7 +14,8 @@
   "workers_dev": true,
   // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
   "vars": { "SITE_ORIGIN": "https://theboringcode.dev", "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
-  // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), KEY_ENCRYPTION_SECRET (customers' keys at rest),
+  // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), TRIAL_ANTHROPIC_API_KEY (each account's ~$1.50 free trial; set a spend limit on it),
+  // KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set)
   "ratelimits": [
     // theboringcode.dev's agent on our key: 20 calls per minute per IP

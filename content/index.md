@@ -28,7 +28,7 @@ Or connect only the MCP server, in your terminal:
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 ```
 
-Or signed in, so it runs on your own Anthropic key:
+Or signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
@@ -40,7 +40,7 @@ Also in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers
 
 ## Talk to our agent
 
-[Sign up or log in](https://theboringcode.dev/account), add your Anthropic key, then [chat](https://theboringcode.dev/chat)
+[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/chat) on your free trial, then add your Anthropic key
 
 ## The Torah
 
