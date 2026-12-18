@@ -15,7 +15,15 @@
 ## Run it
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
-Or connect it once, and it gets the Torah by itself in every session:
+Best, in Claude Code: install the plugin. It connects the MCP server, adds a `boring-code` skill, and a Stop hook reviews every step your agent takes:
+
+```sh
+claude plugin install theboringcode --marketplace ilangranot/theboringcode-dev
+```
+
+Inside Claude Code: `/plugin install theboringcode --marketplace ilangranot/theboringcode-dev` (Claude Code 2.1.275 or later; on older versions, `/plugin marketplace add ilangranot/theboringcode-dev`, then `/plugin install theboringcode@theboringcode`).
+
+Or connect only the MCP server, and it gets the Torah by itself in every session:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp

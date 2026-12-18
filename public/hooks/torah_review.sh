@@ -2,7 +2,7 @@
 # Claude Code Stop hook from theboringcode.dev: every time your agent finishes a step, the code it changed
 # (git diff, new files included) is reviewed against the Torah. Findings go back to the agent, which fixes them
 # before it stops. Nothing is stored. If the review can't be reached, the agent just stops as usual.
-# Install: save as .claude/hooks/torah_review.sh, then add to .claude/settings.json:
+# Easiest: install the theboringcode plugin (it runs this for you). By hand: save as .claude/hooks/torah_review.sh, then add to .claude/settings.json:
 #   {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
 hook_input_string=$(cat)
 case "$hook_input_string" in *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;; esac

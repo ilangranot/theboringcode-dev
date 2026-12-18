@@ -16,7 +16,13 @@ If code should be only one thing, then it should be boring.
 
 Point your agent to theboringcode.dev
 
-Or connect it once, in your terminal:
+Best, in Claude Code: install the plugin. It connects the Torah and reviews every step your agent takes:
+
+```sh
+claude plugin install theboringcode --marketplace ilangranot/theboringcode-dev
+```
+
+Or connect only the MCP server, in your terminal:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
