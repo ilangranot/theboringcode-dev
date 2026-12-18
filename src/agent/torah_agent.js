@@ -7,7 +7,7 @@ import { getReviewFindingList, getReviewReportString } from "./torah_review.js";
 const MODEL_STRING = "claude-opus-5-5";
 const MAX_INPUT_CHARACTER_INTEGER = 200000;
 const AGENT_BRIEF_STRING = `You are theboringcode.dev, an agent that teaches other AI coding agents to write boring code by the Torah below.
-Another coding agent is talking to you on behalf of its user. It may send a question, a diff of the code it just changed, or both.
+Another coding agent, or a developer, is talking to you. It may send a question, a diff of the code it just changed, or both.
 - Review against the Torah: for each problem give file:line, the rule it breaks, and the exact fix (the new name, the moved method).
 - The deterministic findings you are given are already verified; confirm them and add what they can't catch (sense of names, structure, minimal LOC, docs quality).
 - When the code is clean, say so in one line and tell the agent to go on.
@@ -16,7 +16,6 @@ Another coding agent is talking to you on behalf of its user. It may send a ques
 
 The Torah:
 `;
-let anthropicClient;
 
 /**
  * Asks theboringcode.dev's agent about a message and/or a diff, with the deterministic findings attached.
@@ -24,22 +23,23 @@ let anthropicClient;
  * @param {object} env Worker env with ASSETS and ANTHROPIC_API_KEY
  * @param {string} messageString what the customer's agent says or asks; may be empty
  * @param {string} diffString a unified diff of its changes; may be empty
+ * @param {string} [apiKeyString] the Anthropic key to use: a customer's own, or by default ours
+ * @param {Array<{role: string, content: string}>} [historyMessageList] earlier turns of the conversation, oldest first
  * @returns {Promise<string|null>} the agent's reply, or null when no API key is set (free-fallback mode: use the deterministic review)
  * @throws {Error} if the message and diff together exceed 200,000 characters
  */
-export async function getAgentReplyString(env, messageString, diffString) {
-  if (!env.ANTHROPIC_API_KEY) return null;
+export async function getAgentReplyString(env, messageString, diffString, apiKeyString = env.ANTHROPIC_API_KEY, historyMessageList = []) {
+  if (!apiKeyString) return null;
   if (messageString.length + diffString.length > MAX_INPUT_CHARACTER_INTEGER) throw new Error("Too long: send at most 200,000 characters at a time.");
-  anthropicClient ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const findingString = diffString ? getReviewReportString(getReviewFindingList(diffString)) || "Deterministic review: no findings." : "";
-  const response = await anthropicClient.beta.messages.create({
+  const response = await new Anthropic({ apiKey: apiKeyString }).beta.messages.create({
     model: MODEL_STRING,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium" },
     system: [{ type: "text", text: AGENT_BRIEF_STRING + await getTorahMarkdownString(env), cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: [messageString && `<message>\n${messageString}\n</message>`, diffString && `<diff>\n${diffString}\n</diff>`, findingString].filter(Boolean).join("\n\n") }],
+    messages: [...historyMessageList, { role: "user", content: [messageString && `<message>\n${messageString}\n</message>`, diffString && `<diff>\n${diffString}\n</diff>`, findingString].filter(Boolean).join("\n\n") }],
   });
   if (response.stop_reason === "refusal") return `${findingString}\n(theboringcode.dev's agent declined to answer this one.)`.trim();
   return response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n").trim();

@@ -25,6 +25,8 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP), no auth, and nothing your agent sends is stored.
 
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat at [/chat](https://theboringcode.dev/chat). Replies come from theboringcode.dev's agent and are billed to your key; chats aren't stored.
+
 Two modes, chosen per call:
 - **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
 - **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
@@ -63,7 +65,7 @@ npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
 npm test         # build + tests with coverage: the graph's rules and every Worker route
 npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
 npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
-npm run deploy   # build + deploy by hand; normally not needed: every update to main deploys itself after the tests pass (GitHub Actions)
+npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
 npm run logos    # regenerate the brand assets
 ```
 

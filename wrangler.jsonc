@@ -12,10 +12,29 @@
   "workers_dev": true,
   // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
   "vars": { "GA_MEASUREMENT_ID": "G-N7DZVYNWDN" },
-  // theboringcode.dev's agent (Claude) answers at most 20 calls per minute per IP; the key is `wrangler secret put ANTHROPIC_API_KEY`
-  "ratelimits": [{ "name": "AGENT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), KEY_ENCRYPTION_SECRET (customers' keys at rest)
+  "ratelimits": [
+    // theboringcode.dev's agent on our key: 20 calls per minute per IP
+    { "name": "AGENT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    // sign up / log in: 10 tries per minute per IP
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // customer accounts
+  "d1_databases": [{ "binding": "DB", "database_name": "theboringcode-dev", "database_id": "ecf46ac4-91be-41fd-902b-d95ee6e221f4" }],
   "routes": [
     { "pattern": "theboringcode.dev", "custom_domain": true },
     { "pattern": "www.theboringcode.dev", "custom_domain": true }
-  ]
+  ],
+  "env": {
+    // staging.theboringcode.dev: every merge to develop lands here first. Its own database and secrets; no analytics; not indexed.
+    "staging": {
+      "vars": { "ENVIRONMENT_NAME": "staging", "GA_MEASUREMENT_ID": "" },
+      "ratelimits": [
+        { "name": "AGENT_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 20, "period": 60 } },
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } }
+      ],
+      "d1_databases": [{ "binding": "DB", "database_name": "theboringcode-dev-staging", "database_id": "19d414b6-1fee-44bf-b9f0-501316d54492" }],
+      "routes": [{ "pattern": "staging.theboringcode.dev", "custom_domain": true }]
+    }
+  }
 }
