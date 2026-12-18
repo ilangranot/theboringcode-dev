@@ -7,6 +7,8 @@ import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js"
 
 const SESSION_COOKIE_STRING = "tbc_session";
 const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
+// Where to go after signing in, when an MCP client sent the user to /authorize first; set by /account.
+const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
@@ -50,6 +52,36 @@ export async function getAccountApiResponse(request, env) {
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   return routeHandler(request, env);
+}
+
+/**
+ * Finds the signed-in user from the session cookie.
+ *
+ * @param {Request} request the HTTP request
+ * @param {object} env Worker env with DB
+ * @returns {Promise<object|null>} the user row, or null when not signed in
+ */
+export async function getSignedInUserRow(request, env) {
+  schemaPromise ??= getSchemaReadyPromise(env);
+  await schemaPromise;
+  return getSessionUserRow(request, env);
+}
+
+/**
+ * Loads an account for a signed-in MCP connection, with its Anthropic key decrypted.
+ *
+ * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
+ * @param {number} userIdInteger the user's id
+ * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null}|null>} the account, or null if it was deleted
+ */
+export async function getAccountDictByUserId(env, userIdInteger) {
+  schemaPromise ??= getSchemaReadyPromise(env);
+  await schemaPromise;
+  const userRow = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
+  if (!userRow) return null;
+  const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
+    ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString };
 }
 
 async function postSignupResponse(request, env) {
@@ -144,7 +176,9 @@ async function getGoogleCallbackResponse(request, env) {
   if (!identityDict) return getRedirectResponse("/account?error=google", clearFlowCookieString);
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
     ?? await getNewGoogleUserRow(env, identityDict);
-  return getRedirectResponse(userRow.anthropic_key_ciphertext ? "/chat" : "/account", clearFlowCookieString, await getSessionCookieString(env, userRow.id));
+  const nextPathString = decodeURIComponent(getCookieString(request, NEXT_COOKIE_STRING) || "");
+  const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : userRow.anthropic_key_ciphertext ? "/chat" : "/account";
+  return getRedirectResponse(locationString, clearFlowCookieString, `${NEXT_COOKIE_STRING}=; Path=/; Secure; SameSite=Lax; Max-Age=0`, await getSessionCookieString(env, userRow.id));
 }
 
 async function getNewGoogleUserRow(env, identityDict) {
@@ -192,7 +226,7 @@ function getSessionTokenString(request) {
 }
 
 function getCookieString(request, cookieNameString) {
-  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${cookieNameString}=([\\w.-]+)`))?.[1] || null;
+  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${cookieNameString}=([\\w.%-]+)`))?.[1] || null;
 }
 
 function getRedirectResponse(locationString, ...cookieStringList) {

@@ -47,7 +47,12 @@
     document.getElementById("message").textContent = resultDict.errorString || "";
     return response.ok ? resultDict : null;
   };
+  // An MCP client sent the user here to sign in first: go back to /authorize afterwards (Google sign-in reads the cookie).
+  const nextPathString = new URLSearchParams(location.search).get("next") || "";
+  const isNextValid = nextPathString.startsWith("/authorize?");
+  if (isNextValid) document.cookie = `tbc_next=${encodeURIComponent(nextPathString)}; Path=/; Max-Age=600; Secure; SameSite=Lax`;
   const showMe = (meDict) => {
+    if (meDict && isNextValid) { location.href = nextPathString; return; }
     document.getElementById("signed-out").hidden = Boolean(meDict);
     document.getElementById("signed-in").hidden = !meDict;
     if (!meDict) return;
