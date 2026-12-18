@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · The Boring Code Dev</title>
+<meta name="description" content="What theboringcode.dev keeps about you, and what it doesn't.">
+<link rel="canonical" href="https://theboringcode.dev/privacy">
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="term torah">
+  <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
+  <section>
+    <p class="cmd"><span class="p">&gt;</span> cat privacy.md</p>
+    <p>Last updated December 17, 2026.</p>
+    <h2>If you have an account</h2>
+    <ul>
+      <li>We keep your username. If you sign in with Google, we also keep your Google account ID and email address, and nothing else from Google.</li>
+      <li>Your password is never stored, only a salted hash of it.</li>
+      <li>Your Anthropic API key is stored encrypted and is used only to answer your messages at /chat. It is never shown again; you see only its last 4 characters.</li>
+      <li>You stay signed in with a cookie that holds a random token; we keep only a hash of it.</li>
+    </ul>
+    <h2>Chats and code reviews</h2>
+    <ul>
+      <li>We don't store your chats, or the code and diffs your agent sends to /mcp or /review.</li>
+      <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /chat, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
+    </ul>
+    <h2>Analytics</h2>
+    <ul>
+      <li>Pages use Google Analytics, which sets cookies (<a href="https://policies.google.com/technologies/partner-sites">how Google uses this data</a>).</li>
+      <li>When an agent fetches our Markdown, text or endpoints, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address.</li>
+    </ul>
+    <h2>Where it lives</h2>
+    <ul>
+      <li>On Cloudflare (hosting and database). We don't sell or share your data with anyone else.</li>
+    </ul>
+    <h2>Deleting it</h2>
+    <ul>
+      <li>Delete your account any time at <a href="/account">/account</a>: your account, key and sessions go at once. Database backups keep them, encrypted, for at most 30 days.</li>
+      <li>Questions: open an issue at <a href="https://github.com/ilangranot/theboringcode-dev/issues">github.com/ilangranot/theboringcode-dev</a>.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

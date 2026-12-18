@@ -11,7 +11,8 @@ let worker;
 before(async () => {
   worker = await unstable_startWorker({
     config: "wrangler.jsonc",
-    bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, ANTHROPIC_KEY_CHECK: { type: "plain_text", value: "skip" } },
+    bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, ANTHROPIC_KEY_CHECK: { type: "plain_text", value: "skip" },
+      GOOGLE_CLIENT_ID: { type: "plain_text", value: "test-client.apps.googleusercontent.com" }, GOOGLE_CLIENT_SECRET: { type: "plain_text", value: "test-secret" } },
     dev: { server: { port: 0 }, inspector: false, origin: { hostname: "theboringcode.dev", secure: true } },
   });
   await worker.ready;
@@ -57,7 +58,26 @@ test("more than 10 sign-in tries a minute from one address are refused", async (
   assert.deepEqual([statusIntegerList[0], statusIntegerList.at(-1)], [401, 429]);
 });
 
+test("Google sign-in redirects to Google with a flow cookie, and a forged callback is refused", async () => {
+  assert.equal((await (await getApiResponse("/api/auth/providers", "GET")).json()).isGoogleEnabled, true);
+  const startResponse = await worker.fetch(`${SITE_URL_STRING}/api/auth/google/start`, { redirect: "manual", headers: { "CF-Connecting-IP": getNewClientIpString() } });
+  assert.equal(startResponse.status, 302);
+  assert.match(startResponse.headers.get("location"), /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?client_id=test-client/);
+  assert.match(startResponse.headers.get("set-cookie"), /^tbc_google_flow=[\w-]+\.[\w-]+\.[\w-]+; Path=\/api\/auth\/google\/callback; HttpOnly; Secure/);
+  const forgedResponse = await worker.fetch(`${SITE_URL_STRING}/api/auth/google/callback?state=forged&code=x`, { redirect: "manual", headers: { Cookie: "tbc_google_flow=real.nonce.verifier" } });
+  assert.deepEqual([forgedResponse.status, forgedResponse.headers.get("location")], [302, "/account?error=google"]);
+});
+
+test("deleting your account signs you out and frees your username", async () => {
+  const usernameString = getNewUsernameString();
+  const cookieString = getCookieString(await getApiResponse("/api/signup", "POST", { username: usernameString, password: TEST_PASSWORD_STRING }));
+  assert.equal((await getApiResponse("/api/account", "DELETE", null, cookieString)).status, 200);
+  assert.equal((await getApiResponse("/api/me", "GET", null, cookieString)).status, 401);
+  assert.equal((await getApiResponse("/api/signup", "POST", { username: usernameString, password: TEST_PASSWORD_STRING })).status, 201);
+});
+
 test("account and chat pages are served and kept out of search engines", async () => {
+  assert.equal((await worker.fetch(`${SITE_URL_STRING}/privacy`)).status, 200);
   for (const pathString of ["/account", "/chat"]) assert.match(await (await worker.fetch(`${SITE_URL_STRING}${pathString}`)).text(), /<meta name="robots" content="noindex">/);
 });
 
