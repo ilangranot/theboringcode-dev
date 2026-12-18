@@ -1,0 +1,39 @@
+name: theboringcode.dev review
+description: Reviews a pull request's changes against the Torah (naming, docs on public only, public before private) and marks each finding on its line.
+author: Ilan Granot
+branding:
+  icon: check-square
+  color: gray-dark
+inputs:
+  base:
+    description: The commit to diff against. Defaults to the pull request's base.
+    required: false
+  fail-on-findings:
+    description: Fail the check when there are findings ("true" or "false").
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Review the changes against the Torah
+      shell: bash
+      env:
+        BASE_SHA: ${{ inputs.base || github.event.pull_request.base.sha }}
+        IS_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: |
+        # Needs the full history: actions/checkout with fetch-depth: 0. Nothing is stored by theboringcode.dev.
+        diff_path="$RUNNER_TEMP/torah.diff"
+        git diff "$BASE_SHA...HEAD" > "$diff_path"
+        report_string=$(curl -s --max-time 60 --data-binary @"$diff_path" -H 'Content-Type: text/plain' https://theboringcode.dev/review)
+        if [ -z "$report_string" ]; then
+          echo "theboringcode.dev review: clean." >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        printf '%s\n' "$report_string" >> "$GITHUB_STEP_SUMMARY"
+        while IFS= read -r line_string; do
+          if [[ "$line_string" =~ ^-\ ([^:]+):([0-9]+)\ (.*)$ ]]; then
+            message_string="${BASH_REMATCH[3]//'%'/'%25'}"
+            echo "::warning file=${BASH_REMATCH[1]},line=${BASH_REMATCH[2]},title=The Torah::${message_string}"
+          fi
+        done <<< "$report_string"
+        [ "$IS_FAIL_ON_FINDINGS" = "true" ] && exit 1 || exit 0

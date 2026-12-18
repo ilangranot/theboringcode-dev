@@ -60,6 +60,31 @@ Two modes, chosen per call:
   {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
   ```
 
+### Review every pull request (GitHub Action)
+
+Add `.github/workflows/torah.yml` to your repo. Each finding shows up on its line in the pull request, and the action needs read access only:
+
+```yaml
+name: torah review
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  torah:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilangranot/theboringcode-dev@main
+        # with:
+        #   fail-on-findings: "true"   # make findings fail the check
+```
+
+Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's Standards ask. This repo runs the same action on its own pull requests.
+
 ## The Torah
 
 - [00_educate_yourself.md](https://theboringcode.dev/the_torah/00_educate_yourself.md)
