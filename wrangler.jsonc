@@ -3,6 +3,8 @@
   "name": "theboringcode-dev",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  // OAuth for MCP fetches client metadata documents (CIMD) from the internet; this keeps those fetches public-only (SSRF)
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -11,7 +13,7 @@
   },
   "workers_dev": true,
   // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
-  "vars": { "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+  "vars": { "SITE_ORIGIN": "https://theboringcode.dev", "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
   // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set)
   "ratelimits": [
@@ -22,6 +24,8 @@
   ],
   // customer accounts
   "d1_databases": [{ "binding": "DB", "database_name": "theboringcode-dev", "database_id": "ecf46ac4-91be-41fd-902b-d95ee6e221f4" }],
+  // MCP sign-in (OAuth): clients, grants and tokens, stored hashed by @cloudflare/workers-oauth-provider
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "dae4f609ce254df6bb48f01de3e2a923" }],
   "routes": [
     { "pattern": "theboringcode.dev", "custom_domain": true },
     { "pattern": "www.theboringcode.dev", "custom_domain": true }
@@ -29,12 +33,13 @@
   "env": {
     // staging.theboringcode.dev: every merge to develop lands here first. Its own database and secrets; no analytics; not indexed.
     "staging": {
-      "vars": { "ENVIRONMENT_NAME": "staging", "GA_MEASUREMENT_ID": "", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+      "vars": { "ENVIRONMENT_NAME": "staging", "SITE_ORIGIN": "https://staging.theboringcode.dev", "GA_MEASUREMENT_ID": "", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
       "ratelimits": [
         { "name": "AGENT_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 20, "period": 60 } },
         { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } }
       ],
       "d1_databases": [{ "binding": "DB", "database_name": "theboringcode-dev-staging", "database_id": "19d414b6-1fee-44bf-b9f0-501316d54492" }],
+      "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "faeb7145bddb457e9318b2495bdeda31" }],
       "routes": [{ "pattern": "staging.theboringcode.dev", "custom_domain": true }]
     }
   }

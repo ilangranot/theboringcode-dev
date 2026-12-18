@@ -18,6 +18,8 @@ Point your agent to theboringcode.dev
 
 Or connect it once: `claude mcp add --transport http theboringcode https://theboringcode.dev/mcp`
 
+Signed in, on your own Anthropic key: `claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account`, then `/mcp` → Authenticate
+
 ## Talk to our agent
 
 [Sign up or log in](https://theboringcode.dev/account), add your Anthropic key, then [chat](https://theboringcode.dev/chat)
