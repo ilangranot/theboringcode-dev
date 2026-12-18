@@ -47,7 +47,11 @@
   <section>
     <p class="cmd"><span class="p">&gt;</span> cat README.md</p>
     <p>Point your agent to <a href="/llms.txt">theboringcode.dev</a></p>
-    <p>Or connect it once: <code>claude mcp add --transport http theboringcode https://theboringcode.dev/mcp</code></p>
+    <p class="gap">Or connect it once, in your terminal:</p>
+    <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp</code></pre>
+    <p class="gap">Or signed in, so it runs on your own Anthropic key:</p>
+    <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp/<wbr>account</code></pre>
+    <p>Then, in Claude Code, type <code>/mcp</code>, pick theboringcode and choose Authenticate.</p>
   </section>
 
   <section>
@@ -66,14 +70,26 @@
     <p>As a graph: <a href="/graph">theboringcode.dev/graph</a></p>
   </section>
 
-  <div class="torah"><!-- the_torah_cat --></div>
-
   <section>
     <p class="cmd"><span class="p">&gt;</span> status</p>
     <p><span class="ok">●</span> public. more soon. <span class="cursor" aria-hidden="true"></span></p>
   </section>
 </main>
 <footer>© <span id="y">2026-2027</span> theboringcode.dev · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> · uses <a href="https://policies.google.com/technologies/partner-sites">Google Analytics</a> · <a href="/privacy">privacy</a> · last updated <time id="updated" datetime="<!-- build_time -->"><!-- build_time --></time></footer>
+<script>
+  // Every terminal command gets a copy button.
+  for (const cliElement of document.querySelectorAll("pre.cli")) {
+    const copyButton = document.createElement("button");
+    copyButton.className = "copy";
+    copyButton.textContent = "copy";
+    copyButton.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(cliElement.querySelector("code").textContent);
+      copyButton.textContent = "copied";
+      setTimeout(() => { copyButton.textContent = "copy"; }, 1500);
+    });
+    cliElement.append(copyButton);
+  }
+</script>
 <script>document.getElementById('y').textContent = new Date().getFullYear()</script>
 <script>const updatedElement = document.getElementById('updated'); updatedElement.textContent = new Date(updatedElement.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })</script>
 </body>

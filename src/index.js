@@ -1,26 +1,54 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, SPARQL at /sparql, an MCP server at /mcp,
+// serve Markdown to agents that ask for it, SPARQL at /sparql, an MCP server at /mcp (anonymous) and /mcp/account (OAuth: the user's own key),
 // a code review at /review (POST a diff; nothing stored), customer accounts and chat at /api/*, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
-import { getAccountApiResponse } from "./account/account_routes.js";
+import { getAccountApiResponse, getAccountDictByUserId } from "./account/account_routes.js";
+import { getAuthorizeResponse } from "./account/mcp_authorize.js";
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
 const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
 const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
+const oauthProviderDict = {};
+
 export default {
   async fetch(request, env, ctx) {
-    const response = await getRoutedResponse(request, env, ctx);
+    oauthProviderDict[env.SITE_ORIGIN] ??= getOAuthProvider(env.SITE_ORIGIN);
+    const response = await oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx);
     if (env.ENVIRONMENT_NAME !== "staging") return response;
     const stagingResponse = new Response(response.body, response);
     stagingResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
     return stagingResponse;
   },
 };
+
+// Sign-in for MCP clients (MCP authorization 2026-07-28): /mcp/account needs a token; everything else is the site.
+function getOAuthProvider(siteOriginString) {
+  return new OAuthProvider({
+    apiRoute: "/mcp/account",
+    apiHandler: { fetch: getAccountMcpResponse },
+    defaultHandler: { fetch: getRoutedResponse },
+    authorizeEndpoint: "/authorize",
+    tokenEndpoint: "/oauth/token",
+    clientRegistrationEndpoint: "/oauth/register",
+    clientIdMetadataDocumentEnabled: true,
+    scopesSupported: ["mcp"],
+    requiredScopes: ["mcp"],
+    resourceMetadata: { resource: `${siteOriginString}/mcp/account`, authorization_servers: [siteOriginString] },
+  });
+}
+
+async function getAccountMcpResponse(request, env, ctx) {
+  const accountDict = await getAccountDictByUserId(env, ctx.props.userIdInteger);
+  if (!accountDict) return new Response("This account was deleted. Connect again.", { status: 401 });
+  ctx.waitUntil(sendAgentFetchEvent(request, new URL(request.url), env));
+  return getMcpResponse(request, env, accountDict);
+}
 
 async function getRoutedResponse(request, env, ctx) {
   const url = new URL(request.url);
@@ -36,6 +64,7 @@ async function getRoutedResponse(request, env, ctx) {
     "/review": () => getReviewResponse(request),
   };
   if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env);
+  if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
   if (agentEndpointDict[url.pathname]) {
     ctx.waitUntil(sendAgentFetchEvent(request, url, env));
     return agentEndpointDict[url.pathname]();

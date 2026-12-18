@@ -16,7 +16,19 @@ If code should be only one thing, then it should be boring.
 
 Point your agent to theboringcode.dev
 
-Or connect it once: `claude mcp add --transport http theboringcode https://theboringcode.dev/mcp`
+Or connect it once, in your terminal:
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+```
+
+Or signed in, so it runs on your own Anthropic key:
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
+```
+
+Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
 ## Talk to our agent
 

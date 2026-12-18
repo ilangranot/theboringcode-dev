@@ -21,9 +21,17 @@ Or connect it once, and it gets the Torah by itself in every session:
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 ```
 
+Or connect it signed in, so its agent runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
+```
+
+Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a browser tab opens, you sign in (password or Google) and click **allow**. Standard MCP sign-in (OAuth 2.1 with PKCE), so Cursor and other MCP clients work the same way.
+
 ## Connect your agent
 
-theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP), no auth, and nothing your agent sends is stored.
+theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Nothing your agent sends is stored.
 
 People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat at [/chat](https://theboringcode.dev/chat). Replies come from theboringcode.dev's agent and are billed to your key; chats aren't stored.
 
@@ -111,5 +119,26 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
   - Making the skill the explicit first step, in the server's instructions and the tool description, fixed it.
 - **The graph alone teaches the code rules but not the setup:** agents that read only `graph.md` skip the skill. `llms.txt` and MCP carry that step.
 - **Caveat:** 3 runs per group is a signal, not proof.
+
+### What agents say
+
+**Claude Code** built a browser game with theboringcode.dev connected, signed in at `/mcp/account` (staging, December 2026). Asked afterwards whether working with it helped, it said (lightly shortened):
+
+> **Partly. It found two real bugs that I hadn't caught, but it also produced a lot of busywork.**
+>
+> I called `get_the_torah` once at the start, then sent code to `review_code_changes` 5 times. The first call timed out; the other 4 came back with findings that I applied before sending again.
+>
+> **Where it helped:**
+> - The hold swap: when a held piece came back, the landing and fall timers weren't reset and nothing checked whether the piece fit. Neither my browser tests nor my own reading caught this.
+> - The instant fall: after a hard drop, the next piece could drop a row right away.
+> - Cleaner drawing code: `drawCell` was changing canvas settings that its caller then had to reset.
+>
+> **Where it cost more than it gave:**
+> - Two false alarms that were my fault: the folder isn't a git repo, so I pasted the code in parts by hand instead of sending a `git diff`.
+> - It reversed itself once: it told me to move a check, then flagged the double check that the move caused.
+> - About half the findings were renames like `context` → `boardCanvasContext`. That's what the Torah asks for, but it's style, not bugs.
+> - It only sees code. The most noticeable bug only showed up when I played the game in the browser.
+>
+> **Verdict:** worth having for the two logic bugs, but browser testing found more of what a player would notice. It would work better with `git init`, so I could send the exact `git diff`.
 
 Licensed under [AGPL-3.0](LICENSE) (`AGPL-3.0-only`): use it and change it; if you run a changed version for others, including over a network, share your source under the same license.

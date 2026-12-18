@@ -22,6 +22,7 @@
       <li>Your password is never stored, only a salted hash of it.</li>
       <li>Your Anthropic API key is stored encrypted and is used only to answer your messages at /chat. It is never shown again; you see only its last 4 characters.</li>
       <li>You stay signed in with a cookie that holds a random token; we keep only a hash of it.</li>
+      <li>If you connect an agent at /mcp/account and allow it, we keep its access and refresh tokens as hashes, and which account they belong to, encrypted. They stop working when you delete your account, and expire after 30 days.</li>
     </ul>
     <h2>Chats and code reviews</h2>
     <ul>
