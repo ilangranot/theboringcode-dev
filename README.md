@@ -23,13 +23,18 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 ## Connect your agent
 
-theboringcode.dev is something your agent talks to, not just pages it reads. Standard protocol, no auth, no LLM on our side: answers come straight from the Torah graph, and nothing your agent sends is stored.
+theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP), no auth, and nothing your agent sends is stored.
+
+Two modes, chosen per call:
+- **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
+- **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
-  - tool `review_code_changes`: send `git diff`, get back what breaks the Torah (naming, docs on public only, public before private; Python, JS/TS, Java)
+  - tool `review_code_changes`: send `git diff`, get back what breaks the Torah and how to fix it (Python, JS/TS, Java)
+  - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
   - its instructions tell a connected agent to follow the Torah and to send its changes for review after every step, so you don't have to.
 - **Every step reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes a step, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
 
