@@ -50,3 +50,10 @@ button { font: inherit; color: var(--bg); background: var(--fg); border: 0; bord
 .chat.assistant { padding-left: 2ch; border-left: 1px solid #262626; }
 .button { display: inline-block; text-decoration: none; color: var(--bg); background: var(--fg); border-radius: 6px; padding: .2rem .9rem; margin-bottom: .6rem; }
 .button:hover { text-decoration: none; opacity: .9; }
+/* Terminal commands: a dim "$" prompt, the whole command visible (wrapped), and a copy button beside it */
+pre.cli { display: flex; align-items: flex-start; gap: 1ch; margin: .4rem 0 .9rem; padding: .7rem .6rem .7rem 1rem; background: #1b1b1b; border: 1px solid #262626; border-radius: 8px; font-size: .82em; line-height: 1.5; }
+pre.cli code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+pre.cli code::before { content: "$ "; color: var(--dim); user-select: none; }
+pre.cli .copy { flex: none; font-size: .85em; padding: .05rem .6rem; color: var(--fg); background: #262626; border: 1px solid #333; }
+pre.cli .copy:hover { border-color: var(--dim); }
+:not(pre) > code { background: #1b1b1b; border: 1px solid #262626; border-radius: 4px; padding: 0 .3em; font-size: .92em; }
