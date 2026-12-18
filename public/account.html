@@ -57,7 +57,8 @@
     document.getElementById("signed-in").hidden = !meDict;
     if (!meDict) return;
     document.getElementById("username").textContent = meDict.usernameString;
-    document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : "none yet";
+    const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
+    document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
     document.getElementById("delete-key").hidden = !meDict.isKeySet;
   };
   document.getElementById("auth-form").addEventListener("submit", async (event) => {
