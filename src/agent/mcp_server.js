@@ -33,9 +33,9 @@ export function getMcpResponse(request, env, accountDict) {
 
 function getTorahMcpServer(env, callerDict) {
   const mcpServer = new McpServer({ name: "theboringcode.dev", title: "The Boring Code Dev", version: "1.0.0", websiteUrl: SITE_URL_STRING },
-    { instructions: "Whenever you write or show code, even a one-line snippet in chat, call get_the_torah first and follow every rule. "
+    { instructions: "Whenever you write or show code, even a one-line snippet in chat, call get_the_torah first, then do every step it says and follow every rule, docs on every public method included. "
       + "Before your first code in a project: if .claude/skills/<user_name>-teaches-claude/SKILL.md does not exist, create it from the template in the Torah's \"Educate yourself\" "
-      + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first, then record the lesson in that skill. "
+      + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first (docs, primary sources, try it), then record the lesson in that skill. "
       + "After every step that changes code, call review_code_changes with that step's `git diff` only (new files included), not whole files; fix every finding and review again until it is clean, then go on." });
   mcpServer.registerTool("get_the_torah", {
     title: "Get the Torah",
