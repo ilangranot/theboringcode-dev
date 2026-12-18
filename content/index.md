@@ -16,25 +16,19 @@ If code should be only one thing, then it should be boring.
 
 Point your agent to theboringcode.dev
 
-Best, in Claude Code: install the plugin. It connects the Torah and reviews every step your agent takes:
-
-```sh
-claude plugin install theboringcode --marketplace ilangranot/theboringcode-dev
-```
-
-Or connect only the MCP server, in your terminal:
-
-```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
-```
-
-Or signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:
+Best, signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
 ```
 
 Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
+
+Or without signing in, in your terminal:
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+```
 
 ## Talk to our agent
 

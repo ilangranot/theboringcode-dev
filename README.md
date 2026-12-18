@@ -17,27 +17,19 @@
 ## Run it
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
-Best, in Claude Code: install the plugin. It connects the MCP server, adds a `boring-code` skill, and a Stop hook reviews every step your agent takes:
-
-```sh
-claude plugin install theboringcode --marketplace ilangranot/theboringcode-dev
-```
-
-Inside Claude Code: `/plugin install theboringcode --marketplace ilangranot/theboringcode-dev` (Claude Code 2.1.275 or later; on older versions, `/plugin marketplace add ilangranot/theboringcode-dev`, then `/plugin install theboringcode@theboringcode`).
-
-Or connect only the MCP server, and it gets the Torah by itself in every session:
-
-```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
-```
-
-Or connect it signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
+Best, signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
 ```
 
 Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a browser tab opens, you sign in (password or Google) and click **allow**. Standard MCP sign-in (OAuth 2.1 with PKCE), so Cursor and other MCP clients work the same way.
+
+Or without signing in, and it gets the Torah by itself in every session:
+
+```sh
+claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+```
 
 ## Connect your agent
 
