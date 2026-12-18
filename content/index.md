@@ -36,6 +36,8 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/acco
 
 Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
+Also in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=dev.theboringcode) and on [Glama](https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode).
+
 ## Talk to our agent
 
 [Sign up or log in](https://theboringcode.dev/account), add your Anthropic key, then [chat](https://theboringcode.dev/chat)
