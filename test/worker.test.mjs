@@ -95,7 +95,7 @@ test("graph.md's whole-Torah query returns every block of every principle, in or
   const graphMarkdownString = await (await worker.fetch(`${SITE_URL_STRING}/graph.md`)).text();
   const wholeTorahQueryString = graphMarkdownString.match(/```sparql\n([\s\S]*?)```/)[1];
   const bindingList = (await (await getSparqlResponseByQuery(wholeTorahQueryString)).json()).results.bindings;
-  assert.equal(bindingList.length, 28);
+  assert.equal(bindingList.length, await getBlockCountInteger());
   assert.equal(bindingList[0].principle.value, "Educate yourself");
   assert.equal(bindingList.at(-1).principle.value, "Standards");
   bindingList.forEach((binding) => assert.ok(binding.text || binding.code, binding.label.value));
@@ -105,7 +105,7 @@ test("the /graph page's default query gives every block its text as rdfs:comment
   const graphHtmlString = await (await worker.fetch(`${SITE_URL_STRING}/graph`)).text();
   const defaultQueryString = graphHtmlString.match(/TORAH_QUERY_STRING = `([\s\S]*?)`;/)[1];
   const turtleString = await (await getSparqlResponseByQuery(defaultQueryString)).text();
-  assert.equal(turtleString.match(/rdf-schema#comment>/g).length, 28);
+  assert.equal(turtleString.match(/rdf-schema#comment>/g).length, await getBlockCountInteger());
 });
 
 test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one principle", async () => {
@@ -152,6 +152,11 @@ test("A2A: unsupported methods, unknown methods and bad JSON get JSON-RPC errors
 
 function getA2aResponse(rpcRequestDict) {
   return worker.fetch(`${SITE_URL_STRING}/a2a`, { method: "POST", headers: { "Content-Type": "application/json", "A2A-Version": "1.0" }, body: JSON.stringify(rpcRequestDict) });
+}
+
+async function getBlockCountInteger() {
+  const countJsonDict = await (await getSparqlResponseByQuery(`${PREFIX_STRING}SELECT (COUNT(?block) AS ?count) WHERE { ?block t:partOf ?principle }`)).json();
+  return Number(countJsonDict.results.bindings[0].count.value);
 }
 
 function getSparqlResponseByQuery(queryString) {
