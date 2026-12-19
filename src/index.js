@@ -4,11 +4,13 @@
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
+// Every session (MCP, review, SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
 import { getAccountApiResponse, getAccountDictByUserId } from "./account/account_routes.js";
 import { getAuthorizeResponse } from "./account/mcp_authorize.js";
+import { getLoggedResponse } from "./session_log/session_log.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
@@ -25,7 +27,7 @@ const oauthProviderDict = {};
 export default {
   async fetch(request, env, ctx) {
     oauthProviderDict[env.SITE_ORIGIN] ??= getOAuthProvider(env.SITE_ORIGIN);
-    const response = await oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx);
+    const response = await getLoggedResponse(request, env, ctx, () => oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx));
     const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
     if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
     const changedResponse = new Response(response.body, response);
@@ -55,7 +57,7 @@ async function getAccountMcpResponse(request, env, ctx) {
   const accountDict = await getAccountDictByUserId(env, ctx.props.userIdInteger);
   if (!accountDict) return new Response("This account was deleted. Connect again.", { status: 401 });
   ctx.waitUntil(sendAgentFetchEvent(request, new URL(request.url), env));
-  return getMcpResponse(request, env, accountDict);
+  return getMcpResponse(request, env, accountDict, ctx.sessionDict);
 }
 
 async function getRoutedResponse(request, env, ctx) {
@@ -68,10 +70,10 @@ async function getRoutedResponse(request, env, ctx) {
   }
   const agentEndpointDict = {
     "/sparql": () => getSparqlResponse(request, env),
-    "/mcp": () => getMcpResponse(request, env),
+    "/mcp": () => getMcpResponse(request, env, null, ctx.sessionDict),
     "/review": () => getReviewResponse(request, env),
   };
-  if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env);
+  if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
   if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
   if (agentEndpointDict[url.pathname]) {
     ctx.waitUntil(sendAgentFetchEvent(request, url, env));

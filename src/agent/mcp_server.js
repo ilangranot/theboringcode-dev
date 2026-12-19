@@ -19,10 +19,11 @@ const PROGRESS_INTERVAL_MILLISECOND_INTEGER = 20000;
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with the ASSETS binding, AGENT_RATE_LIMITER and ANTHROPIC_API_KEY
- * @param {{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}} [accountDict] the signed-in account; omit for anonymous
+ * @param {{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null} [accountDict] the signed-in account; null or omit for anonymous
+ * @param {object} [sessionDict] the session's log entry, which gets the caller, outcome and Anthropic usage
  * @returns {Promise<Response>} the MCP response
  */
-export function getMcpResponse(request, env, accountDict) {
+export function getMcpResponse(request, env, accountDict, sessionDict) {
   const callerDict = accountDict ? {
     rateKeyString: `user:${accountDict.userIdInteger}`,
     callerString: accountDict.apiKeyString ? "own_key" : accountDict.trialApiKeyString ? "trial" : "no_key",
@@ -32,7 +33,7 @@ export function getMcpResponse(request, env, accountDict) {
       ? "(free-fallback mode: the Anthropic key didn't answer; deterministic review only)"
       : `(free-fallback mode: ${accountDict.usernameString} has no Anthropic key saved and no free trial left; add a key at ${SITE_URL_STRING}/account)`,
   } : { rateKeyString: request.headers.get("cf-connecting-ip") || "unknown", callerString: "anonymous", apiKeyString: env.ANTHROPIC_API_KEY, fallbackNoteString: FREE_FALLBACK_NOTE_STRING };
-  return createMcpHandler(() => getTorahMcpServer(env, callerDict), { responseMode: "auto" }).fetch(request);
+  return createMcpHandler(() => getTorahMcpServer(env, { ...callerDict, sessionDict }), { responseMode: "auto" }).fetch(request);
 }
 
 function getTorahMcpServer(env, callerDict) {
@@ -85,7 +86,7 @@ function getTorahMcpServer(env, callerDict) {
 
 async function getAnswerString(env, callerDict, ctx, { toolString, messageString, diffString, effortString, fallbackString }) {
   const startMillisecondInteger = Date.now();
-  const addDataPoint = (outcomeString, usage) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, startMillisecondInteger });
+  const addDataPoint = (outcomeString, usage) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, startMillisecondInteger, sessionDict: callerDict.sessionDict });
   const isAllowed = !env.AGENT_RATE_LIMITER || (await env.AGENT_RATE_LIMITER.limit({ key: callerDict.rateKeyString })).success;
   if (!isAllowed || !callerDict.apiKeyString) {
     addDataPoint(isAllowed ? "fallback_no_key" : "fallback_rate_limited");
@@ -107,7 +108,7 @@ function getCountedToolHandler(env, callerDict, toolString, toolHandler) {
   return async (argumentDict, ctx) => {
     const startMillisecondInteger = Date.now();
     const result = await toolHandler(argumentDict, ctx);
-    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", startMillisecondInteger });
+    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", startMillisecondInteger, sessionDict: callerDict.sessionDict });
     return result;
   };
 }

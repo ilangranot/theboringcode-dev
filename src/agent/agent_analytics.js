@@ -4,12 +4,14 @@
 // cache-write tokens, double5 = milliseconds. Count with SUM(_sample_interval).
 
 /**
- * Adds one interaction to the AGENT_ANALYTICS dataset; does nothing where the binding is absent (local tests).
+ * Adds one interaction to the AGENT_ANALYTICS dataset (nothing where the binding is absent, e.g. local tests), and its caller, outcome and usage to the session's log.
  *
  * @param {object} env Worker env with the AGENT_ANALYTICS binding
- * @param {{surfaceString: string, toolString: string, callerString: string, outcomeString: string, usage?: object, startMillisecondInteger: number}} interactionDict what happened, the Anthropic usage if the agent answered, and when it started
+ * @param {{surfaceString: string, toolString: string, callerString: string, outcomeString: string, usage?: object, startMillisecondInteger: number, sessionDict?: object}} interactionDict what happened,
+ *   the Anthropic usage if the agent answered, when it started, and the session's log entry to fill in
  */
-export function addInteractionDataPoint(env, { surfaceString, toolString, callerString, outcomeString, usage = {}, startMillisecondInteger }) {
+export function addInteractionDataPoint(env, { surfaceString, toolString, callerString, outcomeString, usage = {}, startMillisecondInteger, sessionDict = {} }) {
+  Object.assign(sessionDict, { callerString, outcomeString, usage });
   env.AGENT_ANALYTICS?.writeDataPoint({
     indexes: [callerString],
     blobs: [surfaceString, toolString, callerString, outcomeString],
