@@ -29,15 +29,16 @@ test("an MCP tool call logs method, tool, client, caller, usage, IP and whether 
   assert.ok(!JSON.stringify(insertList).includes("never logged"));
 });
 
-test("a signed-in account call logs the user; an HTML page logs nothing; a Markdown fetch is an agent fetch", async () => {
+test("a signed-in account call logs the user; an HTML page is a page view; a Markdown fetch is an agent fetch; a stylesheet logs nothing", async () => {
   const { env, ctx, insertList, waitPromiseList } = getTestHarnessDict();
   const responseList = [];
   responseList.push(await getLoggedResponse(new Request(`${SITE_URL_STRING}/api/me`, { headers: { Cookie: "tbc_session=abc" } }), env, ctx, async () => new Response("{}")));
   responseList.push(await getLoggedResponse(new Request(`${SITE_URL_STRING}/`), env, ctx, async () => new Response("<html>", { headers: { "Content-Type": "text/html" } })));
   responseList.push(await getLoggedResponse(new Request(`${SITE_URL_STRING}/the_torah.md`), env, ctx, async () => new Response("# Torah", { headers: { "Content-Type": "text/markdown" } })));
+  responseList.push(await getLoggedResponse(new Request(`${SITE_URL_STRING}/styles.css`), env, ctx, async () => new Response("main {}", { headers: { "Content-Type": "text/css" } })));
   await Promise.all(responseList.map((response) => response.text()));
   await Promise.all(waitPromiseList);
-  assert.deepEqual(insertList.map((rowDict) => [rowDict.session_type, rowDict.user_id]).sort(), [["account_api", 42], ["agent_fetch", null]]);
+  assert.deepEqual(insertList.map((rowDict) => [rowDict.session_type, rowDict.user_id]).sort(), [["account_api", 42], ["agent_fetch", null], ["page_view", null]]);
 });
 
 function getTestHarnessDict() {

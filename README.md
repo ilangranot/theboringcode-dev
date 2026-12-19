@@ -109,7 +109,7 @@ npm run logos    # regenerate the brand assets
 
 ## Usage dashboard
 
-Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`).
+Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every web page view also adds one hit there (`src/stats/page_views.js`): page, referrer host, country, ours or not, and person or bot (from the user agent).
 
 To see it in Grafana Cloud (the free plan):
 
@@ -122,6 +122,7 @@ To see it in Grafana Cloud (the free plan):
 
 The dashboard shows (pick prod or staging at the top):
 - registered users now, prod and staging side by side, and over time
+- page views (people, over time with bots apart), top pages, referrers and countries, our own visits left out
 - interactions over time
 - calls per tool
 - who calls (anonymous, trial, own key)

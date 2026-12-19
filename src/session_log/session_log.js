@@ -1,12 +1,13 @@
 // Logs every session with theboringcode.dev in D1 (table session_log), one row per request: when, what kind, who, from where, with which client,
 // what it called, tokens, time and outcome (IP, user agent and location included). Never what was sent or answered: no request or response bodies,
 // query strings or cookie values are stored.
-// From an MCP body, only the method, tool name, client info and protocol version are read. HTML pages and static files aren't logged here (GA counts them).
+// From an MCP body, only the method, tool name, client info and protocol version are read. Web pages are page_view rows; static files (CSS, images, scripts) aren't logged.
 import { getTokenHashString } from "../account/account_crypto.js";
 import { isNotrackRequest } from "../tracking/notrack.js";
 
 const SESSION_TYPE_BY_PATH_DICT = { "/mcp": "mcp", "/mcp/account": "mcp_account", "/review": "review", "/sparql": "sparql", "/authorize": "oauth_authorize", "/oauth/token": "oauth_token", "/oauth/register": "oauth_register" };
 const AGENT_FETCH_CONTENT_TYPE_REGEX = /^text\/(markdown|plain|turtle)/;
+const HTML_CONTENT_TYPE_REGEX = /^text\/html/;
 const CLIENT_INFO_META_KEY_STRING = "io.modelcontextprotocol/clientInfo";
 const PROTOCOL_VERSION_META_KEY_STRING = "io.modelcontextprotocol/protocolVersion";
 const SESSION_COOKIE_TOKEN_REGEX = /(?:^|[;,]\s*)tbc_session=([\w.%-]+)/;
@@ -70,7 +71,9 @@ function getSessionTypeString(url, response) {
   if (SESSION_TYPE_BY_PATH_DICT[url.pathname]) return SESSION_TYPE_BY_PATH_DICT[url.pathname];
   if (url.pathname.startsWith("/api/")) return "account_api";
   if (url.pathname.startsWith("/.well-known/oauth")) return "oauth_discovery";
-  return AGENT_FETCH_CONTENT_TYPE_REGEX.test(response.headers.get("content-type") || "") ? "agent_fetch" : null;
+  const contentTypeString = response.headers.get("content-type") || "";
+  if (HTML_CONTENT_TYPE_REGEX.test(contentTypeString)) return "page_view";
+  return AGENT_FETCH_CONTENT_TYPE_REGEX.test(contentTypeString) ? "agent_fetch" : null;
 }
 
 async function getUserIdIntegerFrom(env, request, response, ctx) {

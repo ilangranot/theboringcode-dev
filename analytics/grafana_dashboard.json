@@ -1,5 +1,5 @@
 {
- "title": "theboringcode.dev agent",
+ "title": "theboringcode.dev usage",
  "uid": "theboringcode-agent",
  "schemaVersion": 39,
  "time": {
@@ -117,12 +117,157 @@
    ]
   },
   {
+   "id": 9,
+   "title": "Page views, people (our own visits left out)",
+   "type": "stat",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 6,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 != 'notrack' AND blob6 = 'person'",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Page views over time: people and bots",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 6,
+    "y": 8,
+    "w": 18,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT $timeSeries AS t, blob6 AS visitor, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 != 'notrack' GROUP BY t, blob6 ORDER BY t",
+     "rawQuery": true,
+     "format": "time_series",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "Top pages (people)",
+   "type": "barchart",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob2 AS page, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 != 'notrack' AND blob6 = 'person' GROUP BY blob2 ORDER BY views DESC LIMIT 20",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "Where people come from (referrer)",
+   "type": "table",
+   "gridPos": {
+    "x": 8,
+    "y": 16,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob3 AS referrer, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 != 'notrack' AND blob6 = 'person' AND blob3 != '' GROUP BY blob3 ORDER BY views DESC LIMIT 20",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "title": "Countries (people)",
+   "type": "table",
+   "gridPos": {
+    "x": 16,
+    "y": 16,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob4 AS country, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 != 'notrack' AND blob6 = 'person' GROUP BY blob4 ORDER BY views DESC LIMIT 20",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
    "id": 1,
    "title": "Interactions over time, by surface (mcp, review, chat)",
    "type": "timeseries",
    "gridPos": {
     "x": 0,
-    "y": 8,
+    "y": 24,
     "w": 24,
     "h": 8
    },
@@ -151,7 +296,7 @@
    "type": "barchart",
    "gridPos": {
     "x": 0,
-    "y": 16,
+    "y": 32,
     "w": 12,
     "h": 8
    },
@@ -180,7 +325,7 @@
    "type": "piechart",
    "gridPos": {
     "x": 12,
-    "y": 16,
+    "y": 32,
     "w": 12,
     "h": 8
    },
@@ -209,7 +354,7 @@
    "type": "piechart",
    "gridPos": {
     "x": 0,
-    "y": 24,
+    "y": 40,
     "w": 12,
     "h": 8
    },
@@ -238,7 +383,7 @@
    "type": "timeseries",
    "gridPos": {
     "x": 12,
-    "y": 24,
+    "y": 40,
     "w": 12,
     "h": 8
    },
@@ -273,7 +418,7 @@
    "type": "timeseries",
    "gridPos": {
     "x": 0,
-    "y": 32,
+    "y": 48,
     "w": 24,
     "h": 8
    },

@@ -5,7 +5,7 @@
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
 // Every session (MCP, review, SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
-// Hourly cron: the number of registered users goes to Analytics Engine for Grafana.
+// Hourly cron: the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
@@ -14,6 +14,7 @@ import { getAuthorizeResponse } from "./account/mcp_authorize.js";
 import { getLoggedResponse } from "./session_log/session_log.js";
 import { isNotrackRequest } from "./tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
+import { addPageViewDataPoint } from "./stats/page_views.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
@@ -102,6 +103,7 @@ async function getRoutedResponse(request, env, ctx) {
       out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       out.headers.set("Vary", "Accept");
+      addPageViewDataPoint(env, request, out, ctx.sessionDict.isNotrack);
       return getHtmlResponseWithGoogleTag(request, out, env);
     }
     return res;
