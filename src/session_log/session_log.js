@@ -1,7 +1,9 @@
 // Logs every session with theboringcode.dev in D1 (table session_log), one row per request: when, what kind, who, from where, with which client,
 // what it called, tokens, time and outcome (IP, user agent and location included). Never what was sent or answered: no request or response bodies,
-// query strings or cookie values are stored; // from an MCP body, only the method, tool name, client info and protocol version are read. HTML pages and static files aren't logged here (GA counts them).
+// query strings or cookie values are stored.
+// From an MCP body, only the method, tool name, client info and protocol version are read. HTML pages and static files aren't logged here (GA counts them).
 import { getTokenHashString } from "../account/account_crypto.js";
+import { isNotrackRequest } from "../tracking/notrack.js";
 
 const SESSION_TYPE_BY_PATH_DICT = { "/mcp": "mcp", "/mcp/account": "mcp_account", "/review": "review", "/sparql": "sparql", "/authorize": "oauth_authorize", "/oauth/token": "oauth_token", "/oauth/register": "oauth_register" };
 const AGENT_FETCH_CONTENT_TYPE_REGEX = /^text\/(markdown|plain|turtle)/;
@@ -21,13 +23,13 @@ let schemaPromise;
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with DB
  * @param {ExecutionContext} ctx the request's context: waitUntil for the write; props (signed-in MCP user) and auth (OAuth client) as the OAuth provider sets them;
- *   gets sessionDict, where handlers put the caller, outcome and Anthropic usage
+ *   gets sessionDict, which says whether the request is ours (isNotrack) and where handlers put the caller, outcome and Anthropic usage
  * @param {() => Promise<Response>} getResponse answers the request
  * @returns {Promise<Response>} the same response, its body passed through
  */
 export async function getLoggedResponse(request, env, ctx, getResponse) {
   const startMillisecondInteger = Date.now();
-  const sessionDict = {};
+  const sessionDict = { isNotrack: isNotrackRequest(request) };
   ctx.sessionDict = sessionDict;
   const mcpDictPromise = getMcpDict(request);
   const response = await getResponse();
@@ -96,7 +98,7 @@ async function addSessionRow(env, request, response, { sessionTypeString, startM
     accept_language: request.headers.get("accept-language"), referer: request.headers.get("referer"), origin: request.headers.get("origin"),
     country: cfDict.country, region: cfDict.region, city: cfDict.city, postal_code: cfDict.postalCode, latitude: cfDict.latitude, longitude: cfDict.longitude, timezone: cfDict.timezone,
     asn: cfDict.asn, as_organization: cfDict.asOrganization, colo: cfDict.colo, http_protocol: cfDict.httpProtocol, tls_version: cfDict.tlsVersion,
-    is_notrack: (request.headers.get("cookie") || "").includes("tbc_notrack=1") ? 1 : 0,
+    is_notrack: sessionDict.isNotrack ? 1 : 0,
   };
   schemaPromise ??= env.DB.prepare(SCHEMA_STATEMENT_STRING).run().catch((error) => {
     schemaPromise = null;

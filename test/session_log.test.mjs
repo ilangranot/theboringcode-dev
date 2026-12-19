@@ -6,9 +6,9 @@ import { getLoggedResponse } from "../src/session_log/session_log.js";
 const SITE_URL_STRING = "https://theboringcode.dev";
 const TEST_SECRET_DIFF_STRING = "+const testSecretContentString = 'never logged';";
 
-test("an MCP tool call logs method, tool, client, caller, usage, IP and location, but not the diff or the answer", async () => {
+test("an MCP tool call logs method, tool, client, caller, usage, IP and whether it is ours, but not the diff or the answer", async () => {
   const { env, ctx, insertList, waitPromiseList } = getTestHarnessDict();
-  const request = new Request(`${SITE_URL_STRING}/mcp`, {
+  const request = new Request(`${SITE_URL_STRING}/mcp?notrack`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.7", "User-Agent": "claude-code/9.9" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "review_code_changes", arguments: { diff: TEST_SECRET_DIFF_STRING },
@@ -25,6 +25,7 @@ test("an MCP tool call logs method, tool, client, caller, usage, IP and location
   assert.deepEqual([rowDict.mcp_method, rowDict.mcp_tool, rowDict.mcp_client_name, rowDict.mcp_client_version, rowDict.mcp_protocol_version], ["tools/call", "review_code_changes", "claude-code", "9.9", "2026-07-28"]);
   assert.deepEqual([rowDict.caller, rowDict.outcome, rowDict.input_tokens, rowDict.output_tokens], ["anonymous", "agent", 10, 20]);
   assert.deepEqual([rowDict.ip, rowDict.user_agent, rowDict.status], ["203.0.113.7", "claude-code/9.9", 200]);
+  assert.equal(rowDict.is_notrack, 1);
   assert.ok(!JSON.stringify(insertList).includes("never logged"));
 });
 

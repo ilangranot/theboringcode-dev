@@ -1,208 +1,306 @@
 {
-  "title": "theboringcode.dev agent",
-  "uid": "theboringcode-agent",
-  "schemaVersion": 39,
-  "time": {
-    "from": "now-30d",
-    "to": "now"
-  },
-  "refresh": "1h",
-  "templating": {
-    "list": [
-      {
-        "name": "datasource",
-        "label": "Analytics Engine",
-        "type": "datasource",
-        "query": "vertamedia-clickhouse-datasource"
-      }
+ "title": "theboringcode.dev agent",
+ "uid": "theboringcode-agent",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "refresh": "1h",
+ "templating": {
+  "list": [
+   {
+    "name": "datasource",
+    "label": "Analytics Engine",
+    "type": "datasource",
+    "query": "vertamedia-clickhouse-datasource"
+   },
+   {
+    "name": "dataset",
+    "label": "Environment",
+    "type": "custom",
+    "query": "prod : theboringcode_agent,staging : theboringcode_agent_staging",
+    "current": {
+     "text": "prod",
+     "value": "theboringcode_agent"
+    },
+    "options": [
+     {
+      "text": "prod",
+      "value": "theboringcode_agent",
+      "selected": true
+     },
+     {
+      "text": "staging",
+      "value": "theboringcode_agent_staging",
+      "selected": false
+     }
     ]
-  },
-  "panels": [
-    {
-      "id": 1,
-      "title": "Interactions over time, by surface (mcp, review, chat)",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT $timeSeries AS t, blob1 AS surface, SUM(_sample_interval) AS interactions FROM theboringcode_agent WHERE $timeFilter GROUP BY t, blob1 ORDER BY t",
-          "rawQuery": true,
-          "format": "time_series",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ]
-    },
-    {
-      "id": 2,
-      "title": "Calls per tool",
-      "type": "barchart",
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT blob2 AS tool, SUM(_sample_interval) AS calls FROM theboringcode_agent WHERE $timeFilter GROUP BY blob2 ORDER BY calls DESC",
-          "rawQuery": true,
-          "format": "table",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ]
-    },
-    {
-      "id": 3,
-      "title": "Who calls: anonymous, trial, own key, no key",
-      "type": "piechart",
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT blob3 AS caller, SUM(_sample_interval) AS calls FROM theboringcode_agent WHERE $timeFilter GROUP BY blob3 ORDER BY calls DESC",
-          "rawQuery": true,
-          "format": "table",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "title": "Outcome: agent answered, or which fallback",
-      "type": "piechart",
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT blob4 AS outcome, SUM(_sample_interval) AS calls FROM theboringcode_agent WHERE $timeFilter GROUP BY blob4 ORDER BY calls DESC",
-          "rawQuery": true,
-          "format": "table",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "title": "Agent answer time (average, seconds)",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 12,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double5) / SUM(_sample_interval) / 1000 AS seconds FROM theboringcode_agent WHERE $timeFilter AND blob4 = 'agent' GROUP BY t ORDER BY t",
-          "rawQuery": true,
-          "format": "time_series",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "title": "Estimated cost on our key, USD (Opus 5.5: $4 in, $20 out, $0.20 cache read, $5 cache write per million tokens)",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 24,
-        "h": 8
-      },
-      "datasource": {
-        "type": "vertamedia-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * (double1 * 4 + double2 * 20 + double3 * 0.2 + double4 * 5)) / 1000000 AS usd FROM theboringcode_agent WHERE $timeFilter AND blob3 IN ('anonymous', 'trial') GROUP BY t ORDER BY t",
-          "rawQuery": true,
-          "format": "time_series",
-          "dateTimeType": "DATETIME",
-          "dateTimeColDataType": "timestamp",
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      }
-    }
+   }
   ]
+ },
+ "panels": [
+  {
+   "id": 7,
+   "title": "Registered users, now (prod and staging; counted every hour)",
+   "type": "table",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT 'prod' AS environment, double1 AS registered_users FROM theboringcode_agent_stats WHERE blob1 = 'registered_users' ORDER BY timestamp DESC LIMIT 1",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    },
+    {
+     "refId": "B",
+     "query": "SELECT 'staging' AS environment, double1 AS registered_users FROM theboringcode_agent_staging_stats WHERE blob1 = 'registered_users' ORDER BY timestamp DESC LIMIT 1",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ],
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Registered users over time (${dataset})",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 16,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT $timeSeries AS t, MAX(double1) AS registered_users FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'registered_users' GROUP BY t ORDER BY t",
+     "rawQuery": true,
+     "format": "time_series",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "title": "Interactions over time, by surface (mcp, review, chat)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 24,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT $timeSeries AS t, blob1 AS surface, SUM(_sample_interval) AS interactions FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' GROUP BY t, blob1 ORDER BY t",
+     "rawQuery": true,
+     "format": "time_series",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Calls per tool",
+   "type": "barchart",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob2 AS tool, SUM(_sample_interval) AS calls FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' GROUP BY blob2 ORDER BY calls DESC",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Who calls: anonymous, trial, own key, no key",
+   "type": "piechart",
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob3 AS caller, SUM(_sample_interval) AS calls FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' GROUP BY blob3 ORDER BY calls DESC",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Outcome: agent answered, or which fallback",
+   "type": "piechart",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT blob4 AS outcome, SUM(_sample_interval) AS calls FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' GROUP BY blob4 ORDER BY calls DESC",
+     "rawQuery": true,
+     "format": "table",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Agent answer time (average, seconds)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double5) / SUM(_sample_interval) / 1000 AS seconds FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' AND blob4 = 'agent' GROUP BY t ORDER BY t",
+     "rawQuery": true,
+     "format": "time_series",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 6,
+   "title": "Estimated cost on our key, USD (Opus 5.5: $4 in, $20 out, $0.20 cache read, $5 cache write per million tokens)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 24,
+    "h": 8
+   },
+   "datasource": {
+    "type": "vertamedia-clickhouse-datasource",
+    "uid": "${datasource}"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "SELECT $timeSeries AS t, SUM(_sample_interval * (double1 * 4 + double2 * 20 + double3 * 0.2 + double4 * 5)) / 1000000 AS usd FROM ${dataset} WHERE $timeFilter AND blob5 != 'notrack' AND blob3 IN ('anonymous', 'trial') GROUP BY t ORDER BY t",
+     "rawQuery": true,
+     "format": "time_series",
+     "dateTimeType": "DATETIME",
+     "dateTimeColDataType": "timestamp",
+     "datasource": {
+      "type": "vertamedia-clickhouse-datasource",
+      "uid": "${datasource}"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   }
+  }
+ ]
 }
