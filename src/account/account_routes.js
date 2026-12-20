@@ -6,7 +6,7 @@ import { getAgentReplyDict } from "../agent/torah_agent.js";
 import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
-import { deleteMemoryByUserId } from "../agent/tbc_memory.js";
+import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
 import { getUsageRowListByUserId } from "../session_log/session_log.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
@@ -179,7 +179,7 @@ async function postChatResponse(request, env, sessionDict) {
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
-    const { replyString, usage } = await getAgentReplyDict(env, lastMessage.content, "", apiKeyString, historyMessageList);
+    const { replyString, usage } = await getAgentReplyDict(env, lastMessage.content, "", apiKeyString, historyMessageList, "medium", [], await getSignedInMemoryString(env, userRow.id));
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage });
     const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
     return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
