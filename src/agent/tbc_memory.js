@@ -9,7 +9,7 @@ const MAX_ANSWER_CHARACTER_INTEGER = 8000;
 const MAX_ROUND_INTEGER = 8;
 const MAX_MEMORY_CHARACTER_INTEGER = 40000;
 const SCHEMA_STATEMENT_LIST = [
-  "CREATE TABLE IF NOT EXISTS tbc_memory (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, tool TEXT NOT NULL, message TEXT, diff_excerpt TEXT, answer TEXT, pull_request_url TEXT)",
+  "CREATE TABLE IF NOT EXISTS tbc_memory (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, tool TEXT NOT NULL, message TEXT, diff_excerpt TEXT, answer TEXT, pull_request_url TEXT)",
   "CREATE INDEX IF NOT EXISTS tbc_memory_user_created ON tbc_memory(user_id, created_at)",
 ];
 let schemaPromise;
@@ -25,10 +25,8 @@ let schemaPromise;
 export async function addMemoryRow(env, userIdInteger, { toolString, messageString, diffString, answerString, pullRequestUrlString }) {
   if (!userIdInteger || !env.DB) return;
   await getSchemaReadyPromise(env);
-  const nowMillisecondInteger = Date.now();
-  const expiresAtString = new Date(nowMillisecondInteger + EXPIRY_MILLISECOND_INTEGER).toISOString();
-  await env.DB.prepare("INSERT INTO tbc_memory (user_id, created_at, expires_at, tool, message, diff_excerpt, answer, pull_request_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(userIdInteger, new Date(nowMillisecondInteger).toISOString(), expiresAtString, toolString, (messageString || "").slice(0, MAX_MESSAGE_CHARACTER_INTEGER), (diffString || "").slice(0, MAX_DIFF_CHARACTER_INTEGER),
+  await env.DB.prepare("INSERT INTO tbc_memory (user_id, created_at, tool, message, diff_excerpt, answer, pull_request_url) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(userIdInteger, new Date().toISOString(), toolString, (messageString || "").slice(0, MAX_MESSAGE_CHARACTER_INTEGER), (diffString || "").slice(0, MAX_DIFF_CHARACTER_INTEGER),
       (answerString || "").slice(0, MAX_ANSWER_CHARACTER_INTEGER), pullRequestUrlString || null).run();
 }
 
@@ -42,9 +40,8 @@ export async function addMemoryRow(env, userIdInteger, { toolString, messageStri
 export async function getMemoryString(env, userIdInteger) {
   if (!userIdInteger || !env.DB) return "";
   await getSchemaReadyPromise(env);
-  const nowMillisecondInteger = Date.now();
-  const { results: memoryRowList } = await env.DB.prepare("SELECT * FROM tbc_memory WHERE user_id = ? AND created_at > ? AND expires_at > ? ORDER BY created_at DESC, id DESC LIMIT ?")
-    .bind(userIdInteger, new Date(nowMillisecondInteger - MEMORY_WINDOW_MILLISECOND_INTEGER).toISOString(), new Date(nowMillisecondInteger).toISOString(), MAX_ROUND_INTEGER).all();
+  const { results: memoryRowList } = await env.DB.prepare("SELECT * FROM tbc_memory WHERE user_id = ? AND created_at > ? ORDER BY created_at DESC, id DESC LIMIT ?")
+    .bind(userIdInteger, new Date(Date.now() - MEMORY_WINDOW_MILLISECOND_INTEGER).toISOString(), MAX_ROUND_INTEGER).all();
   const roundStringList = [];
   let memoryCharacterInteger = 0;
   for (const memoryRow of memoryRowList) {
@@ -69,14 +66,14 @@ export async function deleteMemoryByUserId(env, userIdInteger) {
 }
 
 /**
- * Deletes every round that has expired.
+ * Deletes every round older than 30 days.
  *
  * @param {object} env Worker env with DB
  * @returns {Promise<void>}
  */
 export async function deleteExpiredMemory(env) {
   await getSchemaReadyPromise(env);
-  await env.DB.prepare("DELETE FROM tbc_memory WHERE expires_at <= ?").bind(new Date().toISOString()).run();
+  await env.DB.prepare("DELETE FROM tbc_memory WHERE created_at <= ?").bind(new Date(Date.now() - EXPIRY_MILLISECOND_INTEGER).toISOString()).run();
 }
 
 function getRoundString(memoryRow) {
