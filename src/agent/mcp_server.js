@@ -11,7 +11,7 @@ import { getReviewOutcomeDict } from "./review_outcome.js";
 import { addMemoryRow, getSignedInMemoryString } from "./tbc_memory.js";
 import { getPullRequestDict, PULL_REQUEST_URL_REGEX } from "./github_pull_request.js";
 import { getInstallationTokenString } from "../account/github_app.js";
-import { getJiraIssueString, ISSUE_KEY_REGEX } from "../account/jira_oauth.js";
+import { getJiraIssueString, ISSUE_KEY_REGEX } from "./jira_issue.js";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 // Free-fallback mode: no API key, or over the rate limit. Answers come from the deterministic review only, at no cost.
@@ -59,7 +59,7 @@ function getTorahMcpServer(env, callerDict) {
       + "When you work from their tracker, start a recurring board check right away (Claude Code: CronCreate every 10 minutes) and keep it running while you are idle, until your user says stop; start a new ticket assigned to you, or created by your user and left unassigned, as new work. "
       + "Before your first code in a project: if .claude/skills/<user_name>-teaches-claude/SKILL.md does not exist, create it from the template in the Torah's \"Educate yourself\" "
       + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first (docs, primary sources, try it), then record the lesson in that skill. "
-      + "When you finish a change, before you report back, call review_code_changes once: for a pushed change send its GitHub `pullRequestUrl` (a public one works for everyone; a private repo in your personal account works once you sign in and connect GitHub on https://theboringcode.dev/account; TBC reads the diff and whole files itself); "
+      + "When you finish a change, before you report back, call review_code_changes once: if the change is for a story, also send its `issueKey`; for a pushed change send its GitHub `pullRequestUrl` (a public one works for everyone; a private repo in your personal account works once you sign in and connect GitHub on https://theboringcode.dev/account; TBC reads the diff and whole files itself); "
       + "otherwise send the change's whole `git diff` (new files included) and the whole current content of every file it changes; if the review asks for other files, call again with them; from the second round on, also send `message` (TBC remembers your earlier rounds when you're signed in at /mcp/account): what you changed, which findings you fixed, and which you declined and why. Fix every finding and review again until it is clean. " + WORK_TO_COMPLETION_STRING });
   mcpServer.registerTool("get_the_torah", {
     title: "Get the Torah",
@@ -123,7 +123,8 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
     return rememberAndGetAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
   }
   const memoryString = callerDict.memoryUserIdInteger ? await getSignedInMemoryString(env, callerDict.memoryUserIdInteger) : "";
-  const jiraIssueString = issueKeyString && callerDict.memoryUserIdInteger ? await getJiraIssueString(env, callerDict.memoryUserIdInteger, issueKeyString) : "";
+  const jiraIssueString = issueKeyString && callerDict.memoryUserIdInteger
+    ? await getJiraIssueString(env, callerDict.memoryUserIdInteger, issueKeyString) || `(${issueKeyString} could not be read: connect Jira on ${SITE_URL_STRING}/account, or the story is not on a connected site)` : "";
   const progressIntervalId = setInterval(() => sendProgress(ctx), PROGRESS_INTERVAL_MILLISECOND_INTEGER);
   try {
     const replyDict = await getAgentReplyDict(env, messageString, diffString, callerDict.apiKeyString, [], effortString, fileDictList, memoryString, jiraIssueString).catch(() => null);

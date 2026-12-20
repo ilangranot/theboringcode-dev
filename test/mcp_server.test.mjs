@@ -6,7 +6,7 @@ import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
 // The real regex, from a copy of the module the mock below does not replace.
 const { PULL_REQUEST_URL_REGEX } = await import("../src/agent/github_pull_request.js?unmocked");
-const { ISSUE_KEY_REGEX } = await import("../src/account/jira_oauth.js?unmocked");
+const { ISSUE_KEY_REGEX } = await import("../src/agent/jira_issue.js?unmocked");
 let agentCallDict;
 let agentMessageString;
 let agentMemoryString;
@@ -21,9 +21,9 @@ mock.module("../src/agent/torah_agent.js", { namedExports: { getAgentReplyDict: 
   return { replyString: "Reviewed.", usage: {} };
 } } });
 // Only user 7 has connected Jira.
-mock.module("../src/account/jira_oauth.js", { namedExports: { ISSUE_KEY_REGEX, getJiraIssueString: async (env, userIdInteger, issueKeyString) => {
+mock.module("../src/agent/jira_issue.js", { namedExports: { ISSUE_KEY_REGEX, getJiraIssueString: async (env, userIdInteger, issueKeyString) => {
   jiraLookupList.push([userIdInteger, issueKeyString]);
-  return userIdInteger === 7 ? `${issueKeyString}: the story` : "";
+  return userIdInteger === 7 && issueKeyString !== "IC-404" ? `${issueKeyString}: the story` : "";
 } } });
 let tokenStringList = [];
 mock.module("../src/account/github_app.js", { namedExports: { getInstallationTokenString: async (env, installationIdInteger) => {
@@ -150,6 +150,9 @@ test("the story reaches the agent only for a signed-in caller who connected Jira
   await connectedClient.callTool({ name: "review_code_changes", arguments: { diff: "d" } });
   assert.equal(agentJiraIssueString, "");
   assert.deepEqual(jiraLookupList, [[7, "IC-26"], [7, "IC-27"]]);
+  await connectedClient.callTool({ name: "review_code_changes", arguments: { diff: "d", issueKey: "IC-404" } });
+  assert.equal(agentJiraIssueString, "(IC-404 could not be read: connect Jira on https://theboringcode.dev/account, or the story is not on a connected site)");
+  jiraLookupList.pop();
   const invalidResult = await connectedClient.callTool({ name: "review_code_changes", arguments: { diff: "d", issueKey: "ic-26" } }).catch((error) => ({ isError: true, content: [{ text: error.message }] }));
   assert.equal(invalidResult.isError, true);
   assert.equal(jiraLookupList.length, 2);
@@ -157,7 +160,7 @@ test("the story reaches the agent only for a signed-in caller who connected Jira
   for (const accountDict of [getAccountDict(8), undefined]) {
     const otherClient = await getConnectedClient(accountDict);
     await otherClient.callTool({ name: "review_code_changes", arguments: { diff: "d", issueKey: "IC-26" } });
-    assert.equal(agentJiraIssueString, "");
+    assert.equal(agentJiraIssueString, accountDict ? "(IC-26 could not be read: connect Jira on https://theboringcode.dev/account, or the story is not on a connected site)" : "");
     await otherClient.close();
   }
   assert.deepEqual(jiraLookupList, [[7, "IC-26"], [7, "IC-27"], [8, "IC-26"]]);

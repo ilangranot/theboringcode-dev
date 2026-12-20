@@ -6,7 +6,7 @@ import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 // The agent (and its graph, which needs the built site) is not used here.
 mock.module("../src/agent/torah_agent.js", { namedExports: { getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
-const { getJiraIssueString } = await import("../src/account/jira_oauth.js");
+const { getJiraIssueString } = await import("../src/agent/jira_issue.js");
 
 // Workers has this; Node does not.
 crypto.subtle.timingSafeEqual ??= timingSafeEqual;
@@ -41,7 +41,7 @@ test("connect needs a signed-in user, then sends them to Atlassian with a state 
   const stateString = locationUrl.searchParams.get("state");
   assert.ok(stateString.length >= 32);
   assert.equal(`${locationUrl.origin}${locationUrl.pathname}`, "https://auth.atlassian.com/authorize");
-  assert.deepEqual(Object.fromEntries(locationUrl.searchParams), { audience: "api.atlassian.com", client_id: "atl-client", scope: "read:jira-work read:jira-user offline_access",
+  assert.deepEqual(Object.fromEntries(locationUrl.searchParams), { audience: "api.atlassian.com", client_id: "atl-client", scope: "read:jira-work offline_access",
     redirect_uri: `${SITE_ORIGIN_STRING}/api/jira/callback`, state: stateString, response_type: "code", prompt: "consent" });
   assert.match(connectResponse.headers.get("set-cookie"), new RegExp(`^tbc_jira_flow=${stateString}; Path=/api/jira/callback; HttpOnly; Secure; SameSite=Lax`));
 });
