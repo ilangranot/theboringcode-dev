@@ -47,6 +47,12 @@
       <p><a class="button" id="github-connect" href="/api/github/connect">connect github</a> <button id="github-disconnect" hidden>disconnect</button></p>
       <p class="hint" id="github-uninstall" hidden>To remove the app from GitHub too, uninstall it at <a href="https://github.com/settings/installations">github.com/settings/installations</a>.</p>
     </section>
+    <section id="jira" class="gap" hidden>
+      <p class="cmd"><span class="p">&gt;</span> jira (stories)</p>
+      <p class="hint" id="jira-hint">Connect Jira so theboringcode.dev's agent can read the story you name in a review and judge your change against its plan and acceptance criteria. Read-only.</p>
+      <p id="jira-status"></p>
+      <p><a class="button" id="jira-connect" href="/api/jira/connect">connect jira</a> <button id="jira-disconnect" hidden>disconnect</button></p>
+    </section>
     <p class="cmd gap" id="key"><span class="p">&gt;</span> anthropic key</p>
     <p id="key-status"></p>
     <form class="form" id="key-form">
@@ -98,6 +104,16 @@
     document.getElementById("github-disconnect").hidden = !isConnected;
     document.getElementById("github-uninstall").hidden = !isConnected;
   };
+  const showJira = async () => {
+    const response = await fetch("/api/jira");
+    document.getElementById("jira").hidden = !response.ok;
+    if (!response.ok) return;
+    const { isConnected, siteNameList } = await response.json();
+    document.getElementById("jira-status").textContent = isConnected ? `connected: ${siteNameList.join(", ")}` : "";
+    document.getElementById("jira-hint").hidden = isConnected;
+    document.getElementById("jira-connect").hidden = isConnected;
+    document.getElementById("jira-disconnect").hidden = !isConnected;
+  };
   const addChatLine = (roleString, textString) => {
     const lineElement = document.createElement("div");
     lineElement.className = `chat ${roleString}`;
@@ -118,6 +134,7 @@
     document.getElementById("username").textContent = meDict.usernameString;
     showUsage();
     showGithub();
+    showJira();
     document.querySelector(location.hash || null)?.scrollIntoView();
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
@@ -136,6 +153,7 @@
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
   document.getElementById("github-disconnect").addEventListener("click", async () => { await fetch("/api/github", { method: "DELETE" }); showGithub(); });
+  document.getElementById("jira-disconnect").addEventListener("click", async () => { await fetch("/api/jira", { method: "DELETE" }); showJira(); });
   document.getElementById("delete-memory").addEventListener("click", async () => {
     const response = await fetch("/api/memory", { method: "DELETE" });
     if (response.status === 401) { showMe(null); return; }
@@ -160,7 +178,7 @@
     addChatLine("assistant", resultDict.replyString);
     showUsage();
   });
-  const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute.", github: "GitHub didn't connect. Try again.", github_off: "GitHub isn't switched on yet." };
+  const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute.", github: "GitHub didn't connect. Try again.", github_off: "GitHub isn't switched on yet.", jira: "Jira didn't connect. Try again.", jira_off: "Jira isn't switched on yet." };
   const errorCodeString = new URLSearchParams(location.search).get("error");
   if (errorCodeString) document.getElementById("message").textContent = ERROR_MESSAGE_DICT[errorCodeString] || "";
   document.getElementById("delete-account").addEventListener("click", async (event) => {
