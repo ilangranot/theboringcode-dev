@@ -1,1 +1,1 @@
-export const MARKER_STRING = "first-apple";
+export const MARKER_STRING = "second-banana";
