@@ -1,4 +1,4 @@
-// MCP tools with a pull request URL: the server fetches the diff and files and merges them with what the agent sent (GitHub and the agent stubbed).
+// MCP tools: pull request URLs merged with what the agent sent, `message` passed through, and TBC's memory per signed-in user (GitHub and the agent stubbed, D1 on SQLite).
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -64,7 +64,7 @@ test("a signed-in user's second call gets the first round as <memory>; another u
   await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "first diff" } });
   assert.equal(agentMemoryString, "");
   await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "Second question" } });
-  assert.match(agentMemoryString, /<round at="[^"]+" tool="review_code_changes">\nReview my changes\.\nfirst diff\nReviewed\.\n<\/round>/);
+  assert.match(agentMemoryString, /<round at="[^"]+" tool="review_code_changes">\n<message>\nReview my changes\.\n<\/message>\n<diff>\nfirst diff\n<\/diff>\n<answer>\nReviewed\.\n<\/answer>\n<\/round>/);
   await mcpClient.close();
   const otherClient = await getConnectedClient(getAccountDict(8));
   await otherClient.callTool({ name: "review_code_changes", arguments: { diff: "other diff" } });

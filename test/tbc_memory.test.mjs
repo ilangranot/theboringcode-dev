@@ -19,7 +19,7 @@ test("a round comes back as a round block, newest first", async () => {
   await addMemoryRow(env, userIdInteger, getRoundDict("first message"));
   await addMemoryRow(env, userIdInteger, getRoundDict("second message"));
   const memoryString = await getMemoryString(env, userIdInteger);
-  assert.match(memoryString, /^<round at="[^"]+" tool="review_code_changes">\nsecond message\ndiff body\nhttps:\/\/github.com\/o\/r\/pull\/1\nanswer\n<\/round>\n<round /);
+  assert.match(memoryString, /^<round at="[^"]+" tool="review_code_changes">\n<message>\nsecond message\n<\/message>\n<diff>\ndiff body\n<\/diff>\n<pull_request>\nhttps:\/\/github.com\/o\/r\/pull\/1\n<\/pull_request>\n<answer>\nanswer\n<\/answer>\n<\/round>\n<round /);
   assert.ok(memoryString.indexOf("second message") < memoryString.indexOf("first message"));
 });
 

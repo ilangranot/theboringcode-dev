@@ -80,7 +80,8 @@ export async function deleteExpiredMemory(env) {
 }
 
 function getRoundString(memoryRow) {
-  const partStringList = [memoryRow.message, memoryRow.diff_excerpt, memoryRow.pull_request_url, memoryRow.answer].filter(Boolean);
+  const partStringList = [["message", memoryRow.message], ["diff", memoryRow.diff_excerpt], ["pull_request", memoryRow.pull_request_url], ["answer", memoryRow.answer]]
+    .filter(([, valueString]) => valueString).map(([tagString, valueString]) => `<${tagString}>\n${valueString}\n</${tagString}>`);
   return `<round at="${memoryRow.created_at}" tool="${memoryRow.tool}">\n${partStringList.join("\n")}\n</round>`;
 }
 
