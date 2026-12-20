@@ -51,6 +51,28 @@ test("a quoted path loses its quotes and is URL-encoded per segment", async () =
   }
 });
 
+test("a non-ASCII path in git's octal escapes is decoded as UTF-8", async () => {
+  const originalFetch = globalThis.fetch;
+  const urlStringList = [];
+  globalThis.fetch = async (urlString) => {
+    urlStringList.push(urlString);
+    return new Response(urlString.endsWith(".diff") ? '+++ "b/caf\\303\\251.js"\n' : "content");
+  };
+  try {
+    const pullRequestDict = await getPullRequestDict(PULL_REQUEST_URL_STRING);
+    assert.deepEqual(pullRequestDict.fileDictList, [{ pathString: "café.js", contentString: "content" }]);
+    assert.equal(urlStringList[1], "https://raw.githubusercontent.com/octo/repo/refs/pull/12/head/caf%C3%A9.js");
+    urlStringList.length = 0;
+    globalThis.fetch = async (urlString) => {
+      urlStringList.push(urlString);
+      return new Response(urlString.endsWith(".diff") ? '+++ "b/a\\rb.js"\n' : "content");
+    };
+    assert.deepEqual((await getPullRequestDict(PULL_REQUEST_URL_STRING)).fileDictList, [{ pathString: "a\rb.js", contentString: "content" }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("a private, missing or rate-limited pull request throws an error that says what to do", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response("Not Found", { status: 404 });
