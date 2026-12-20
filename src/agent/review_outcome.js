@@ -5,7 +5,7 @@ const NUMBERED_ITEM_REGEX = /^\d+\.\s/gm;
 /**
  * Reads a review answer's outcome. Numbered lists inside fenced code blocks are not findings.
  *
- * @param {string} answerString the review answer, as the agent or the fallback wrote it
+ * @param {string} answerString the agent's review answer
  * @returns {{reviewFindingCountInteger: number, isCleanReview: boolean}} clean when the answer starts with "Clean" (then 0 findings); else the number of top-level numbered items
  */
 export function getReviewOutcomeDict(answerString) {
