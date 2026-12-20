@@ -334,13 +334,13 @@ t:work_their_way a t:Rule ;
   rdfs:label "Work their way" ;
   t:partOf t:work_to_completion ;
   t:order 4 ;
-  t:text "Before the first story, learn how your user's team already works, and work that way. In Jira: the board's columns and the statuses behind each one (their names can differ, so move a ticket by the column it should land in), the transitions, required fields, sprints or Kanban. In the repo: CONTRIBUTING, the pull request template, branch protection and required reviews, CODEOWNERS, how existing branches and commits are named, and who merges. The steps below are defaults for where they have no convention of their own: when you use one, say which in one line and go. Read their workflow again when it changes or when a move is refused." .
+  t:text "Before the first story, learn how your user's team already works, and work that way. In Jira: the board's columns and the statuses behind each one (their names can differ, so move a ticket by the column it should land in), the transitions, required fields, sprints or Kanban. In the repo: CONTRIBUTING, the pull request template, branch protection and required reviews, CODEOWNERS, how existing branches and commits are named, and who merges. The steps below are defaults for where they have no convention of their own. Read their workflow again when it changes or when a move is refused." .
 
 t:story_to_completion a t:Rule ;
   rdfs:label "Each story to completion" ;
   t:partOf t:work_to_completion ;
   t:order 5 ;
-  t:text "For each story picked: read it, move it to their in-progress status, and do the whole thing as this chapter says. Open the pull request without asking, but leave approving and merging it to your user." .
+  t:text "For each story picked: read it, move it to their in-progress column, and do the whole thing as this chapter says. Open the pull request without asking, but leave approving and merging it to your user." .
 
 t:groom_before_code a t:Rule ;
   rdfs:label "Groom before code" ;
