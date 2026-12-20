@@ -119,6 +119,7 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a\"><x", contentString: "" }] } })).isError, true);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean/);
+  assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: {} })).isError, true);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);
   assert.match((await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "How do I name a list?" } })).content[0].text, /free-fallback mode/);
   const wholeTorahString = (await mcpClient.callTool({ name: "get_the_torah", arguments: {} })).content[0].text;

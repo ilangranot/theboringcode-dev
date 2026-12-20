@@ -14,7 +14,6 @@ import { getAuthorizeResponse } from "./account/mcp_authorize.js";
 import { getLoggedResponse } from "./session_log/session_log.js";
 import { isNotrackRequest } from "./tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
-import { addPageViewDataPoint } from "./stats/page_views.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
@@ -104,7 +103,6 @@ async function getRoutedResponse(request, env, ctx) {
       out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       out.headers.set("Vary", "Accept");
-      addPageViewDataPoint(env, request, out, ctx.sessionDict.isNotrack);
       return getHtmlResponseWithGoogleTag(request, out, env);
     }
     return res;
