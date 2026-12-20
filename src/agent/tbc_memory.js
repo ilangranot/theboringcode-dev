@@ -1,11 +1,11 @@
 // TBC's memory per signed-in user (D1 table tbc_memory): the rounds of review_code_changes and talk_to_theboringcode, kept 30 days, so the next call remembers them.
 
-const HOUR_MILLISECOND_INTEGER = 3600000;
-const MEMORY_WINDOW_MILLISECOND_INTEGER = 24 * HOUR_MILLISECOND_INTEGER;
-const EXPIRY_MILLISECOND_INTEGER = 30 * MEMORY_WINDOW_MILLISECOND_INTEGER;
-const MESSAGE_CHARACTER_INTEGER = 4000;
-const DIFF_CHARACTER_INTEGER = 8000;
-const ANSWER_CHARACTER_INTEGER = 8000;
+const DAY_MILLISECOND_INTEGER = 24 * 3600000;
+const MEMORY_WINDOW_MILLISECOND_INTEGER = DAY_MILLISECOND_INTEGER;
+const EXPIRY_MILLISECOND_INTEGER = 30 * DAY_MILLISECOND_INTEGER;
+const MAX_MESSAGE_CHARACTER_INTEGER = 4000;
+const MAX_DIFF_CHARACTER_INTEGER = 8000;
+const MAX_ANSWER_CHARACTER_INTEGER = 8000;
 const MAX_ROUND_INTEGER = 8;
 const MAX_MEMORY_CHARACTER_INTEGER = 40000;
 const SCHEMA_STATEMENT_LIST = [
@@ -28,8 +28,8 @@ export async function addMemoryRow(env, userIdInteger, { toolString, messageStri
   const nowMillisecondInteger = Date.now();
   const expiresAtString = new Date(nowMillisecondInteger + EXPIRY_MILLISECOND_INTEGER).toISOString();
   await env.DB.prepare("INSERT INTO tbc_memory (user_id, created_at, expires_at, tool, message, diff_excerpt, answer, pull_request_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(userIdInteger, new Date(nowMillisecondInteger).toISOString(), expiresAtString, toolString, (messageString || "").slice(0, MESSAGE_CHARACTER_INTEGER), (diffString || "").slice(0, DIFF_CHARACTER_INTEGER),
-      (answerString || "").slice(0, ANSWER_CHARACTER_INTEGER), pullRequestUrlString || null).run();
+    .bind(userIdInteger, new Date(nowMillisecondInteger).toISOString(), expiresAtString, toolString, (messageString || "").slice(0, MAX_MESSAGE_CHARACTER_INTEGER), (diffString || "").slice(0, MAX_DIFF_CHARACTER_INTEGER),
+      (answerString || "").slice(0, MAX_ANSWER_CHARACTER_INTEGER), pullRequestUrlString || null).run();
 }
 
 /**
@@ -46,11 +46,11 @@ export async function getMemoryString(env, userIdInteger) {
   const { results: memoryRowList } = await env.DB.prepare("SELECT * FROM tbc_memory WHERE user_id = ? AND created_at > ? AND expires_at > ? ORDER BY created_at DESC, id DESC LIMIT ?")
     .bind(userIdInteger, new Date(nowMillisecondInteger - MEMORY_WINDOW_MILLISECOND_INTEGER).toISOString(), new Date(nowMillisecondInteger).toISOString(), MAX_ROUND_INTEGER).all();
   const roundStringList = [];
-  let characterInteger = 0;
+  let memoryCharacterInteger = 0;
   for (const memoryRow of memoryRowList) {
     const roundString = getRoundString(memoryRow);
-    characterInteger += roundString.length;
-    if (characterInteger > MAX_MEMORY_CHARACTER_INTEGER) break;
+    memoryCharacterInteger += roundString.length;
+    if (memoryCharacterInteger > MAX_MEMORY_CHARACTER_INTEGER) break;
     roundStringList.push(roundString);
   }
   return roundStringList.join("\n");

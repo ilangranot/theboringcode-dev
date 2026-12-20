@@ -12,7 +12,7 @@ let userNumberInteger = 0;
 const getNewUserIdInteger = () => ++userNumberInteger;
 const getRoundDict = (messageString, answerString = "answer") => ({ toolString: "review_code_changes", messageString, diffString: "diff body", answerString, pullRequestUrlString: "https://github.com/o/r/pull/1" });
 const getRowCountInteger = (userIdInteger) => testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM tbc_memory WHERE user_id = ?").get(userIdInteger).rowCount;
-const getExpiresInHourNumber = (userIdInteger) => testDatabase.prepare("SELECT expires_at FROM tbc_memory WHERE user_id = ? ORDER BY id").all(userIdInteger).map((row) => (Date.parse(row.expires_at) - Date.now()) / HOUR_MILLISECOND_INTEGER);
+const getExpiresInHourNumberList = (userIdInteger) => testDatabase.prepare("SELECT expires_at FROM tbc_memory WHERE user_id = ? ORDER BY id").all(userIdInteger).map((row) => (Date.parse(row.expires_at) - Date.now()) / HOUR_MILLISECOND_INTEGER);
 
 test("a round comes back as a round block, newest first", async () => {
   const userIdInteger = getNewUserIdInteger();
@@ -68,7 +68,8 @@ test("rounds older than 24 hours or expired are not remembered", async () => {
 test("every row expires 30 days after it was written", async () => {
   const userIdInteger = getNewUserIdInteger();
   await addMemoryRow(env, userIdInteger, getRoundDict("one"));
-  assert.ok(getExpiresInHourNumber(userIdInteger)[0] > 719.9 && getExpiresInHourNumber(userIdInteger)[0] <= 720);
+  const [expiresInHourNumber] = getExpiresInHourNumberList(userIdInteger);
+  assert.ok(expiresInHourNumber > 719.9 && expiresInHourNumber <= 720);
 });
 
 test("deleteExpiredMemory removes only expired rows; deleteMemoryByUserId removes one user's rows", async () => {

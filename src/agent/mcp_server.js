@@ -22,13 +22,13 @@ const PULL_REQUEST_URL_SCHEMA = z.string().max(300).regex(PULL_REQUEST_URL_REGEX
   .describe("A public GitHub pull request URL, e.g. https://github.com/owner/repo/pull/12; TBC reads its diff and whole changed files itself");
 
 /**
- * Answers an MCP request, anonymous or for a signed-in account.
+ * Answers an MCP request, anonymous or for a signed-in account. Every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account, even with ?notrack; anonymous calls aren't remembered.
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with the ASSETS binding, AGENT_RATE_LIMITER and ANTHROPIC_API_KEY
  * @param {{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null} [accountDict] the signed-in account; null or omit for anonymous
  * @param {object} [sessionDict] the session's log entry, which gets the caller, outcome and Anthropic usage
- * @returns {Promise<Response>} the MCP response; every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account, even with ?notrack; anonymous calls aren't remembered
+ * @returns {Promise<Response>} the MCP response
  */
 export function getMcpResponse(request, env, accountDict, sessionDict) {
   const callerDict = accountDict ? {
@@ -109,21 +109,21 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
   const isAllowed = !env.AGENT_RATE_LIMITER || (await env.AGENT_RATE_LIMITER.limit({ key: callerDict.rateKeyString })).success;
   if (!isAllowed || !callerDict.apiKeyString) {
     addDataPoint(isAllowed ? "fallback_no_key" : "fallback_rate_limited");
-    return getRememberedAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
+    return rememberAndGetAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
   }
   const memoryString = await getMemoryString(env, callerDict.memoryUserIdInteger).catch(() => "");
   const progressIntervalId = setInterval(() => sendProgress(ctx), PROGRESS_INTERVAL_MILLISECOND_INTEGER);
   try {
     const replyDict = await getAgentReplyDict(env, messageString, diffString, callerDict.apiKeyString, [], effortString, fileDictList, memoryString).catch(() => null);
     addDataPoint(replyDict?.replyString ? "agent" : "fallback_error", replyDict?.usage);
-    if (!replyDict?.replyString) return getRememberedAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
+    if (!replyDict?.replyString) return rememberAndGetAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
     const isTrialOver = callerDict.trialUserIdInteger && await isTrialOverAfterUsage(env, callerDict.trialUserIdInteger, replyDict.usage);
-    return getRememberedAnswerString(isTrialOver ? `${replyDict.replyString}\n\n${TRIAL_OVER_NOTE_STRING}` : replyDict.replyString);
+    return rememberAndGetAnswerString(isTrialOver ? `${replyDict.replyString}\n\n${TRIAL_OVER_NOTE_STRING}` : replyDict.replyString);
   } finally {
     clearInterval(progressIntervalId);
   }
 
-  async function getRememberedAnswerString(answerString) {
+  async function rememberAndGetAnswerString(answerString) {
     await addMemoryRow(env, callerDict.memoryUserIdInteger, { toolString, messageString, diffString, answerString, pullRequestUrlString }).catch(() => {});
     return answerString;
   }
