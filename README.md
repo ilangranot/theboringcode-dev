@@ -45,7 +45,7 @@ Two modes, chosen per call:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
-  - tool `review_code_changes`: send `git diff`, get back what breaks the Torah and how to fix it (Python, JS/TS, Java)
+  - tool `review_code_changes`: send `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture
   - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
   - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
 - **Every change reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:

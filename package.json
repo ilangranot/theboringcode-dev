@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/build.mjs && node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-exclude='node_modules/**' 'test/*.test.mjs'",
+    "test": "node scripts/build.mjs && node --test --experimental-test-module-mocks --test-concurrency=1 --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-exclude='node_modules/**' 'test/*.test.mjs'",
     "dev": "node scripts/build.mjs && wrangler dev --local-upstream localhost:8787",
     "deploy": "node scripts/build.mjs && wrangler deploy",
     "logos": "python3 brand/make_logos.py",

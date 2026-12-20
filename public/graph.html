@@ -32,10 +32,10 @@
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
 # Every principle of the Torah with its rules, statements and examples (hover a node for its text)
-CONSTRUCT { ?block t:partOf ?principle ; rdfs:label ?blockLabel ; rdfs:comment ?description . ?principle rdfs:label ?title . }
+CONSTRUCT { ?block t:partOf ?principle ; rdfs:label ?blockLabel ; rdfs:comment ?description ; t:order ?blockOrder . ?principle rdfs:label ?title ; t:order ?principleOrder . }
 WHERE {
-  ?principle a t:Principle ; t:title ?title .
-  ?block t:partOf ?principle ; rdfs:label ?blockLabel .
+  ?principle a t:Principle ; t:title ?title ; t:order ?principleOrder .
+  ?block t:partOf ?principle ; rdfs:label ?blockLabel ; t:order ?blockOrder .
   OPTIONAL { ?block t:text ?text } OPTIONAL { ?block t:code ?code }
   BIND(COALESCE(?text, ?code) AS ?description)
 }`;
@@ -52,6 +52,6 @@ WHERE {
   });
   yasgui.getTab().query();
 </script>
-<script src="/account_menu.js"></script>
+<script src="/account_link.js"></script>
 </body>
 </html>

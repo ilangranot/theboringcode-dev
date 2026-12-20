@@ -114,6 +114,9 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   assert.match(mcpClient.getInstructions(), /Once per session, before your first code .* call get_the_torah/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
   assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once/);
+  assert.match(mcpClient.getInstructions(), /and the whole current content of every file it changes; if the review asks for other files, call again with them/);
+  assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a.py", contentString: "is_paid = False\n" }] } })).content[0].text, /^Clean/);
+  assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a\"><x", contentString: "" }] } })).isError, true);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);

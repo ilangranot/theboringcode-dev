@@ -1,7 +1,7 @@
 {
   "name": "theboringcode",
   "displayName": "The Boring Code",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Your agent writes boring code: it gets the Torah (naming, minimal lines, structure, docs) from theboringcode.dev over MCP, and every change it makes is reviewed against it.",
   "author": { "name": "Ilan Granot", "url": "https://github.com/ilangranot" },
   "homepage": "https://theboringcode.dev",
