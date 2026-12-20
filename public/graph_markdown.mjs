@@ -37,7 +37,7 @@ export function registerMarkdownPlugin(Yasgui, marked) {
       return Boolean(this.yasr.results && !this.yasr.results.hasError());
     }
     getIcon() {
-      return Object.assign(document.createElement("span"), { textContent: "MD" });
+      return Object.assign(document.createElement("span"), { textContent: "M↓", style: "margin-right: 4px; font-weight: 700" });
     }
     draw() {
       const resultsParser = this.yasr.results;

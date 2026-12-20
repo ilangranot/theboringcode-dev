@@ -18,7 +18,7 @@
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section>
     <p class="cmd"><span class="p">&gt;</span> sparql the_torah</p>
-    <p>The Torah as a graph. Hover a node to read it; drag, zoom, or edit the query and run it. The Markdown tab shows the result as Markdown generated from the graph. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
+    <p>The Torah as a graph. Hover a node to read it; drag, zoom, or edit the query and run it. The <a href="#markdown" onclick="location.hash='markdown'; location.reload(); return false;">Markdown</a> tab (last, under the query) shows the result as Markdown generated from the graph. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
     <div id="yasgui"></div>
   </section>
 </main>
@@ -48,7 +48,7 @@ WHERE {
     persistenceId: null,
     quickStartOnFirstVisit: false,
     showWhatsNew: false,
-    yasr: { defaultPlugin: "Graph" },
+    yasr: { defaultPlugin: location.hash === "#markdown" ? "Markdown" : "Graph" },
   });
   yasgui.getTab().query();
 </script>
