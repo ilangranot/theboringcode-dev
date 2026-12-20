@@ -46,15 +46,16 @@ let schemaPromise;
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and ASSETS
+ * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
-export async function getAccountApiResponse(request, env) {
+export async function getAccountApiResponse(request, env, sessionDict) {
   const routeHandler = ROUTE_HANDLER_DICT[`${request.method} ${new URL(request.url).pathname}`];
   if (!routeHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
-  return routeHandler(request, env);
+  return routeHandler(request, env, sessionDict);
 }
 
 /**
@@ -139,7 +140,7 @@ async function deleteAnthropicKeyResponse(request, env) {
   return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: false, keyHintString: null });
 }
 
-async function postChatResponse(request, env) {
+async function postChatResponse(request, env, sessionDict) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   const trialApiKeyString = userRow.anthropic_key_ciphertext ? null : getTrialApiKeyString(env, userRow);
@@ -149,7 +150,7 @@ async function postChatResponse(request, env) {
   const lastMessage = historyMessageList.pop();
   if (lastMessage?.role !== "user" || !lastMessage.content.trim()) return getJsonResponse({ errorString: "Send a message." }, 400);
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
-  const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now() };
+  const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
     const { replyString, usage } = await getAgentReplyDict(env, lastMessage.content, "", apiKeyString, historyMessageList);
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage });

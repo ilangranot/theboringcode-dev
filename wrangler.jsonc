@@ -18,7 +18,12 @@
   // KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set)
   // Agent interactions, counted (src/agent/agent_analytics.js); query with the Analytics Engine SQL API.
-  "analytics_engine_datasets": [{ "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent" }],
+  "analytics_engine_datasets": [
+    { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent" },
+    { "binding": "STATS_ANALYTICS", "dataset": "theboringcode_agent_stats" }
+  ],
+  // Hourly: the number of registered users goes to STATS_ANALYTICS (src/stats/registered_users.js)
+  "triggers": { "crons": ["0 * * * *"] },
   "ratelimits": [
     // theboringcode.dev's agent on our key: 20 calls per minute per IP
     { "name": "AGENT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
@@ -37,7 +42,11 @@
     // staging.theboringcode.dev: every merge to develop lands here first. Its own database and secrets; no analytics; not indexed.
     "staging": {
       "vars": { "ENVIRONMENT_NAME": "staging", "SITE_ORIGIN": "https://staging.theboringcode.dev", "GA_MEASUREMENT_ID": "", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
-      "analytics_engine_datasets": [{ "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent_staging" }],
+      "analytics_engine_datasets": [
+        { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent_staging" },
+        { "binding": "STATS_ANALYTICS", "dataset": "theboringcode_agent_staging_stats" }
+      ],
+      "triggers": { "crons": ["0 * * * *"] },
       "ratelimits": [
         { "name": "AGENT_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 20, "period": 60 } },
         { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } }

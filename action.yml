@@ -12,6 +12,10 @@ inputs:
     description: Fail the check when there are findings ("true" or "false").
     required: false
     default: "false"
+  notrack:
+    description: Leave this review out of theboringcode.dev's usage stats ("true" or "false"); theboringcode.dev's own repository sets it.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -20,11 +24,14 @@ runs:
       env:
         BASE_SHA: ${{ inputs.base || github.event.pull_request.base.sha }}
         IS_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        IS_NOTRACK: ${{ inputs.notrack }}
       run: |
         # Needs the full history: actions/checkout with fetch-depth: 0. Nothing is stored by theboringcode.dev.
         diff_path="$RUNNER_TEMP/torah.diff"
         git diff "$BASE_SHA...HEAD" > "$diff_path"
-        report_string=$(curl -s --max-time 60 --data-binary @"$diff_path" -H 'Content-Type: text/plain' https://theboringcode.dev/review)
+        cookie_argument_list=()
+        [ "$IS_NOTRACK" = "true" ] && cookie_argument_list=(-b tbc_notrack=1)
+        report_string=$(curl -s --max-time 60 --data-binary @"$diff_path" -H 'Content-Type: text/plain' "${cookie_argument_list[@]}" https://theboringcode.dev/review)
         if [ -z "$report_string" ]; then
           echo "theboringcode.dev review: clean." >> "$GITHUB_STEP_SUMMARY"
           exit 0

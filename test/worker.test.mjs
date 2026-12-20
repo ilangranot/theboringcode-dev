@@ -19,7 +19,7 @@ test("SELECT returns SPARQL JSON results with CORS", async () => {
   assert.match(response.headers.get("content-type"), /^application\/sparql-results\+json/);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   const titleList = (await response.json()).results.bindings.map((binding) => binding.title.value);
-  assert.deepEqual(titleList, ["Educate yourself", "Naming", "Minimal LOC", "Structure", "Docs", "Standards"]);
+  assert.deepEqual(titleList, ["Educate yourself", "Naming", "Minimal LOC", "Structure", "Docs", "Standards", "Work to completion"]);
 });
 
 test("CONSTRUCT on one line after PREFIX returns Turtle", async () => {
@@ -97,7 +97,7 @@ test("graph.md's whole-Torah query returns every block of every principle, in or
   const bindingList = (await (await getSparqlResponseByQuery(wholeTorahQueryString)).json()).results.bindings;
   assert.equal(bindingList.length, await getBlockCountInteger());
   assert.equal(bindingList[0].principle.value, "Educate yourself");
-  assert.equal(bindingList.at(-1).principle.value, "Standards");
+  assert.equal(bindingList.at(-1).principle.value, "Work to completion");
   bindingList.forEach((binding) => assert.ok(binding.text || binding.code, binding.label.value));
 });
 
@@ -111,9 +111,9 @@ test("the /graph page's default query gives every block its text as rdfs:comment
 test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one principle", async () => {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
-  assert.match(mcpClient.getInstructions(), /call get_the_torah first/);
+  assert.match(mcpClient.getInstructions(), /Once per session, before your first code .* call get_the_torah/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
-  assert.match(mcpClient.getInstructions(), /After every step that changes code, call review_code_changes/);
+  assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);
@@ -123,7 +123,7 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   assert.match((await mcpClient.callTool({ name: "get_the_torah", arguments: { principle: "naming" } })).content[0].text, /^## Naming\n/);
   assert.equal((await mcpClient.callTool({ name: "get_the_torah", arguments: { principle: "nope" } })).isError, true);
   const sparqlJsonString = (await mcpClient.callTool({ name: "query_the_torah", arguments: { query: `${PREFIX_STRING}SELECT ?t WHERE { ?p a t:Principle ; t:title ?t }` } })).content[0].text;
-  assert.equal(JSON.parse(sparqlJsonString).results.bindings.length, 6);
+  assert.equal(JSON.parse(sparqlJsonString).results.bindings.length, 7);
   assert.match((await mcpClient.getPrompt({ name: "educate_yourself" })).messages[0].content.text, /teaches-claude/);
   assert.equal((await mcpClient.readResource({ uri: `${SITE_URL_STRING}/the_torah.md` })).contents[0].text, wholeTorahString);
   await mcpClient.close();

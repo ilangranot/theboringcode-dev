@@ -6,7 +6,7 @@
     {
       "name": "theboringcode",
       "source": "./plugin",
-      "description": "The Torah over MCP, plus a review of every step your agent takes."
+      "description": "The Torah over MCP, plus a review of every change your agent makes."
     }
   ]
 }

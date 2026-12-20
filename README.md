@@ -10,7 +10,7 @@
 
 - **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
-- **Made for agents:** connect once over MCP, with every step reviewed (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
+- **Made for agents:** connect once over MCP, with every change reviewed (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
 - **This is an ongoing project**
 
@@ -47,8 +47,8 @@ Two modes, chosen per call:
   - prompt: `educate_yourself`
   - tool `review_code_changes`: send `git diff`, get back what breaks the Torah and how to fix it (Python, JS/TS, Java)
   - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
-  - its instructions tell a connected agent to follow the Torah and to send its changes for review after every step, so you don't have to.
-- **Every step reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes a step, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
+  - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
+- **Every change reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
 
   ```json
   {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
@@ -87,6 +87,7 @@ Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's S
 - [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
 - [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
 - [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
+- [06_work_to_completion.md](https://theboringcode.dev/the_torah/06_work_to_completion.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 
@@ -109,7 +110,7 @@ npm run logos    # regenerate the brand assets
 
 ## Usage dashboard
 
-Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months.
+Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every web page view also adds one hit there (`src/stats/page_views.js`): page, referrer host, country, ours or not, and person or bot (from the user agent).
 
 To see it in Grafana Cloud (the free plan):
 
@@ -120,7 +121,9 @@ To see it in Grafana Cloud (the free plan):
    - one custom header: `Authorization`, with the value `Bearer <your token>`
 3. Dashboards → New → Import → upload [`analytics/grafana_dashboard.json`](analytics/grafana_dashboard.json), and pick that data source.
 
-The dashboard shows:
+The dashboard shows (pick prod or staging at the top):
+- registered users now, prod and staging side by side, and over time
+- page views (people, over time with bots apart), top pages, referrers and countries, our own visits left out
 - interactions over time
 - calls per tool
 - who calls (anonymous, trial, own key)
