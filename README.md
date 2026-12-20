@@ -87,6 +87,7 @@ Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's S
 - [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
 - [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
 - [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
+- [06_work_to_completion.md](https://theboringcode.dev/the_torah/06_work_to_completion.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 
