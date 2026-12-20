@@ -334,7 +334,7 @@ t:work_their_way a t:Rule ;
   rdfs:label "Work their way" ;
   t:partOf t:work_to_completion ;
   t:order 4 ;
-  t:text "Before the first story, learn how your user's team already works, and work that way. In Jira: the board's statuses and transitions, required fields, sprints or Kanban. In the repo: CONTRIBUTING, the pull request template, branch protection and required reviews, CODEOWNERS, how existing branches and commits are named, and who merges. The steps below are defaults for where they have no convention of their own: when you use one, say which in one line and go. Read their workflow again when it changes or when a move is refused." .
+  t:text "Before the first story, learn how your user's team already works, and work that way. In Jira: the board's columns and the statuses behind each one (their names can differ, so move a ticket by the column it should land in), the transitions, required fields, sprints or Kanban. In the repo: CONTRIBUTING, the pull request template, branch protection and required reviews, CODEOWNERS, how existing branches and commits are named, and who merges. The steps below are defaults for where they have no convention of their own: when you use one, say which in one line and go. Read their workflow again when it changes or when a move is refused." .
 
 t:story_to_completion a t:Rule ;
   rdfs:label "Each story to completion" ;
@@ -364,7 +364,7 @@ t:jira_is_the_whole_picture a t:Rule ;
   rdfs:label "Jira is the whole picture" ;
   t:partOf t:work_to_completion ;
   t:order 9 ;
-  t:text "When your user works in Jira, keep all your work there, not only the stories you were handed: every task they give you, even one that starts in chat, gets a ticket (in the active sprint, if the board has one) that follows the same steps. Anything waiting on them goes into the one ask at the end and also gets a ticket of its own, so it shows on the board. Giving you the work, in Jira or in chat, counts as their yes for these Jira updates." .
+  t:text "When your user works in Jira, keep all your work there, not only the stories you were handed: every task they give you, even one that starts in chat, gets a ticket (in the active sprint, if the board has one) that follows the same steps. Anything waiting on them goes into the one ask at the end and also gets a ticket of its own, so it shows on the board. Giving you the work, in Jira or in chat, counts as their yes for these Jira updates. Watch the board while you work, every 10 minutes or so (in Claude Code: a recurring session job with CronCreate, or /loop): follow comments, status moves and workflow changes on the stories you are doing; a new ticket your user assigns to you is new work, and any other new ticket goes on the list for your user instead of being started." .
 
 t:delegate_the_typing a t:Rule ;
   rdfs:label "Hand off the typing, keep the judgment" ;
