@@ -1,4 +1,4 @@
-// Jira through Atlassian OAuth 2.0 (3LO), read-only: connect a user's sites, keep their tokens encrypted and fresh, and read one story as plain text.
+// Jira through Atlassian OAuth 2.0 (3LO), read-only: connect a user's sites and keep their tokens encrypted and fresh.
 import { getDecryptedKeyString, getEncryptedKeyString } from "./account_crypto.js";
 
 const SCOPE_STRING = "read:jira-work offline_access";
