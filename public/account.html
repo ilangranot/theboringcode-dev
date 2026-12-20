@@ -39,6 +39,14 @@
       <table class="usage"><thead><tr><th>what</th><th>calls</th><th>tokens in</th><th>tokens out</th></tr></thead><tbody id="usage-rows"></tbody></table>
       <p class="hint" id="usage-hint"></p>
     </section>
+    <section id="github" class="gap" hidden>
+      <p class="cmd"><span class="p">&gt;</span> github (private repositories)</p>
+      <p class="hint" id="github-hint">Connect GitHub so theboringcode.dev's agent can read the pull requests you send for review in your private repositories. Read-only, only the repositories you choose. Works for repositories in your personal account; organizations are coming later.</p>
+      <p id="github-status"></p>
+      <ul id="github-repos"></ul>
+      <p><a class="button" id="github-connect" href="/api/github/connect">connect github</a> <button id="github-disconnect" hidden>disconnect</button></p>
+      <p class="hint" id="github-uninstall" hidden>To remove the app from GitHub too, uninstall it at <a href="https://github.com/settings/installations">github.com/settings/installations</a>.</p>
+    </section>
     <p class="cmd gap" id="key"><span class="p">&gt;</span> anthropic key</p>
     <p id="key-status"></p>
     <form class="form" id="key-form">
@@ -46,6 +54,9 @@
       <p class="hint">Used only to talk to theboringcode.dev's agent for you, billed to your Anthropic account. Stored encrypted; never shown again. Get one at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
       <p><button>save key</button> <button type="button" id="delete-key" hidden>remove key</button></p>
     </form>
+    <p class="cmd gap"><span class="p">&gt;</span> tbc's memory of you</p>
+    <p class="hint">When you call review_code_changes or talk_to_theboringcode while signed in, theboringcode.dev keeps your message, the start of your diff, your pull request URL if you sent one, and its answer for 30 days, so its next answer remembers them.</p>
+    <p><button id="delete-memory">delete tbc's memory of me</button></p>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
     <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
     <p><button id="delete-account" data-is-armed="false">delete my account</button></p>
@@ -75,6 +86,18 @@
     document.querySelector(".usage").hidden = !usageRowList.length;
     document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls at /mcp/account.` : `Nothing in the last ${dayInteger} days yet.`;
   };
+  const showGithub = async () => {
+    const response = await fetch("/api/github");
+    document.getElementById("github").hidden = !response.ok;
+    if (!response.ok) return;
+    const { isConnected, githubLoginString, repositoryNameList } = await response.json();
+    document.getElementById("github-status").textContent = isConnected ? `connected as @${githubLoginString}` : "";
+    document.getElementById("github-hint").hidden = isConnected;
+    document.getElementById("github-repos").replaceChildren(...repositoryNameList.map((repositoryNameString) => Object.assign(document.createElement("li"), { textContent: repositoryNameString })));
+    document.getElementById("github-connect").hidden = isConnected;
+    document.getElementById("github-disconnect").hidden = !isConnected;
+    document.getElementById("github-uninstall").hidden = !isConnected;
+  };
   const addChatLine = (roleString, textString) => {
     const lineElement = document.createElement("div");
     lineElement.className = `chat ${roleString}`;
@@ -94,6 +117,7 @@
     if (!meDict) return;
     document.getElementById("username").textContent = meDict.usernameString;
     showUsage();
+    showGithub();
     document.querySelector(location.hash || null)?.scrollIntoView();
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
@@ -111,6 +135,12 @@
     if (meDict) { event.target.reset(); showMe(meDict); }
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
+  document.getElementById("github-disconnect").addEventListener("click", async () => { await fetch("/api/github", { method: "DELETE" }); showGithub(); });
+  document.getElementById("delete-memory").addEventListener("click", async () => {
+    const response = await fetch("/api/memory", { method: "DELETE" });
+    if (response.status === 401) { showMe(null); return; }
+    document.getElementById("message").textContent = response.ok ? "Deleted." : "Couldn't delete. Try again.";
+  });
   document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
   document.getElementById("chat-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -130,7 +160,7 @@
     addChatLine("assistant", resultDict.replyString);
     showUsage();
   });
-  const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute." };
+  const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute.", github: "GitHub didn't connect. Try again.", github_off: "GitHub isn't switched on yet." };
   const errorCodeString = new URLSearchParams(location.search).get("error");
   if (errorCodeString) document.getElementById("message").textContent = ERROR_MESSAGE_DICT[errorCodeString] || "";
   document.getElementById("delete-account").addEventListener("click", async (event) => {

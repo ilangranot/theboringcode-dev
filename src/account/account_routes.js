@@ -6,7 +6,10 @@ import { getAgentReplyDict } from "../agent/torah_agent.js";
 import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
+import { deleteMemoryByUserId } from "../agent/tbc_memory.js";
 import { getUsageRowListByUserId } from "../session_log/session_log.js";
+import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
+import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
 const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
@@ -20,6 +23,8 @@ const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only 
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS github_app (id INTEGER PRIMARY KEY CHECK (id = 1), app_id INTEGER NOT NULL, slug TEXT NOT NULL, client_id TEXT NOT NULL, client_secret_ciphertext TEXT NOT NULL, pem_ciphertext TEXT NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS github_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, installation_id INTEGER NOT NULL, github_login TEXT NOT NULL, created_at TEXT NOT NULL)",
 ];
 // Added later; each may already exist. Google-only users have an empty password hash and salt.
 const SCHEMA_CHANGE_STATEMENT_LIST = [
@@ -36,6 +41,7 @@ const ROUTE_HANDLER_DICT = {
   "GET /api/usage": getUsageResponse,
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
+  "DELETE /api/memory": deleteMemoryResponse,
   "POST /api/chat": postChatResponse,
   "DELETE /api/account": deleteAccountResponse,
   "GET /api/auth/providers": getProvidersResponse,
@@ -48,17 +54,20 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and ASSETS
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
 export async function getAccountApiResponse(request, env, sessionDict) {
-  const routeHandler = ROUTE_HANDLER_DICT[`${request.method} ${new URL(request.url).pathname}`];
-  if (!routeHandler) return getJsonResponse({ errorString: "Not found." }, 404);
+  const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
+  const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
+  const githubRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString];
+  if (!accountRouteHandler && !githubRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
-  return routeHandler(request, env, sessionDict);
+  if (accountRouteHandler) return accountRouteHandler(request, env, sessionDict);
+  return githubRouteHandler(request, env, await getSessionUserRow(request, env));
 }
 
 /**
@@ -79,17 +88,18 @@ export async function getSignedInUserRow(request, env) {
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the user's id
- * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null>} the account with
- *   its own key and, if it has trial left, our trial key; or null if it was deleted
+ * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null, githubInstallationIdInteger: number|null}|null>} the account with
+ *   its own key and, if it has trial left, our trial key, and its GitHub installation if connected; or null if it was deleted
  */
 export async function getAccountDictByUserId(env, userIdInteger) {
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
   if (!userRow) return null;
+  const connectionRow = await env.DB.prepare("SELECT installation_id FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
   const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
     ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
-  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow) };
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow), githubInstallationIdInteger: connectionRow?.installation_id ?? null };
 }
 
 async function postSignupResponse(request, env) {
@@ -149,6 +159,13 @@ async function deleteAnthropicKeyResponse(request, env) {
   return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: false, keyHintString: null });
 }
 
+async function deleteMemoryResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await deleteMemoryByUserId(env, userRow.id);
+  return new Response(null, { status: 204 });
+}
+
 async function postChatResponse(request, env, sessionDict) {
   sessionDict.isLoggedBeforeResponse = true;
   const userRow = await getSessionUserRow(request, env);
@@ -175,6 +192,7 @@ async function postChatResponse(request, env, sessionDict) {
 async function deleteAccountResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await deleteMemoryByUserId(env, userRow.id);
   await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
@@ -246,16 +264,6 @@ function getSessionTokenString(request) {
   return getCookieString(request, SESSION_COOKIE_STRING);
 }
 
-function getCookieString(request, cookieNameString) {
-  return (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${cookieNameString}=([\\w.%-]+)`))?.[1] || null;
-}
-
-function getRedirectResponse(locationString, ...cookieStringList) {
-  const headers = new Headers({ Location: locationString, "Cache-Control": "no-store" });
-  for (const cookieString of cookieStringList) headers.append("Set-Cookie", cookieString);
-  return new Response(null, { status: 302, headers });
-}
-
 async function isAllowedByRateLimit(request, env) {
   return !env.AUTH_RATE_LIMITER || (await env.AUTH_RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" })).success;
 }
@@ -275,6 +283,3 @@ function getMeDict(env, userRow) {
   return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger };
 }
 
-function getJsonResponse(bodyDict, statusInteger = 200, headerDict = {}) {
-  return new Response(JSON.stringify(bodyDict), { status: statusInteger, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headerDict } });
-}
