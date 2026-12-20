@@ -11,20 +11,23 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@matdata/yasgui@6.18.0/build/yasgui.min.css">
-<style>.term.wide { max-width: 1200px; padding-top: 6vh; } #yasgui { margin-top: 1.5rem; font-size: 14px; }</style>
+<style>.term.wide { max-width: 1200px; padding-top: 6vh; } #yasgui { margin-top: 1.5rem; font-size: 14px; } .graph-markdown { padding: 0 1rem; } .graph-markdown pre { overflow-x: auto; }</style>
 </head>
 <body>
 <main class="term wide">
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section>
     <p class="cmd"><span class="p">&gt;</span> sparql the_torah</p>
-    <p>The Torah as a graph. Hover a node to read it; drag, zoom, or edit the query and run it. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
+    <p>The Torah as a graph. Hover a node to read it; drag, zoom, or edit the query and run it. The <a href="#markdown" onclick="location.hash='markdown'; location.reload(); return false;">Markdown</a> tab (last, under the query) shows the result as Markdown generated from the graph. Endpoint: <a href="/sparql">/sparql</a> (SPARQL 1.1), data: <a href="/ontology/torah.ttl">torah.ttl</a></p>
     <div id="yasgui"></div>
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@matdata/yasgui@6.18.0/build/yasgui.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@matdata/yasgui-graph-plugin@1.8.0/dist/yasgui-graph-plugin.min.js"></script>
-<script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script type="module">
+  import { registerMarkdownPlugin } from "/graph_markdown.mjs";
+  registerMarkdownPlugin(Yasgui, marked);
   const TORAH_QUERY_STRING = `PREFIX t: <https://theboringcode.dev/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
@@ -45,7 +48,7 @@ WHERE {
     persistenceId: null,
     quickStartOnFirstVisit: false,
     showWhatsNew: false,
-    yasr: { defaultPlugin: "Graph" },
+    yasr: { defaultPlugin: location.hash === "#markdown" ? "Markdown" : "Graph" },
   });
   yasgui.getTab().query();
 </script>

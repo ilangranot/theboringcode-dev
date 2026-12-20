@@ -4,11 +4,17 @@
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
+// Every session (MCP, review, SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
+// Hourly cron: the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
 import { getAccountApiResponse, getAccountDictByUserId } from "./account/account_routes.js";
 import { getAuthorizeResponse } from "./account/mcp_authorize.js";
+import { getLoggedResponse } from "./session_log/session_log.js";
+import { isNotrackRequest } from "./tracking/notrack.js";
+import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
+import { addPageViewDataPoint } from "./stats/page_views.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
@@ -25,13 +31,16 @@ const oauthProviderDict = {};
 export default {
   async fetch(request, env, ctx) {
     oauthProviderDict[env.SITE_ORIGIN] ??= getOAuthProvider(env.SITE_ORIGIN);
-    const response = await oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx);
+    const response = await getLoggedResponse(request, env, ctx, () => oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx));
     const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
     if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
     const changedResponse = new Response(response.body, response);
     if (trackingCookieString) changedResponse.headers.append("Set-Cookie", trackingCookieString);
     if (env.ENVIRONMENT_NAME === "staging") changedResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
     return changedResponse;
+  },
+  async scheduled(scheduledController, env, ctx) {
+    ctx.waitUntil(addRegisteredUserCountDataPoint(env));
   },
 };
 
@@ -55,7 +64,7 @@ async function getAccountMcpResponse(request, env, ctx) {
   const accountDict = await getAccountDictByUserId(env, ctx.props.userIdInteger);
   if (!accountDict) return new Response("This account was deleted. Connect again.", { status: 401 });
   ctx.waitUntil(sendAgentFetchEvent(request, new URL(request.url), env));
-  return getMcpResponse(request, env, accountDict);
+  return getMcpResponse(request, env, accountDict, ctx.sessionDict);
 }
 
 async function getRoutedResponse(request, env, ctx) {
@@ -68,10 +77,10 @@ async function getRoutedResponse(request, env, ctx) {
   }
   const agentEndpointDict = {
     "/sparql": () => getSparqlResponse(request, env),
-    "/mcp": () => getMcpResponse(request, env),
-    "/review": () => getReviewResponse(request, env),
+    "/mcp": () => getMcpResponse(request, env, null, ctx.sessionDict),
+    "/review": () => getReviewResponse(request, env, ctx.sessionDict),
   };
-  if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env);
+  if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
   if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
   if (agentEndpointDict[url.pathname]) {
     ctx.waitUntil(sendAgentFetchEvent(request, url, env));
@@ -94,6 +103,7 @@ async function getRoutedResponse(request, env, ctx) {
       out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       out.headers.set("Vary", "Accept");
+      addPageViewDataPoint(env, request, out, ctx.sessionDict.isNotrack);
       return getHtmlResponseWithGoogleTag(request, out, env);
     }
     return res;
@@ -114,7 +124,7 @@ async function getRoutedResponse(request, env, ctx) {
  * @returns {Response} the page with the Google tag, or unchanged if no measurement id is set or the visitor opted out
  */
 function getHtmlResponseWithGoogleTag(request, htmlResponse, env) {
-  if (!env.GA_MEASUREMENT_ID || !isTracked(request)) return htmlResponse;
+  if (!env.GA_MEASUREMENT_ID || isNotrackRequest(request)) return htmlResponse;
   const googleTagHtmlString = `<script async src="https://www.googletagmanager.com/gtag/js?id=${env.GA_MEASUREMENT_ID}"></script>`
     + `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${env.GA_MEASUREMENT_ID}');</script>`;
   return new HTMLRewriter().on("head", { element: (headElement) => headElement.append(googleTagHtmlString, { html: true }) }).transform(htmlResponse);
@@ -129,7 +139,7 @@ function getHtmlResponseWithGoogleTag(request, htmlResponse, env) {
  * @returns {Promise<void>}
  */
 async function sendAgentFetchEvent(request, url, env) {
-  if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET || !isTracked(request)) return;
+  if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET || isNotrackRequest(request)) return;
   const userAgentString = request.headers.get("user-agent") || "unknown";
   const userAgentHashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userAgentString));
   const userAgentHashView = new DataView(userAgentHashBuffer);
@@ -145,9 +155,4 @@ async function sendAgentFetchEvent(request, url, env) {
     } }],
   });
   await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${env.GA_MEASUREMENT_ID}&api_secret=${env.GA_API_SECRET}`, { method: "POST", body: eventBodyString });
-}
-
-function isTracked(request) {
-  const searchString = new URL(request.url).search;
-  return searchString !== "?notrack" && (searchString === "?track" || !(request.headers.get("cookie") || "").includes("tbc_notrack=1"));
 }
