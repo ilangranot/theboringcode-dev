@@ -32,7 +32,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 ## Talk to our agent
 
-[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/chat) on your free trial, then add your Anthropic key
+[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat) on your free trial, then add your Anthropic key
 
 ## The Torah
 

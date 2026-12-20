@@ -57,3 +57,17 @@ pre.cli code::before { content: "$ "; color: var(--dim); user-select: none; }
 pre.cli .copy { flex: none; font-size: .85em; padding: .05rem .6rem; color: var(--fg); background: #262626; border: 1px solid #333; }
 pre.cli .copy:hover { border-color: var(--dim); }
 :not(pre) > code { background: #1b1b1b; border: 1px solid #262626; border-radius: 4px; padding: 0 .3em; font-size: .92em; }
+/* Account menu, top right of every page (account_menu.js) */
+.account-menu { position: absolute; top: max(env(safe-area-inset-top), 1rem); right: 20px; font-size: .85em; z-index: 1; }
+.account-menu summary { cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: .2em; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu summary::after { content: " ▾"; color: var(--dim); }
+.account-menu details > :not(summary) { display: block; text-align: right; }
+.account-menu details[open] { padding: .4rem .8rem; margin: -.4rem -.8rem 0 0; background: #1b1b1b; border: 1px solid #262626; border-radius: 8px; }
+.account-menu details a { text-decoration: none; margin-top: .3rem; }
+.account-menu details a:hover { text-decoration: underline; }
+.account-menu button { margin: .5rem 0 0 auto; color: var(--fg); background: none; border: 1px solid var(--dim); }
+.usage { border-collapse: collapse; font-size: .85em; margin-bottom: .6rem; }
+.usage th, .usage td { padding: .1rem 2ch .1rem 0; text-align: right; }
+.usage th:first-child, .usage td:first-child { text-align: left; }
+.usage th { color: var(--dim); font-weight: 400; }
