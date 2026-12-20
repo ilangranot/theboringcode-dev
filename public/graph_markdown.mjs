@@ -1,10 +1,11 @@
 // /graph's Markdown tab (R&D): turns any query result into Markdown, so you see what an agent would read if we generated it from that query.
 // CONSTRUCT/DESCRIBE: one section per subject (rdfs:label or t:title as heading, rdfs:comment, t:text or t:code as body, other properties
-// as bullets), nested by t:partOf. SELECT: a table. ASK: true or false. Rendered with marked; the raw Markdown is below it.
+// as bullets), nested by t:partOf, top to bottom by t:order. SELECT: a table. ASK: true or false. Rendered with marked; the raw Markdown is below it.
 const RDFS_NAMESPACE_STRING = "http://www.w3.org/2000/01/rdf-schema#";
 const LABEL_PREDICATE_REGEX = new RegExp(`^(${RDFS_NAMESPACE_STRING}label|.*[#/]title)$`);
 const BODY_PREDICATE_REGEX = new RegExp(`^(${RDFS_NAMESPACE_STRING}comment|.*[#/](text|code))$`);
 const PARENT_PREDICATE_REGEX = /[#/]partOf$/;
+const ORDER_PREDICATE_REGEX = /[#/]order$/;
 const CODE_LINE_REGEX = /^\s{2,}(?!- )\S|[;{]\s*$|^(#|---)/m;
 
 /**
@@ -52,16 +53,18 @@ export function registerMarkdownPlugin(Yasgui, marked) {
 
 function getTripleMarkdownString(statementList) {
   const nodeDict = {};
-  const getNode = (iriString) => nodeDict[iriString] ??= { labelString: getLocalNameString(iriString), bodyStringList: [], parentIriString: null, propertyStringList: [], childList: [] };
+  const getNode = (iriString) => nodeDict[iriString] ??= { labelString: getLocalNameString(iriString), bodyStringList: [], parentIriString: null, orderNumber: Infinity, propertyStringList: [], childList: [] };
   for (const { subject, predicate, object } of statementList) {
     const node = getNode(subject.value);
     if (LABEL_PREDICATE_REGEX.test(predicate.value)) node.labelString = object.value;
     else if (BODY_PREDICATE_REGEX.test(predicate.value)) node.bodyStringList.push(object.value);
     else if (PARENT_PREDICATE_REGEX.test(predicate.value)) node.parentIriString = object.value;
+    else if (ORDER_PREDICATE_REGEX.test(predicate.value)) node.orderNumber = Number(object.value);
     else node.propertyStringList.push(`- **${getLocalNameString(predicate.value)}**: ${object.termType === "Literal" ? object.value : getLocalNameString(object.value)}`);
   }
-  Object.values(nodeDict).filter((node) => node.parentIriString).forEach((node) => getNode(node.parentIriString).childList.push(node));
-  return Object.values(nodeDict).filter((node) => !node.parentIriString).map((node) => getNodeMarkdownString(node, 2)).join("\n");
+  const nodeList = Object.values(nodeDict).sort((firstNode, secondNode) => firstNode.orderNumber - secondNode.orderNumber);
+  nodeList.filter((node) => node.parentIriString).forEach((node) => getNode(node.parentIriString).childList.push(node));
+  return nodeList.filter((node) => !node.parentIriString).map((node) => getNodeMarkdownString(node, 2)).join("\n");
 }
 
 function getNodeMarkdownString(node, depthInteger) {

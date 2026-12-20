@@ -20,14 +20,14 @@
     <ul>
       <li>We keep your username. If you sign in with Google, we also keep your Google account ID and email address, and nothing else from Google.</li>
       <li>Your password is never stored, only a salted hash of it.</li>
-      <li>Your Anthropic API key is stored encrypted and is used only to answer your messages at /chat. It is never shown again; you see only its last 4 characters.</li>
+      <li>Your Anthropic API key is stored encrypted and is used only to answer your chat messages at /account. It is never shown again; you see only its last 4 characters.</li>
       <li>You stay signed in with a cookie that holds a random token; we keep only a hash of it.</li>
       <li>If you connect an agent at /mcp/account and allow it, we keep its access and refresh tokens as hashes, and which account they belong to, encrypted. They stop working when you delete your account, and expire after 30 days.</li>
     </ul>
     <h2>Chats and code reviews</h2>
     <ul>
       <li>We don't store your chats, or the code and diffs your agent sends to /mcp or /review.</li>
-      <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /chat, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
+      <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /account, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
     </ul>
     <h2>Analytics</h2>
     <ul>
@@ -46,5 +46,6 @@
     </ul>
   </section>
 </main>
+<script src="/account_link.js"></script>
 </body>
 </html>

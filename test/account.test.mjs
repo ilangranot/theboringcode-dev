@@ -76,9 +76,17 @@ test("deleting your account signs you out and frees your username", async () => 
   assert.equal((await getApiResponse("/api/signup", "POST", { username: usernameString, password: TEST_PASSWORD_STRING })).status, 201);
 });
 
-test("account and chat pages are served and kept out of search engines", async () => {
+test("the account page is served and kept out of search engines; /chat moved into it", async () => {
   assert.equal((await worker.fetch(`${SITE_URL_STRING}/privacy`)).status, 200);
-  for (const pathString of ["/account", "/chat"]) assert.match(await (await worker.fetch(`${SITE_URL_STRING}${pathString}`)).text(), /<meta name="robots" content="noindex">/);
+  assert.match(await (await worker.fetch(`${SITE_URL_STRING}/account`)).text(), /<meta name="robots" content="noindex">/);
+  const chatResponse = await worker.fetch(`${SITE_URL_STRING}/chat`, { redirect: "manual" });
+  assert.deepEqual([chatResponse.status, chatResponse.headers.get("location")], [301, `${SITE_URL_STRING}/account#chat`]);
+});
+
+test("usage is for signed-in accounts and starts empty", async () => {
+  assert.equal((await getApiResponse("/api/usage", "GET")).status, 401);
+  const cookieString = getCookieString(await getApiResponse("/api/signup", "POST", { username: getNewUsernameString(), password: TEST_PASSWORD_STRING }));
+  assert.deepEqual(await (await getApiResponse("/api/usage", "GET", null, cookieString)).json(), { dayInteger: 30, usageRowList: [] });
 });
 
 test("staging answers with noindex on every response", async () => {

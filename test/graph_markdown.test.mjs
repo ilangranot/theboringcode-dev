@@ -22,6 +22,18 @@ test("triples become sections nested by partOf, with code and Markdown examples 
     "## Naming\n\n### Booleans\n\nBooleans are always isSomeBoolean.\n\n### java_example\n\n```\nboolean isOverdue = true;\n```\n\n### skill_template\n\n```\n---\nname: x\n---\n# Lessons\n```\n");
 });
 
+test("sections and their blocks run top to bottom by t:order, whatever order the triples come in", () => {
+  const statementList = [
+    getStatement(`${T_STRING}docs_rule`, `${T_STRING}partOf`, `${T_STRING}docs`, "NamedNode"), getStatement(`${T_STRING}docs_rule`, LABEL_STRING, "Docs rule"),
+    getStatement(`${T_STRING}docs_rule`, `${T_STRING}order`, "1"), getStatement(`${T_STRING}docs`, LABEL_STRING, "Docs"), getStatement(`${T_STRING}docs`, `${T_STRING}order`, "2"),
+    getStatement(`${T_STRING}second_rule`, `${T_STRING}partOf`, `${T_STRING}naming`, "NamedNode"), getStatement(`${T_STRING}second_rule`, LABEL_STRING, "Second"),
+    getStatement(`${T_STRING}second_rule`, `${T_STRING}order`, "2"), getStatement(`${T_STRING}first_rule`, `${T_STRING}partOf`, `${T_STRING}naming`, "NamedNode"),
+    getStatement(`${T_STRING}first_rule`, LABEL_STRING, "First"), getStatement(`${T_STRING}first_rule`, `${T_STRING}order`, "1"),
+    getStatement(`${T_STRING}naming`, LABEL_STRING, "Naming"), getStatement(`${T_STRING}naming`, `${T_STRING}order`, "1"),
+  ];
+  assert.equal(getMarkdownStringFromResult({ statementList }), "## Naming\n\n### First\n\n### Second\n\n## Docs\n\n### Docs rule\n");
+});
+
 test("SELECT is a table with | escaped; ASK is a boolean; nothing says so", () => {
   const bindingList = [{ title: { value: "Naming" }, note: { value: "a|b" } }, { title: { value: "Docs" } }];
   assert.equal(getMarkdownStringFromResult({ variableStringList: ["title", "note"], bindingList }),
