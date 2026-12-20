@@ -28,9 +28,7 @@ const env = { ANTHROPIC_API_KEY: "sk-ant-test-key", DB };
 
 async function getConnectedClient(accountDict = null) {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
-  await mcpClient.connect(new StreamableHTTPClientTransport(new URL("https://theboringcode.dev/mcp"), { fetch: (url, init) => {
-    return getMcpResponse(new Request(url, init), env, accountDict);
-  } }));
+  await mcpClient.connect(new StreamableHTTPClientTransport(new URL("https://theboringcode.dev/mcp"), { fetch: (url, init) => getMcpResponse(new Request(url, init), env, accountDict) }));
   return mcpClient;
 }
 
@@ -72,13 +70,13 @@ test("a signed-in user's second call gets the first round as <memory>; another u
   await otherClient.callTool({ name: "review_code_changes", arguments: { diff: "other diff" } });
   assert.equal(agentMemoryString, "");
   await otherClient.close();
-  const rowCountInteger = () => testDatabase.prepare("SELECT COUNT(*) AS c FROM tbc_memory").get().c;
-  const beforeInteger = rowCountInteger();
+  const getRowCountInteger = () => testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM tbc_memory").get().rowCount;
+  const rowCountBeforeInteger = getRowCountInteger();
   const anonymousClient = await getConnectedClient();
   await anonymousClient.callTool({ name: "review_code_changes", arguments: { diff: "anon diff" } });
   await anonymousClient.callTool({ name: "review_code_changes", arguments: { diff: "anon diff 2" } });
   assert.equal(agentMemoryString, "");
-  assert.equal(rowCountInteger(), beforeInteger);
+  assert.equal(getRowCountInteger(), rowCountBeforeInteger);
   await anonymousClient.close();
 });
 

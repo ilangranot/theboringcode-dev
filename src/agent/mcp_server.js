@@ -40,7 +40,7 @@ export function getMcpResponse(request, env, accountDict, sessionDict) {
       ? "(free-fallback mode: the Anthropic key didn't answer; deterministic review only)"
       : `(free-fallback mode: ${accountDict.usernameString} has no Anthropic key saved and no free trial left; add a key at ${SITE_URL_STRING}/account)`,
   } : { rateKeyString: request.headers.get("cf-connecting-ip") || "unknown", callerString: "anonymous", apiKeyString: env.ANTHROPIC_API_KEY, fallbackNoteString: FREE_FALLBACK_NOTE_STRING };
-  return createMcpHandler(() => getTorahMcpServer(env, { ...callerDict, sessionDict, memoryKeyString: accountDict ? `user:${accountDict.userIdInteger}` : null }), { responseMode: "auto" }).fetch(request);
+  return createMcpHandler(() => getTorahMcpServer(env, { ...callerDict, sessionDict, memoryUserIdInteger: accountDict?.userIdInteger ?? null }), { responseMode: "auto" }).fetch(request);
 }
 
 function getTorahMcpServer(env, callerDict) {
@@ -111,7 +111,7 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
     addDataPoint(isAllowed ? "fallback_no_key" : "fallback_rate_limited");
     return getRememberedAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
   }
-  const memoryString = await getMemoryString(env, callerDict.memoryKeyString).catch(() => "");
+  const memoryString = await getMemoryString(env, callerDict.memoryUserIdInteger).catch(() => "");
   const progressIntervalId = setInterval(() => sendProgress(ctx), PROGRESS_INTERVAL_MILLISECOND_INTEGER);
   try {
     const replyDict = await getAgentReplyDict(env, messageString, diffString, callerDict.apiKeyString, [], effortString, fileDictList, memoryString).catch(() => null);
@@ -124,7 +124,7 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
   }
 
   async function getRememberedAnswerString(answerString) {
-    await addMemoryRow(env, callerDict.memoryKeyString, { toolString, messageString, diffString, answerString, pullRequestUrlString }).catch(() => {});
+    await addMemoryRow(env, callerDict.memoryUserIdInteger, { toolString, messageString, diffString, answerString, pullRequestUrlString }).catch(() => {});
     return answerString;
   }
 }

@@ -6,7 +6,7 @@ import { getAgentReplyDict } from "../agent/torah_agent.js";
 import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
-import { deleteMemoryByVisitorKey } from "../agent/tbc_memory.js";
+import { deleteMemoryByUserId } from "../agent/tbc_memory.js";
 import { getUsageRowListByUserId } from "../session_log/session_log.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
@@ -154,7 +154,7 @@ async function deleteAnthropicKeyResponse(request, env) {
 async function deleteMemoryResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  await deleteMemoryByVisitorKey(env, `user:${userRow.id}`);
+  await deleteMemoryByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
 }
 
@@ -184,6 +184,7 @@ async function postChatResponse(request, env, sessionDict) {
 async function deleteAccountResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await deleteMemoryByUserId(env, userRow.id);
   await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }

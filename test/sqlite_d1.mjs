@@ -1,6 +1,11 @@
 // A D1-like binding (prepare, bind, run, all, first, batch) over a real in-memory SQLite, for tests.
 import { DatabaseSync } from "node:sqlite";
 
+/**
+ * Makes an empty in-memory SQLite with a D1-like binding on top.
+ *
+ * @returns {{testDatabase: DatabaseSync, DB: object}} the database itself, and the binding (prepare, bind, run, all, first, batch) over it
+ */
 export function getSqliteD1Dict() {
   const testDatabase = new DatabaseSync(":memory:");
   const getStatement = (sqlString, argumentList = []) => ({
