@@ -38,7 +38,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
 
-As a graph: [theboringcode.dev/graph](https://theboringcode.dev/graph.md)
+See the knowledge graph: [theboringcode.dev/graph](https://theboringcode.dev/graph.md)
 
 ## GitHub
 

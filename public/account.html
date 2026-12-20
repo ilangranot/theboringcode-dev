@@ -23,7 +23,9 @@
     </form>
   </section>
   <section id="signed-in" hidden>
-    <section id="chat">
+    <p class="cmd"><span class="p">&gt;</span> whoami</p>
+    <p><span id="username"></span> · <button id="logout">logout</button></p>
+    <section id="chat" class="gap">
       <p class="cmd"><span class="p">&gt;</span> talk theboringcode.dev</p>
       <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key; nothing here is stored.</p>
       <div id="log" aria-live="polite"></div>
@@ -51,7 +53,7 @@
   <p id="message" role="status"></p>
   <p class="hint gap"><a href="/privacy">privacy</a></p>
 </main>
-<script src="/account_menu.js"></script>
+<script src="/account_link.js"></script>
 <script>
   const chatMessageList = [];
   const getApiDict = async (pathString, methodString = "GET", bodyDict) => {
@@ -88,8 +90,9 @@
     if (meDict && isNextValid) { location.href = nextPathString; return; }
     document.getElementById("signed-out").hidden = Boolean(meDict);
     document.getElementById("signed-in").hidden = !meDict;
-    showAccountMenu(meDict);
+    showAccountLink(meDict);
     if (!meDict) return;
+    document.getElementById("username").textContent = meDict.usernameString;
     showUsage();
     document.querySelector(location.hash || null)?.scrollIntoView();
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
@@ -108,6 +111,7 @@
     if (meDict) { event.target.reset(); showMe(meDict); }
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
+  document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
   document.getElementById("chat-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const statusElement = document.getElementById("status");
