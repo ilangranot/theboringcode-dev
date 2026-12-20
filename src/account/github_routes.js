@@ -1,0 +1,97 @@
+// /api/github/*: the owner creates the site's GitHub App once (manifest flow); a signed-in user connects, lists and disconnects their GitHub installation.
+import { getTokenHashString } from "./account_crypto.js";
+import { getCookieString, getJsonResponse, getRedirectResponse, getSignedInUserRow } from "./account_routes.js";
+import { createAppFromManifestCode, getAppDict, getGithubDictByCode, getInstallationTokenString, getManifestDict, getRepositoryNameList } from "./github_app.js";
+
+const SETUP_COOKIE_STRING = "tbc_github_setup";
+const FLOW_COOKIE_STRING = "tbc_github_flow";
+const APP_CREATED_PATH_STRING = "/api/github/app-created";
+const CALLBACK_PATH_STRING = "/api/github/callback";
+
+// account_routes.js looks routes up here too, when its own don't match.
+export const GITHUB_ROUTE_HANDLER_DICT = {
+  "GET /api/github/app-setup": getAppSetupResponse,
+  [`GET ${APP_CREATED_PATH_STRING}`]: getAppCreatedResponse,
+  "GET /api/github/connect": getConnectResponse,
+  [`GET ${CALLBACK_PATH_STRING}`]: getCallbackResponse,
+  "GET /api/github": getGithubResponse,
+  "DELETE /api/github": deleteGithubResponse,
+};
+
+async function getAppSetupResponse(request, env) {
+  if (!(await isSetupTokenMatching(new URL(request.url).searchParams.get("token") || "", env.GITHUB_APP_SETUP_TOKEN)) || await getAppDict(env)) return getTextResponse("Not found.", 404);
+  const stateString = getRandomString();
+  const manifestString = JSON.stringify(getManifestDict(env.SITE_ORIGIN, env.ENVIRONMENT_NAME === "staging")).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return getHtmlResponse(`<form id="f" method="post" action="https://github.com/settings/apps/new?state=${stateString}"><input type="hidden" name="manifest" value="${manifestString}"></form><script>document.getElementById("f").submit()</script>`,
+    `${SETUP_COOKIE_STRING}=${stateString}; Path=${APP_CREATED_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+}
+
+async function getAppCreatedResponse(request, env) {
+  const searchParams = new URL(request.url).searchParams;
+  const stateString = getCookieString(request, SETUP_COOKIE_STRING);
+  if (await getAppDict(env) || !stateString || searchParams.get("state") !== stateString || !searchParams.get("code")) return getTextResponse("Not found.", 404);
+  try {
+    return getHtmlResponse(`<p>GitHub App created: ${await createAppFromManifestCode(env, searchParams.get("code"))}</p>`);
+  } catch (error) {
+    return getTextResponse(error.message, 502);
+  }
+}
+
+async function getConnectResponse(request, env) {
+  const userRow = await getSignedInUserRow(request, env);
+  const appDict = await getAppDict(env);
+  if (!userRow || !appDict) return getRedirectResponse(userRow ? "/account?error=github_off" : "/account");
+  const stateString = getRandomString();
+  const authorizeParams = new URLSearchParams({ client_id: appDict.clientIdString, state: stateString, redirect_uri: `${env.SITE_ORIGIN}${CALLBACK_PATH_STRING}` });
+  return getRedirectResponse(`https://github.com/login/oauth/authorize?${authorizeParams}`,
+    `${FLOW_COOKIE_STRING}=${stateString}; Path=${CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+}
+
+async function getCallbackResponse(request, env) {
+  const userRow = await getSignedInUserRow(request, env);
+  const searchParams = new URL(request.url).searchParams;
+  const stateString = getCookieString(request, FLOW_COOKIE_STRING);
+  const clearFlowCookieString = `${FLOW_COOKIE_STRING}=; Path=${CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  if (!userRow || !stateString || searchParams.get("state") !== stateString || !searchParams.get("code")) return getRedirectResponse("/account?error=github", clearFlowCookieString);
+  const githubDict = await getGithubDictByCode(env, searchParams.get("code")).catch(() => null);
+  if (!githubDict) return getRedirectResponse("/account?error=github", clearFlowCookieString);
+  if (!githubDict.installationIdInteger) return getRedirectResponse(`https://github.com/apps/${(await getAppDict(env)).slugString}/installations/new`, clearFlowCookieString);
+  await env.DB.prepare("INSERT INTO github_connection (user_id, installation_id, github_login, created_at) VALUES (?, ?, ?, ?) "
+    + "ON CONFLICT(user_id) DO UPDATE SET installation_id = excluded.installation_id, github_login = excluded.github_login, created_at = excluded.created_at")
+    .bind(userRow.id, githubDict.installationIdInteger, githubDict.githubLoginString, new Date().toISOString()).run();
+  return getRedirectResponse("/account", clearFlowCookieString);
+}
+
+async function getGithubResponse(request, env) {
+  const userRow = await getSignedInUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  if (!(await getAppDict(env))) return getJsonResponse({ errorString: "GitHub isn't switched on yet." }, 503);
+  const connectionRow = await env.DB.prepare("SELECT installation_id, github_login FROM github_connection WHERE user_id = ?").bind(userRow.id).first();
+  if (!connectionRow) return getJsonResponse({ isConnected: false, githubLogin: null, repositoryNameList: [] });
+  const repositoryNameList = await getInstallationTokenString(env, connectionRow.installation_id).then(getRepositoryNameList).catch(() => []);
+  return getJsonResponse({ isConnected: true, githubLogin: connectionRow.github_login, repositoryNameList });
+}
+
+async function deleteGithubResponse(request, env) {
+  const userRow = await getSignedInUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  await env.DB.prepare("DELETE FROM github_connection WHERE user_id = ?").bind(userRow.id).run();
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+async function isSetupTokenMatching(tokenString, expectedTokenString) {
+  const [candidateHashString, expectedHashString] = await Promise.all([tokenString, expectedTokenString || crypto.randomUUID()].map(getTokenHashString));
+  return Boolean(expectedTokenString) && crypto.subtle.timingSafeEqual(new TextEncoder().encode(candidateHashString), new TextEncoder().encode(expectedHashString));
+}
+
+function getRandomString() {
+  return crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+}
+
+function getHtmlResponse(bodyString, cookieString) {
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">${bodyString}`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...(cookieString && { "Set-Cookie": cookieString }) } });
+}
+
+function getTextResponse(textString, statusInteger) {
+  return new Response(textString, { status: statusInteger, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
