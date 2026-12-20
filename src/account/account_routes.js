@@ -1,11 +1,12 @@
 // Customer accounts at /api/*: sign up and in with username + password or with Google, keep an Anthropic key (encrypted), and chat with
-// theboringcode.dev's agent on that key. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
+// theboringcode.dev's agent on that key, and see their usage. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
 import Anthropic from "@anthropic-ai/sdk";
 import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
 import { getAgentReplyDict } from "../agent/torah_agent.js";
 import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
+import { getUsageRowListByUserId } from "../session_log/session_log.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
 const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
@@ -13,6 +14,7 @@ const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
 const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
+const USAGE_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
@@ -31,6 +33,7 @@ const ROUTE_HANDLER_DICT = {
   "POST /api/login": postLoginResponse,
   "POST /api/logout": postLogoutResponse,
   "GET /api/me": getMeResponse,
+  "GET /api/usage": getUsageResponse,
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "POST /api/chat": postChatResponse,
@@ -120,6 +123,12 @@ async function getMeResponse(request, env) {
   return userRow ? getJsonResponse(getMeDict(env, userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
 }
 
+async function getUsageResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  return getJsonResponse({ dayInteger: USAGE_DAY_INTEGER, usageRowList: await getUsageRowListByUserId(env, userRow.id, USAGE_DAY_INTEGER) });
+}
+
 async function putAnthropicKeyResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
@@ -141,6 +150,7 @@ async function deleteAnthropicKeyResponse(request, env) {
 }
 
 async function postChatResponse(request, env, sessionDict) {
+  sessionDict.isLoggedBeforeResponse = true;
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   const trialApiKeyString = userRow.anthropic_key_ciphertext ? null : getTrialApiKeyString(env, userRow);
@@ -188,7 +198,7 @@ async function getGoogleCallbackResponse(request, env) {
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
     ?? await getNewGoogleUserRow(env, identityDict);
   const nextPathString = decodeURIComponent(getCookieString(request, NEXT_COOKIE_STRING) || "");
-  const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : userRow.anthropic_key_ciphertext || getTrialApiKeyString(env, userRow) ? "/chat" : "/account";
+  const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : "/account";
   return getRedirectResponse(locationString, clearFlowCookieString, `${NEXT_COOKIE_STRING}=; Path=/; Secure; SameSite=Lax; Max-Age=0`, await getSessionCookieString(env, userRow.id));
 }
 

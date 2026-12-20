@@ -23,16 +23,27 @@
     </form>
   </section>
   <section id="signed-in" hidden>
-    <p class="cmd"><span class="p">&gt;</span> whoami</p>
-    <p><span id="username"></span> · <button id="logout">logout</button></p>
-    <p class="cmd gap"><span class="p">&gt;</span> anthropic key</p>
+    <section id="chat">
+      <p class="cmd"><span class="p">&gt;</span> talk theboringcode.dev</p>
+      <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key; nothing here is stored.</p>
+      <div id="log" aria-live="polite"></div>
+      <form class="form" id="chat-form">
+        <label class="wide"><span class="p">&gt;</span><textarea name="message" rows="4" required placeholder="How should I name a list of invoices?"></textarea></label>
+        <p><button>send</button> <span id="status" role="status"></span></p>
+      </form>
+    </section>
+    <section id="usage">
+      <p class="cmd"><span class="p">&gt;</span> usage</p>
+      <table class="usage"><thead><tr><th>what</th><th>calls</th><th>tokens in</th><th>tokens out</th></tr></thead><tbody id="usage-rows"></tbody></table>
+      <p class="hint" id="usage-hint"></p>
+    </section>
+    <p class="cmd gap" id="key"><span class="p">&gt;</span> anthropic key</p>
     <p id="key-status"></p>
     <form class="form" id="key-form">
       <label>key <input name="anthropicKey" type="password" autocomplete="off" placeholder="sk-ant-…" required></label>
       <p class="hint">Used only to talk to theboringcode.dev's agent for you, billed to your Anthropic account. Stored encrypted; never shown again. Get one at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
       <p><button>save key</button> <button type="button" id="delete-key" hidden>remove key</button></p>
     </form>
-    <p class="cmd gap"><span class="p">&gt;</span> <a href="/chat">talk to the agent</a></p>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
     <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
     <p><button id="delete-account" data-is-armed="false">delete my account</button></p>
@@ -40,12 +51,34 @@
   <p id="message" role="status"></p>
   <p class="hint gap"><a href="/privacy">privacy</a></p>
 </main>
+<script src="/account_menu.js"></script>
 <script>
+  const chatMessageList = [];
   const getApiDict = async (pathString, methodString = "GET", bodyDict) => {
     const response = await fetch(pathString, { method: methodString, headers: { "Content-Type": "application/json" }, body: bodyDict && JSON.stringify(bodyDict) });
     const resultDict = await response.json();
     document.getElementById("message").textContent = resultDict.errorString || "";
     return response.ok ? resultDict : null;
+  };
+  const showUsage = async () => {
+    const response = await fetch("/api/usage");
+    if (!response.ok) return;
+    const { dayInteger, usageRowList } = await response.json();
+    document.getElementById("usage-rows").replaceChildren(...usageRowList.map((usageRowDict) => {
+      const rowElement = document.createElement("tr");
+      rowElement.insertCell().textContent = usageRowDict.surfaceString;
+      for (const countInteger of [usageRowDict.callInteger, usageRowDict.inputTokenInteger, usageRowDict.outputTokenInteger]) rowElement.insertCell().textContent = countInteger.toLocaleString();
+      return rowElement;
+    }));
+    document.querySelector(".usage").hidden = !usageRowList.length;
+    document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls at /mcp/account.` : `Nothing in the last ${dayInteger} days yet.`;
+  };
+  const addChatLine = (roleString, textString) => {
+    const lineElement = document.createElement("div");
+    lineElement.className = `chat ${roleString}`;
+    lineElement.textContent = textString;
+    document.getElementById("log").append(lineElement);
+    lineElement.scrollIntoView({ block: "nearest" });
   };
   // An MCP client sent the user here to sign in first: go back to /authorize afterwards (Google sign-in reads the cookie).
   const nextPathString = new URLSearchParams(location.search).get("next") || "";
@@ -55,8 +88,10 @@
     if (meDict && isNextValid) { location.href = nextPathString; return; }
     document.getElementById("signed-out").hidden = Boolean(meDict);
     document.getElementById("signed-in").hidden = !meDict;
+    showAccountMenu(meDict);
     if (!meDict) return;
-    document.getElementById("username").textContent = meDict.usernameString;
+    showUsage();
+    document.querySelector(location.hash || null)?.scrollIntoView();
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
     document.getElementById("delete-key").hidden = !meDict.isKeySet;
@@ -73,7 +108,24 @@
     if (meDict) { event.target.reset(); showMe(meDict); }
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
-  document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
+  document.getElementById("chat-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const statusElement = document.getElementById("status");
+    const messageString = new FormData(event.target).get("message").trim();
+    if (!messageString) return;
+    chatMessageList.push({ role: "user", content: messageString });
+    addChatLine("user", messageString);
+    event.target.reset();
+    statusElement.textContent = "thinking…";
+    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageList: chatMessageList }) });
+    const resultDict = await response.json();
+    statusElement.textContent = "";
+    if (response.status === 401) { showMe(null); return; }
+    if (!response.ok) { chatMessageList.pop(); statusElement.textContent = resultDict.errorString; return; }
+    chatMessageList.push({ role: "assistant", content: resultDict.replyString });
+    addChatLine("assistant", resultDict.replyString);
+    showUsage();
+  });
   const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute." };
   const errorCodeString = new URLSearchParams(location.search).get("error");
   if (errorCodeString) document.getElementById("message").textContent = ERROR_MESSAGE_DICT[errorCodeString] || "";
