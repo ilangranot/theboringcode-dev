@@ -111,9 +111,9 @@ test("the /graph page's default query gives every block its text as rdfs:comment
 test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one principle", async () => {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
-  assert.match(mcpClient.getInstructions(), /call get_the_torah first/);
+  assert.match(mcpClient.getInstructions(), /Once per session, before your first code .* call get_the_torah/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
-  assert.match(mcpClient.getInstructions(), /After every step that changes code, call review_code_changes/);
+  assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean/);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);
