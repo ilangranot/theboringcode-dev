@@ -346,7 +346,7 @@ t:plan_like_an_engineer a t:Rule ;
   rdfs:label "Plan like a good engineer" ;
   t:partOf t:work_to_completion ;
   t:order 6 ;
-  t:text "Before you plan, find out what your user is really trying to achieve: the big picture, not only the ticket's words. Then read your sources for how things stand today (the code, the data, the live system, what was tried before), and research how good engineers meet that need (docs, primary sources, best practices, trying it). Only then choose, and plan for the goal, not the symptom. Asked to put back two lost dashboard panels, first ask what the dashboard is for: if it doesn't answer that, looks poor or shows numbers you can't vouch for, the fix is a better dashboard, not the two panels." .
+  t:text "Before you plan, find out what your user is really trying to achieve: the big picture, not only the ticket's words. Then read your sources for how things stand today (the code, the data, the live system, what was tried before), and research how good engineers meet that need (docs, primary sources, best practices, trying it). Only then choose, and plan for the goal, not the symptom. Asked to put back two lost dashboard panels, first find out what the dashboard is for: if it doesn't answer that, looks poor or shows numbers you can't vouch for, the work is a dashboard that answers it, looks good and shows numbers you have checked, with the two panels in it." .
 
 t:groom_before_code a t:Rule ;
   rdfs:label "Groom before code" ;
