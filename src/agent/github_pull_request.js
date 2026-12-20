@@ -7,7 +7,7 @@ const UNREADABLE_MESSAGE_STRING = "The pull request could not be read (private, 
 const MAX_FILE_COUNT_INTEGER = 100;
 
 /**
- * Fetches a pull request's diff and the whole head content of each changed file (public through github.com and raw.githubusercontent.com at the head commit's SHA, read from git's ls-refs, not the API, so a cached copy is never stale; private through the API with `tokenString`); deleted, binary and oversize files are left out.
+ * Fetches a pull request's diff and the whole head content of each changed file (public through github.com and raw.githubusercontent.com, private through the API with `tokenString`); deleted, binary and oversize files are left out.
  * On the public path the changed paths are read from the diff's `+++ b/<path>` lines; a quoted path (unusual characters) is unquoted and unescaped.
  *
  * @param {string} pullRequestUrlString e.g. https://github.com/owner/repo/pull/12
@@ -31,6 +31,18 @@ async function getPublicPullRequestDict(ownerString, repoString, pullRequestNumb
   const diffString = await diffResponse.text();
   const rawUrlPrefixString = `https://raw.githubusercontent.com/${ownerString}/${repoString}/${headShaString}/`;
   return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList: await getFileDictList(rawUrlPrefixString, "", GITHUB_HEADER_DICT, getPathStringListFrom(diffString)) };
+}
+
+async function getHeadShaString(ownerString, repoString, pullRequestNumberString) {
+  const getPacketLineString = (packetLineContentString) => (packetLineContentString.length + 4).toString(16).padStart(4, "0") + packetLineContentString;
+  const refResponse = await fetch(`https://github.com/${ownerString}/${repoString}.git/git-upload-pack`, {
+    method: "POST",
+    headers: { ...GITHUB_HEADER_DICT, "Content-Type": "application/x-git-upload-pack-request", Accept: "application/x-git-upload-pack-result", "Git-Protocol": "version=2" },
+    body: getPacketLineString("command=ls-refs\n") + "0001" + getPacketLineString(`ref-prefix refs/pull/${pullRequestNumberString}/head\n`) + "0000",
+  });
+  const headShaString = refResponse.ok && (await refResponse.text()).match(new RegExp(`([0-9a-f]{40}) refs/pull/${pullRequestNumberString}/head\\n`))?.[1];
+  if (!headShaString) throw new Error(UNREADABLE_MESSAGE_STRING);
+  return headShaString;
 }
 
 async function getPrivatePullRequestDict(repoUrlString, pullRequestNumberString, tokenString) {
@@ -65,16 +77,4 @@ async function getFileDictByPath(urlPrefixString, urlSuffixString, headerDict, p
   const fileResponse = await fetch(urlPrefixString + pathString.split("/").map(encodeURIComponent).join("/") + urlSuffixString, { headers: headerDict });
   const contentString = fileResponse.ok ? await fileResponse.text() : "";
   return contentString && contentString.length <= MAX_CHARACTER_COUNT_INTEGER && !contentString.includes("\0") ? { pathString, contentString } : null;
-}
-
-async function getHeadShaString(ownerString, repoString, pullRequestNumberString) {
-  const getPktString = (lineString) => (lineString.length + 4).toString(16).padStart(4, "0") + lineString;
-  const refResponse = await fetch(`https://github.com/${ownerString}/${repoString}.git/git-upload-pack`, {
-    method: "POST",
-    headers: { ...GITHUB_HEADER_DICT, "Content-Type": "application/x-git-upload-pack-request", Accept: "application/x-git-upload-pack-result", "Git-Protocol": "version=2" },
-    body: getPktString("command=ls-refs\n") + "0001" + getPktString(`ref-prefix refs/pull/${pullRequestNumberString}/head\n`) + "0000",
-  });
-  const headShaString = refResponse.ok && (await refResponse.text()).match(new RegExp(`([0-9a-f]{40}) refs/pull/${pullRequestNumberString}/head\\n`))?.[1];
-  if (!headShaString) throw new Error(UNREADABLE_MESSAGE_STRING);
-  return headShaString;
 }
