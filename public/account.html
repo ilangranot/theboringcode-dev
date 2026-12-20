@@ -54,6 +54,9 @@
       <p class="hint">Used only to talk to theboringcode.dev's agent for you, billed to your Anthropic account. Stored encrypted; never shown again. Get one at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
       <p><button>save key</button> <button type="button" id="delete-key" hidden>remove key</button></p>
     </form>
+    <p class="cmd gap"><span class="p">&gt;</span> tbc's memory of you</p>
+    <p class="hint">When you call review_code_changes or talk_to_theboringcode while signed in, theboringcode.dev keeps your message, the start of your diff, your pull request URL if you sent one, and its answer for 30 days, so its next answer remembers them.</p>
+    <p><button id="delete-memory">delete tbc's memory of me</button></p>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
     <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
     <p><button id="delete-account" data-is-armed="false">delete my account</button></p>
@@ -133,6 +136,11 @@
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
   document.getElementById("github-disconnect").addEventListener("click", async () => { await fetch("/api/github", { method: "DELETE" }); showGithub(); });
+  document.getElementById("delete-memory").addEventListener("click", async () => {
+    const response = await fetch("/api/memory", { method: "DELETE" });
+    if (response.status === 401) { showMe(null); return; }
+    document.getElementById("message").textContent = response.ok ? "Deleted." : "Couldn't delete. Try again.";
+  });
   document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
   document.getElementById("chat-form").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -33,7 +33,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 
 ## Connect your agent
 
-theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Nothing your agent sends is stored.
+theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days (deletable at /account); anonymous calls are not remembered, and nothing else is stored.
 
 People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
 
@@ -45,7 +45,7 @@ Two modes, chosen per call:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
-  - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture
+  - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
   - private repositories: sign in at `/account` and press **connect github**. It installs the site's read-only GitHub App on the personal-account repos you choose (organizations are coming later), so `pullRequestUrl` also works for your private pull requests (over `/mcp/account`). We keep your GitHub login and the installation id, nothing else. **Owner, once per environment:** set the secret `GITHUB_APP_SETUP_TOKEN`, then open `/api/github/app-setup?token=…` in a browser signed in to GitHub; it creates the GitHub App from a manifest and stores its key encrypted. The Connect button appears once the app exists.
   - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
   - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
