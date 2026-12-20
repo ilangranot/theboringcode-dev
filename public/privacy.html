@@ -15,7 +15,7 @@
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section>
     <p class="cmd"><span class="p">&gt;</span> cat privacy.md</p>
-    <p>Last updated December 19, 2026.</p>
+    <p>Last updated December 20, 2026.</p>
     <h2>If you have an account</h2>
     <ul>
       <li>We keep your username. If you sign in with Google, we also keep your Google account ID and email address, and nothing else from Google.</li>
@@ -26,14 +26,15 @@
     </ul>
     <h2>Chats and code reviews</h2>
     <ul>
-      <li>We don't store your chats, or the code and diffs your agent sends to /mcp or /review.</li>
+      <li>We don't store your chats, or what is sent to /review.</li>
+      <li>If you're signed in, theboringcode.dev keeps the text of your calls to review_code_changes and talk_to_theboringcode (your message, the start of your diff, your pull request URL if you sent one, and its answer) for 30 days, so its next answers remember them; delete it any time on /account. Anonymous calls are not remembered. Nothing else from these calls is kept.</li>
       <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /account, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
     </ul>
     <h2>Analytics</h2>
     <ul>
       <li>Pages use Google Analytics, which sets cookies (<a href="https://policies.google.com/technologies/partner-sites">how Google uses this data</a>).</li>
       <li>When an agent fetches our Markdown, text or endpoints, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address.</li>
-      <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took and how it went. Never what was sent or answered. We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; the text of a review is never stored, only whether it was clean and how many findings it listed.</li>
+      <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took and how it went. Never what was sent or answered (TBC's memory above is kept apart from this log). We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; apart from the memory above, the text of a review is never stored, only whether it was clean and how many findings it listed.</li>
     </ul>
     <h2>Where it lives</h2>
     <ul>
