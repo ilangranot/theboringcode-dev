@@ -30,7 +30,7 @@ The Torah:
  * @param {Array<{role: string, content: string}>} [historyMessageList] earlier turns of the conversation, oldest first
  * @param {string} [effortString] how hard Claude thinks: "low" for quick reviews, "medium" (default) for conversation
  * @param {Array<{pathString: string, contentString: string}>} [fileDictList] the whole files the diff changes, and any others the agent asked for
- * @param {string} [memoryString] this visitor's earlier rounds with you, newest first, from getMemoryString; may be empty
+ * @param {string} [memoryString] this user's earlier rounds with you, newest first, from getMemoryString; may be empty
  * @returns {Promise<{replyString: string, usage: object}|null>} the agent's reply and its token usage, or null when no API key is set (free-fallback mode: use the deterministic review)
  * @throws {Error} if the message, diff and files together exceed 600,000 characters
  */
