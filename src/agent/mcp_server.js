@@ -76,9 +76,12 @@ function getTorahMcpServer(env, callerDict) {
   }, async ({ diff, files, pullRequestUrl }, ctx) => {
     if (diff === undefined && !pullRequestUrl) return getErrorResult("Send `diff` or `pullRequestUrl`.");
     return getResultWithPullRequestMerged(async (diffString, fileDictList) => {
-      const answerString = await getAnswerString(env, callerDict, ctx, { toolString: "review_code_changes", messageString: "Review my changes.", diffString, fileDictList, effortString: "low",
-        fallbackString: getReviewReportString(getReviewFindingList(diffString)) || "Clean: no Torah findings in naming, docs or structure. Go on." });
-      if (callerDict.sessionDict) Object.assign(callerDict.sessionDict, getReviewOutcomeDict(answerString), { isPullRequestReview: Boolean(pullRequestUrl) });
+      const reviewFindingList = getReviewFindingList(diffString);
+      const fallbackString = getReviewReportString(reviewFindingList) || "Clean: no Torah findings in naming, docs or structure. Go on.";
+      const answerString = await getAnswerString(env, callerDict, ctx, { toolString: "review_code_changes", messageString: "Review my changes.", diffString, fileDictList, effortString: "low", fallbackString });
+      const reviewOutcomeDict = answerString.startsWith(fallbackString)
+        ? { reviewFindingCountInteger: reviewFindingList.length, isCleanReview: reviewFindingList.length === 0 } : getReviewOutcomeDict(answerString);
+      if (callerDict.sessionDict) Object.assign(callerDict.sessionDict, reviewOutcomeDict, { isPullRequestReview: Boolean(pullRequestUrl) });
       return getTextResult(answerString);
     }, pullRequestUrl, diff, files);
   });

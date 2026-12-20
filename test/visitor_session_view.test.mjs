@@ -7,9 +7,10 @@ import { getLoggedResponse } from "../src/session_log/session_log.js";
 test("a visitor with a 40-minute gap has two sessions; reviews count rounds and the last one is clean; notrack and keyless rows are left out", async () => {
   const testDatabase = new DatabaseSync(":memory:");
   const env = { DB: { prepare: (sqlString) => ({ run: async () => testDatabase.exec(sqlString) }) } };
-  await getLoggedResponse(new Request("https://theboringcode.dev/mcp", { method: "POST", body: "{}" }), env, { waitUntil: () => {} }, async () => new Response("", { headers: { "Content-Type": "text/html" } }))
+  const waitPromiseList = [];
+  await getLoggedResponse(new Request("https://theboringcode.dev/mcp", { method: "POST", body: "{}" }), env, { waitUntil: (promise) => waitPromiseList.push(promise) }, async () => new Response("", { headers: { "Content-Type": "text/html" } }))
     .then((response) => response.text());
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await Promise.all(waitPromiseList);
   const insertStatement = testDatabase.prepare("INSERT INTO session_log (created_at, session_type, visitor_key, mcp_tool, review_finding_count, is_clean_review, is_notrack) VALUES (?, 'mcp', ?, ?, ?, ?, ?)");
   [["2026-01-01T10:00:00.000Z", "anon:a", "get_the_torah", null, null, 0], ["2026-01-01T10:10:00.000Z", "anon:a", "review_code_changes", 3, 0, 0],
     ["2026-01-01T10:25:00.000Z", "anon:a", "review_code_changes", 0, 1, 0], ["2026-01-01T11:05:00.000Z", "anon:a", "get_the_torah", null, null, 0],

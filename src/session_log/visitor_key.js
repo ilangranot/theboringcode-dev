@@ -14,7 +14,7 @@ export async function getVisitorKeyString(env, request, userIdInteger) {
   if (userIdInteger) return `user:${userIdInteger}`;
   const ipString = request.headers.get("cf-connecting-ip");
   if (!env.VISITOR_HASH_SECRET || !ipString) return null;
-  const hmacKey = await crypto.subtle.importKey("raw", textEncoder.encode(env.VISITOR_HASH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signatureBytes = new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey, textEncoder.encode(`${ipString}|${request.headers.get("user-agent") || ""}`)));
-  return `anon:${Array.from(signatureBytes, (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, ANON_HASH_HEX_LENGTH_INTEGER)}`;
+  const hmacCryptoKey = await crypto.subtle.importKey("raw", textEncoder.encode(env.VISITOR_HASH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signatureUint8Array = new Uint8Array(await crypto.subtle.sign("HMAC", hmacCryptoKey, textEncoder.encode(`${ipString}|${request.headers.get("user-agent") || ""}`)));
+  return `anon:${Array.from(signatureUint8Array, (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, ANON_HASH_HEX_LENGTH_INTEGER)}`;
 }
