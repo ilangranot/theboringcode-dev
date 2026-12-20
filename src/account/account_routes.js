@@ -9,6 +9,7 @@ import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js"
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
 import { getUsageRowListByUserId } from "../session_log/session_log.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
+import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
@@ -25,6 +26,7 @@ const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS github_app (id INTEGER PRIMARY KEY CHECK (id = 1), app_id INTEGER NOT NULL, slug TEXT NOT NULL, client_id TEXT NOT NULL, client_secret_ciphertext TEXT NOT NULL, pem_ciphertext TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS github_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, installation_id INTEGER NOT NULL, github_login TEXT NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS jira_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, access_token_ciphertext TEXT NOT NULL, refresh_token_ciphertext TEXT NOT NULL, expires_at TEXT NOT NULL, site_list_json TEXT NOT NULL, created_at TEXT NOT NULL)",
 ];
 // Added later; each may already exist. Google-only users have an empty password hash and salt.
 const SCHEMA_CHANGE_STATEMENT_LIST = [
@@ -54,20 +56,20 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN and ASSETS
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
 export async function getAccountApiResponse(request, env, sessionDict) {
   const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
   const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
-  const githubRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString];
-  if (!accountRouteHandler && !githubRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
+  const connectionRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString];
+  if (!accountRouteHandler && !connectionRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   if (accountRouteHandler) return accountRouteHandler(request, env, sessionDict);
-  return githubRouteHandler(request, env, await getSessionUserRow(request, env));
+  return connectionRouteHandler(request, env, await getSessionUserRow(request, env));
 }
 
 /**
