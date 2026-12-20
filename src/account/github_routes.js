@@ -1,6 +1,6 @@
 // /api/github/*: the owner creates the site's GitHub App once (manifest flow); a signed-in user connects, lists and disconnects their GitHub installation.
 import { getTokenHashString } from "./account_crypto.js";
-import { getCookieString, getJsonResponse, getRedirectResponse, getSignedInUserRow } from "./account_routes.js";
+import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 import { createAppFromManifestCode, getAppDict, getGithubDictByCode, getInstallationTokenString, getManifestDict, getRepositoryNameList } from "./github_app.js";
 
 const SETUP_COOKIE_STRING = "tbc_github_setup";
@@ -8,7 +8,7 @@ const FLOW_COOKIE_STRING = "tbc_github_flow";
 const APP_CREATED_PATH_STRING = "/api/github/app-created";
 const CALLBACK_PATH_STRING = "/api/github/callback";
 
-// account_routes.js looks routes up here too, when its own don't match.
+// account_routes.js looks routes up here too, when its own don't match; each handler gets (request, env, userRow), userRow being the signed-in user or null.
 export const GITHUB_ROUTE_HANDLER_DICT = {
   "GET /api/github/app-setup": getAppSetupResponse,
   [`GET ${APP_CREATED_PATH_STRING}`]: getAppCreatedResponse,
@@ -37,8 +37,7 @@ async function getAppCreatedResponse(request, env) {
   }
 }
 
-async function getConnectResponse(request, env) {
-  const userRow = await getSignedInUserRow(request, env);
+async function getConnectResponse(request, env, userRow) {
   const appDict = await getAppDict(env);
   if (!userRow || !appDict) return getRedirectResponse(userRow ? "/account?error=github_off" : "/account");
   const stateString = getRandomString();
@@ -47,33 +46,32 @@ async function getConnectResponse(request, env) {
     `${FLOW_COOKIE_STRING}=${stateString}; Path=${CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
 }
 
-async function getCallbackResponse(request, env) {
-  const userRow = await getSignedInUserRow(request, env);
+async function getCallbackResponse(request, env, userRow) {
+  const appDict = await getAppDict(env);
   const searchParams = new URL(request.url).searchParams;
   const stateString = getCookieString(request, FLOW_COOKIE_STRING);
   const clearFlowCookieString = `${FLOW_COOKIE_STRING}=; Path=${CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  if (userRow && !appDict) return getRedirectResponse("/account?error=github_off", clearFlowCookieString);
   if (!userRow || !stateString || searchParams.get("state") !== stateString || !searchParams.get("code")) return getRedirectResponse("/account?error=github", clearFlowCookieString);
   const githubDict = await getGithubDictByCode(env, searchParams.get("code")).catch(() => null);
   if (!githubDict) return getRedirectResponse("/account?error=github", clearFlowCookieString);
-  if (!githubDict.installationIdInteger) return getRedirectResponse(`https://github.com/apps/${(await getAppDict(env)).slugString}/installations/new`, clearFlowCookieString);
+  if (!githubDict.installationIdInteger) return getRedirectResponse(`https://github.com/apps/${appDict.slugString}/installations/new`, clearFlowCookieString);
   await env.DB.prepare("INSERT INTO github_connection (user_id, installation_id, github_login, created_at) VALUES (?, ?, ?, ?) "
     + "ON CONFLICT(user_id) DO UPDATE SET installation_id = excluded.installation_id, github_login = excluded.github_login, created_at = excluded.created_at")
     .bind(userRow.id, githubDict.installationIdInteger, githubDict.githubLoginString, new Date().toISOString()).run();
   return getRedirectResponse("/account", clearFlowCookieString);
 }
 
-async function getGithubResponse(request, env) {
-  const userRow = await getSignedInUserRow(request, env);
+async function getGithubResponse(request, env, userRow) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   if (!(await getAppDict(env))) return getJsonResponse({ errorString: "GitHub isn't switched on yet." }, 503);
   const connectionRow = await env.DB.prepare("SELECT installation_id, github_login FROM github_connection WHERE user_id = ?").bind(userRow.id).first();
-  if (!connectionRow) return getJsonResponse({ isConnected: false, githubLogin: null, repositoryNameList: [] });
+  if (!connectionRow) return getJsonResponse({ isConnected: false, githubLoginString: null, repositoryNameList: [] });
   const repositoryNameList = await getInstallationTokenString(env, connectionRow.installation_id).then(getRepositoryNameList).catch(() => []);
-  return getJsonResponse({ isConnected: true, githubLogin: connectionRow.github_login, repositoryNameList });
+  return getJsonResponse({ isConnected: true, githubLoginString: connectionRow.github_login, repositoryNameList });
 }
 
-async function deleteGithubResponse(request, env) {
-  const userRow = await getSignedInUserRow(request, env);
+async function deleteGithubResponse(request, env, userRow) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await env.DB.prepare("DELETE FROM github_connection WHERE user_id = ?").bind(userRow.id).run();
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });

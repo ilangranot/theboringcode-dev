@@ -7,8 +7,8 @@ const UNREADABLE_MESSAGE_STRING = "The pull request could not be read (private, 
 const MAX_FILE_COUNT_INTEGER = 100;
 
 /**
- * Fetches a public pull request's diff and the whole head content of each changed file; deleted, binary and oversize files are left out.
- * Changed paths are read from the diff's `+++ b/<path>` lines; a quoted path (unusual characters) is unquoted and unescaped.
+ * Fetches a pull request's diff and the whole head content of each changed file (public through github.com and raw.githubusercontent.com, private through the API with `tokenString`); deleted, binary and oversize files are left out.
+ * On the public path the changed paths are read from the diff's `+++ b/<path>` lines; a quoted path (unusual characters) is unquoted and unescaped.
  *
  * @param {string} pullRequestUrlString e.g. https://github.com/owner/repo/pull/12
  * @param {string} [tokenString] a GitHub token that can read the repository; without it only public pull requests are read

@@ -87,8 +87,8 @@
     const response = await fetch("/api/github");
     document.getElementById("github").hidden = !response.ok;
     if (!response.ok) return;
-    const { isConnected, githubLogin, repositoryNameList } = await response.json();
-    document.getElementById("github-status").textContent = isConnected ? `connected as @${githubLogin}` : "";
+    const { isConnected, githubLoginString, repositoryNameList } = await response.json();
+    document.getElementById("github-status").textContent = isConnected ? `connected as @${githubLoginString}` : "";
     document.getElementById("github-hint").hidden = isConnected;
     document.getElementById("github-repos").replaceChildren(...repositoryNameList.map((repositoryNameString) => Object.assign(document.createElement("li"), { textContent: repositoryNameString })));
     document.getElementById("github-connect").hidden = isConnected;

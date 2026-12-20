@@ -4,7 +4,7 @@ import { getDecryptedKeyString, getEncryptedKeyString } from "./account_crypto.j
 const APP_USER_ID_INTEGER = 0; // additional authenticated data for the app's own secrets
 const TOKEN_REFRESH_MILLISECOND_INTEGER = 5 * 60 * 1000;
 const GITHUB_HEADER_DICT = { Accept: "application/vnd.github+json", "User-Agent": "theboringcode.dev", "X-GitHub-Api-Version": "2022-11-28" };
-const installationTokenDictByIdDict = new Map();
+const installationTokenDictByIdMap = new Map();
 
 /**
  * Builds the app manifest GitHub's app-manifest flow creates the app from.
@@ -80,7 +80,7 @@ export async function getGithubDictByCode(env, codeString) {
  * @throws {Error} when no app exists or GitHub refuses (e.g. the installation was removed)
  */
 export async function getInstallationTokenString(env, installationIdInteger) {
-  const cachedDict = installationTokenDictByIdDict.get(installationIdInteger);
+  const cachedDict = installationTokenDictByIdMap.get(installationIdInteger);
   if (cachedDict && cachedDict.expiresMillisecondInteger - TOKEN_REFRESH_MILLISECOND_INTEGER > Date.now()) return cachedDict.tokenString;
   const appRow = await env.DB.prepare("SELECT client_id, pem_ciphertext FROM github_app WHERE id = 1").first();
   if (!appRow) throw new Error("No GitHub App is set up.");
@@ -88,7 +88,7 @@ export async function getInstallationTokenString(env, installationIdInteger) {
   const response = await fetch(`https://api.github.com/app/installations/${installationIdInteger}/access_tokens`, { method: "POST", headers: { ...GITHUB_HEADER_DICT, Authorization: `Bearer ${jwtString}` } });
   if (!response.ok) throw new Error(`GitHub gave no installation token (${response.status}).`);
   const { token: tokenString, expires_at: expiresAtString } = await response.json();
-  installationTokenDictByIdDict.set(installationIdInteger, { tokenString, expiresMillisecondInteger: Date.parse(expiresAtString) });
+  installationTokenDictByIdMap.set(installationIdInteger, { tokenString, expiresMillisecondInteger: Date.parse(expiresAtString) });
   return tokenString;
 }
 

@@ -26,6 +26,8 @@ test("without an app there is nothing to connect: the section hides (503) and Co
   assert.equal((await getApiResponse("/api/github", "GET", null, sessionCookieString)).status, 503);
   const connectResponse = await getApiResponse("/api/github/connect", "GET", null, sessionCookieString);
   assert.deepEqual([connectResponse.status, connectResponse.headers.get("location")], [302, "/account?error=github_off"]);
+  const callbackResponse = await getApiResponse("/api/github/callback?state=right&code=c", "GET", null, `${sessionCookieString}; tbc_github_flow=right`);
+  assert.deepEqual([callbackResponse.status, callbackResponse.headers.get("location")], [302, "/account?error=github_off"]);
 });
 
 test("app-setup needs the owner's token, then posts the manifest to GitHub with a state that is also in a cookie", async () => {
@@ -65,7 +67,7 @@ test("the callback refuses a wrong state, a signed-out browser and a missing cod
     const callbackResponse = await getApiResponse(`/api/github/callback?${pathString}`, "GET", null, cookieString);
     assert.deepEqual([callbackResponse.status, callbackResponse.headers.get("location")], [302, "/account?error=github"]);
   }
-  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: false, githubLogin: null, repositoryNameList: [] });
+  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: false, githubLoginString: null, repositoryNameList: [] });
 });
 
 test("without an installation on the user's own account, the callback sends them to install the app, and a spoofed installation_id is ignored", async () => {
@@ -79,7 +81,7 @@ test("a good callback stores the user's own installation; it lists the repositor
   installationList = [{ id: 78, app_id: 9, account: { id: 999 } }, { id: 77, app_id: 9, account: { id: 42 } }];
   const callbackResponse = await getApiResponse("/api/github/callback?state=right&code=c&installation_id=78", "GET", null, `${sessionCookieString}; tbc_github_flow=right`);
   assert.deepEqual([callbackResponse.status, callbackResponse.headers.get("location")], [302, "/account"]);
-  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: true, githubLogin: "octocat-on-github", repositoryNameList: ["octo/private"] });
+  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: true, githubLoginString: "octocat-on-github", repositoryNameList: ["octo/private"] });
   assert.equal((await getAccountDictByUserId(env, 1)).githubInstallationIdInteger, 77);
   assert.equal((await getApiResponse("/api/github", "DELETE", null, sessionCookieString)).status, 204);
   assert.equal((await getApiResponse("/api/github", "DELETE", null, "")).status, 401);
