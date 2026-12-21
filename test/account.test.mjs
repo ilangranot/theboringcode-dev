@@ -86,7 +86,9 @@ test("the account page is served and kept out of search engines; /chat moved int
 test("usage is for signed-in accounts and starts empty", async () => {
   assert.equal((await getApiResponse("/api/usage", "GET")).status, 401);
   const cookieString = getCookieString(await getApiResponse("/api/signup", "POST", { username: getNewUsernameString(), password: TEST_PASSWORD_STRING }));
-  assert.deepEqual(await (await getApiResponse("/api/usage", "GET", null, cookieString)).json(), { dayInteger: 30, usageRowList: [] });
+  assert.deepEqual(await (await getApiResponse("/api/usage", "GET", null, cookieString)).json(), {
+    dayInteger: 30, usageRowList: [], totalCostMicrodollarInteger: 0, trialDict: null, largestCallPromptTokenInteger: 0, contextWindowTokenInteger: 1000000, projectCountInteger: 0, isKeySet: false,
+  });
 });
 
 test("staging answers with noindex on every response", async () => {
