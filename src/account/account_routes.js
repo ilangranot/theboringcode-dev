@@ -7,7 +7,7 @@ import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
-import { getUsageRowListByUserId } from "../session_log/session_log.js";
+import { CONTEXT_WINDOW_TOKEN_INTEGER, getUsageDict } from "./usage.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
@@ -19,7 +19,6 @@ const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
 const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
-const USAGE_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
@@ -140,8 +139,7 @@ async function getMeResponse(request, env) {
 
 async function getUsageResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
-  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  return getJsonResponse({ dayInteger: USAGE_DAY_INTEGER, usageRowList: await getUsageRowListByUserId(env, userRow.id, USAGE_DAY_INTEGER) });
+  return userRow ? getJsonResponse({ ...await getUsageDict(env, userRow), contextWindowTokenInteger: CONTEXT_WINDOW_TOKEN_INTEGER }) : getJsonResponse({ errorString: "Not signed in." }, 401);
 }
 
 async function putAnthropicKeyResponse(request, env) {
