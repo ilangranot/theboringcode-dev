@@ -34,8 +34,8 @@ async function getPublicPullRequestDict(ownerString, repoString, pullRequestNumb
   for (let attemptInteger = 1; ; attemptInteger++) {
     const rawUrlPrefixString = `https://raw.githubusercontent.com/${ownerString}/${repoString}/${await getHeadShaString(ownerString, repoString, pullRequestNumberString)}/`;
     const fileDictList = await getFileDictList(rawUrlPrefixString, "", GITHUB_HEADER_DICT, pathStringList);
-    if (attemptInteger === HEAD_READ_ATTEMPT_COUNT_INTEGER || await isMatchingDiff(fileDictList, blobShaPrefixByPathDict)) {
-      return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList };
+    if (attemptInteger === HEAD_READ_ATTEMPT_COUNT_INTEGER || await isFileDictListMatchingDiff(fileDictList, blobShaPrefixByPathDict)) {
+      return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList: getContentFileDictList(fileDictList) };
     }
     await new Promise((resolve) => setTimeout(resolve, HEAD_RETRY_WAIT_MILLISECOND_INTEGER));
   }
@@ -65,7 +65,7 @@ async function getPrivatePullRequestDict(repoUrlString, pullRequestNumberString,
   const pathStringList = (await changeResponse.json()).filter((changeDict) => changeDict.status !== "removed").map((changeDict) => changeDict.filename);
   const headShaString = (await pullResponse.json()).head.sha;
   return { diffString: (await diffResponse.text()).slice(0, MAX_CHARACTER_COUNT_INTEGER),
-    fileDictList: await getFileDictList(`${repoUrlString}/contents/`, `?ref=${headShaString}`, { ...headerDict, Accept: "application/vnd.github.raw" }, pathStringList) };
+    fileDictList: getContentFileDictList(await getFileDictList(`${repoUrlString}/contents/`, `?ref=${headShaString}`, { ...headerDict, Accept: "application/vnd.github.raw" }, pathStringList)) };
 }
 
 async function getFileDictList(urlPrefixString, urlSuffixString, headerDict, pathStringList) {
@@ -76,6 +76,16 @@ function getPathStringListFrom(diffString) {
   return [...diffString.matchAll(/^\+\+\+ (?:"b\/(.*)"|b\/(.*))$/gm)].map((match) => match[2] ?? getUnquotedPathStringFrom(match[1])).slice(0, MAX_FILE_COUNT_INTEGER);
 }
 
+function getBlobShaPrefixByPathDictFrom(diffString) {
+  const blobShaPrefixByPathDict = {};
+  for (const fileDiffString of diffString.split(/^diff --git /m)) {
+    const blobShaPrefixString = fileDiffString.match(/^index [0-9a-f]+\.\.([0-9a-f]+)/m)?.[1];
+    const pathMatchArray = fileDiffString.match(/^\+\+\+ (?:"b\/(.*)"|b\/(.*))$/m);
+    if (blobShaPrefixString && pathMatchArray) blobShaPrefixByPathDict[pathMatchArray[2] ?? getUnquotedPathStringFrom(pathMatchArray[1])] = blobShaPrefixString;
+  }
+  return blobShaPrefixByPathDict;
+}
+
 function getUnquotedPathStringFrom(quotedPathString) {
   const byteString = quotedPathString.replace(/\\([0-7]{3})|\\(.)/g, (_, octalString, escapedString) => octalString ? String.fromCharCode(parseInt(octalString, 8)) : ({ a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" }[escapedString] ?? escapedString));
   return new TextDecoder().decode(Uint8Array.from(byteString, (characterString) => characterString.charCodeAt(0)));
@@ -83,28 +93,22 @@ function getUnquotedPathStringFrom(quotedPathString) {
 
 async function getFileDictByPath(urlPrefixString, urlSuffixString, headerDict, pathString) {
   const fileResponse = await fetch(urlPrefixString + pathString.split("/").map(encodeURIComponent).join("/") + urlSuffixString, { headers: headerDict });
-  const contentString = fileResponse.ok ? await fileResponse.text() : "";
-  return contentString && contentString.length <= MAX_CHARACTER_COUNT_INTEGER && !contentString.includes("\0") ? { pathString, contentString } : null;
+  const contentByteArray = fileResponse.ok ? new Uint8Array(await fileResponse.arrayBuffer()) : new Uint8Array();
+  const contentString = new TextDecoder().decode(contentByteArray);
+  return contentString && contentString.length <= MAX_CHARACTER_COUNT_INTEGER && !contentString.includes("\0") ? { pathString, contentString, contentByteArray } : null;
 }
 
-function getBlobShaPrefixByPathDictFrom(diffString) {
-  const blobShaPrefixByPathDict = {};
-  for (const fileDiffString of diffString.split(/^diff --git /m)) {
-    const blobShaPrefixString = fileDiffString.match(/^index [0-9a-f]+\.\.([0-9a-f]+)/m)?.[1];
-    const pathMatch = fileDiffString.match(/^\+\+\+ (?:"b\/(.*)"|b\/(.*))$/m);
-    if (blobShaPrefixString && pathMatch) blobShaPrefixByPathDict[pathMatch[2] ?? getUnquotedPathStringFrom(pathMatch[1])] = blobShaPrefixString;
-  }
-  return blobShaPrefixByPathDict;
+async function isFileDictListMatchingDiff(fileDictList, blobShaPrefixByPathDict) {
+  const isMatchingBooleanList = await Promise.all(fileDictList.filter((fileDict) => blobShaPrefixByPathDict[fileDict.pathString])
+    .map(async (fileDict) => (await getBlobShaString(fileDict.contentByteArray)).startsWith(blobShaPrefixByPathDict[fileDict.pathString])));
+  return isMatchingBooleanList.every(Boolean);
 }
 
-async function isMatchingDiff(fileDictList, blobShaPrefixByPathDict) {
-  const isMatchingList = await Promise.all(fileDictList.filter((fileDict) => blobShaPrefixByPathDict[fileDict.pathString])
-    .map(async (fileDict) => (await getBlobShaString(fileDict.contentString)).startsWith(blobShaPrefixByPathDict[fileDict.pathString])));
-  return isMatchingList.every(Boolean);
-}
-
-async function getBlobShaString(contentString) {
-  const contentByteArray = new TextEncoder().encode(contentString);
+async function getBlobShaString(contentByteArray) {
   const blobByteArray = new Uint8Array([...new TextEncoder().encode(`blob ${contentByteArray.length}\0`), ...contentByteArray]);
   return [...new Uint8Array(await crypto.subtle.digest("SHA-1", blobByteArray))].map((byteInteger) => byteInteger.toString(16).padStart(2, "0")).join("");
+}
+
+function getContentFileDictList(fileDictList) {
+  return fileDictList.map(({ pathString, contentString }) => ({ pathString, contentString }));
 }
