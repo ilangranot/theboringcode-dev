@@ -52,7 +52,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) are left out everywhere; visitor and page panels also leave out bots and 4xx. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record. Source: `analytics/grafana_dashboard.json` in the site repo, edit there, not here."
+        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) are left out everywhere; visitor and page panels also leave out bots and 4xx. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record; the session panels read it through `/api/stats/review-sessions`. Source: `analytics/grafana_dashboard.json` in the site repo, edit there, not here."
       }
     },
     {
@@ -464,13 +464,184 @@
       "options": {}
     },
     {
+      "id": 114,
+      "title": "Review sessions that ended clean (%)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://theboringcode.dev/api/stats/review-sessions?days=90",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "rows",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "day",
+              "type": "timestamp"
+            },
+            {
+              "selector": "session_count",
+              "text": "sessions",
+              "type": "number"
+            },
+            {
+              "selector": "clean_session_count",
+              "text": "ended clean",
+              "type": "number"
+            },
+            {
+              "selector": "average_round_count",
+              "text": "rounds per session",
+              "type": "number"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "clean_session_count / session_count * 100",
+              "text": "clean_percent",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "description": "Per day, the share of review sessions (30-minute gaps) whose last round came back clean. From D1's visitor_session view through /api/stats/review-sessions (last 90 days); our own calls are left out.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "sessions": true,
+              "ended clean": true,
+              "rounds per session": true
+            }
+          }
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 115,
+      "title": "Review rounds per session (average)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://theboringcode.dev/api/stats/review-sessions?days=90",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "rows",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "day",
+              "type": "timestamp"
+            },
+            {
+              "selector": "session_count",
+              "text": "sessions",
+              "type": "number"
+            },
+            {
+              "selector": "clean_session_count",
+              "text": "ended clean",
+              "type": "number"
+            },
+            {
+              "selector": "average_round_count",
+              "text": "rounds per session",
+              "type": "number"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "clean_session_count / session_count * 100",
+              "text": "clean_percent",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "description": "Per day, how many review rounds a session took on average. Fewer rounds to clean means agents learn the Torah. Same source as the panel on the left.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "sessions": true,
+              "ended clean": true,
+              "clean_percent": true
+            }
+          }
+        }
+      ],
+      "options": {}
+    },
+    {
       "id": 112,
       "type": "row",
       "title": "Health and cost",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 43,
         "w": 24,
         "h": 1
       },
@@ -482,7 +653,7 @@
       "type": "piechart",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 8
       },
@@ -512,7 +683,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 8
       },
@@ -548,7 +719,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 8
       },
@@ -584,7 +755,7 @@
       "type": "barchart",
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
@@ -614,7 +785,7 @@
       "type": "piechart",
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
@@ -645,7 +816,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 60,
         "w": 24,
         "h": 1
       },
@@ -657,7 +828,7 @@
       "type": "barchart",
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 61,
         "w": 8,
         "h": 8
       },
@@ -687,7 +858,7 @@
       "type": "table",
       "gridPos": {
         "x": 8,
-        "y": 53,
+        "y": 61,
         "w": 8,
         "h": 8
       },
@@ -717,7 +888,7 @@
       "type": "table",
       "gridPos": {
         "x": 16,
-        "y": 53,
+        "y": 61,
         "w": 8,
         "h": 8
       },
@@ -747,7 +918,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 69,
         "w": 12,
         "h": 8
       },
@@ -777,7 +948,7 @@
       "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 61,
+        "y": 69,
         "w": 12,
         "h": 8
       },
@@ -807,7 +978,7 @@
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 69,
+        "y": 77,
         "w": 6,
         "h": 8
       },
@@ -846,7 +1017,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 6,
-        "y": 69,
+        "y": 77,
         "w": 18,
         "h": 8
       },
@@ -876,7 +1047,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 77,
+        "y": 85,
         "w": 24,
         "h": 8
       },
@@ -906,7 +1077,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -954,7 +1125,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 85,
+        "y": 93,
         "w": 16,
         "h": 8
       },
