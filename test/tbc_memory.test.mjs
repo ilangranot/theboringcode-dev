@@ -1,4 +1,4 @@
-// TBC's memory per user, in a real SQLite: round trip, caps, isolation, expiry and deletion.
+// TBC's memory per user and project, in a real SQLite: round trip, caps, isolation, projects, expiry and deletion.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addMemoryRow, deleteExpiredMemory, deleteMemoryByUserId, getMemoryString, getSignedInMemoryString } from "../src/agent/tbc_memory.js";
