@@ -155,6 +155,14 @@ test("a user's two projects keep separate memory; a pullRequestUrl's owner/repo 
   await mcpClient.close();
 });
 
+test("a `project` with markup is an error result and writes no memory row", async () => {
+  const mcpClient = await getConnectedClient(getAccountDict(10));
+  const result = await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "Hi", project: 'a"><x' } });
+  assert.equal(result.isError, true);
+  assert.equal(testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM tbc_memory WHERE user_id = 10").get().rowCount, 0);
+  await mcpClient.close();
+});
+
 test("review_code_changes passes `message` to the agent in place of the fixed sentence", async () => {
   const mcpClient = await getConnectedClient();
   await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "d", message: "I fixed 1 and 2; declined 3 because X" } });

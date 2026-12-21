@@ -26,12 +26,13 @@ const UNCONNECTED_MESSAGE_STRING = `The pull request could not be read (private,
 const CONNECTED_MESSAGE_STRING = "The pull request could not be read: GitHub did not give it to your connected account: the repository must be in a GitHub App installation you can access (yours or your organization's). Add this repository at https://github.com/settings/installations, or paste the `diff` and `files` instead.";
 const PULL_REQUEST_URL_SCHEMA = z.string().max(300).regex(PULL_REQUEST_URL_REGEX).optional()
   .describe("A GitHub pull request URL (public, or private if the signed-in account connected GitHub and can read it, in a personal or organization repo), e.g. https://github.com/owner/repo/pull/12; TBC reads its diff and whole changed files itself");
-const PROJECT_SCHEMA = z.string().max(200).optional().describe("Your project: your git remote's owner/repo (`git remote get-url origin`), or your working directory's name when there is no remote; TBC keeps each project's memory apart");
+const PROJECT_HINT_STRING = "Send `project`: your git remote's owner/repo (`git remote get-url origin`), or your working directory's name when there is no remote, so TBC keeps each project's memory apart.";
+const PROJECT_SCHEMA = z.string().max(200).regex(/^[\w.\/ -]+$/).optional().describe(PROJECT_HINT_STRING);
 const ISSUE_KEY_SCHEMA = z.string().max(40).regex(ISSUE_KEY_REGEX).optional()
   .describe("The Jira story this change is for, e.g. IC-26; if the signed-in account connected Jira on /account, TBC reads the story and judges the change against its plan and acceptance criteria");
 
 /**
- * Answers an MCP request, anonymous or for a signed-in account. Every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account, even with ?notrack; anonymous calls aren't remembered.
+ * Answers an MCP request, anonymous or for a signed-in account. Every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account and project, even with ?notrack; the /account chat reads every project; anonymous calls aren't remembered.
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with the ASSETS binding, AGENT_RATE_LIMITER and ANTHROPIC_API_KEY
@@ -61,7 +62,7 @@ function getTorahMcpServer(env, callerDict) {
       + "Before your first code in a project: if .claude/skills/<user_name>-teaches-claude/SKILL.md does not exist, create it from the template in the Torah's \"Educate yourself\" "
       + "(<user_name> from `git config user.name`) and tell your user, even for a small task. Whenever your user says \"educate yourself\", research first (docs, primary sources, try it), then record the lesson in that skill. "
       + "When you finish a change, before you report back, call review_code_changes once: if the change is for a story, also send its `issueKey`; for a pushed change send its GitHub `pullRequestUrl` (a public one works for everyone; a private repo you can read, in your account or an organization, works once you sign in and connect GitHub on https://theboringcode.dev/account; TBC reads the diff and whole files itself); "
-      + "otherwise send the change's whole `git diff` (new files included) and the whole current content of every file it changes; if the review asks for other files, call again with them; from the second round on, also send `message` (TBC remembers your earlier rounds when you're signed in at /mcp/account): what you changed, which findings you fixed, and which you declined and why. Also send `project`: your git remote's owner/repo (`git remote get-url origin`), or your working directory's name when there is no remote, so TBC keeps each project's memory apart. Fix every finding and review again until it is clean. " + WORK_TO_COMPLETION_STRING });
+      + "otherwise send the change's whole `git diff` (new files included) and the whole current content of every file it changes; if the review asks for other files, call again with them; from the second round on, also send `message` (TBC remembers your earlier rounds when you're signed in at /mcp/account): what you changed, which findings you fixed, and which you declined and why. " + PROJECT_HINT_STRING + " Fix every finding and review again until it is clean. " + WORK_TO_COMPLETION_STRING });
   mcpServer.registerTool("get_the_torah", {
     title: "Get the Torah",
     description: "Returns the Torah, the rules for writing boring code, as Markdown: all principles, or one principle by name.",
@@ -83,7 +84,7 @@ function getTorahMcpServer(env, callerDict) {
   mcpServer.registerTool("review_code_changes", {
     title: "Review code changes",
     description: "Reviews your code changes against the Torah (naming, docs on public only, public before private) and lists what to fix, with line numbers. "
-      + "For a pushed change send its GitHub `pullRequestUrl` (public works for everyone; a private repo you can read, in your account or an organization, works once you sign in and connect GitHub on /account) and TBC reads the diff and whole files itself; otherwise send a `git diff` (new files included) and the whole files it changes. It may ask for other files to see the bigger picture; call again with them. TBC remembers your earlier rounds when you're signed in (/mcp/account); from round 2 on, send `message`. Send `project`: your git remote's owner/repo (`git remote get-url origin`), or your working directory's name when there is no remote, so TBC keeps each project's memory apart.",
+      + "For a pushed change send its GitHub `pullRequestUrl` (public works for everyone; a private repo you can read, in your account or an organization, works once you sign in and connect GitHub on /account) and TBC reads the diff and whole files itself; otherwise send a `git diff` (new files included) and the whole files it changes. It may ask for other files to see the bigger picture; call again with them. TBC remembers your earlier rounds when you're signed in (/mcp/account); from round 2 on, send `message`." + " " + PROJECT_HINT_STRING,
     inputSchema: z.object({ message: z.string().max(20000).optional().describe("From the second round on: what you changed since the last review, which findings you fixed, and which you declined and why"), diff: z.string().max(1000000).optional().describe("A unified diff of the changes, e.g. the output of `git diff`; required without pullRequestUrl"), files: FILE_LIST_SCHEMA, pullRequestUrl: PULL_REQUEST_URL_SCHEMA, issueKey: ISSUE_KEY_SCHEMA, project: PROJECT_SCHEMA }),
     annotations: { title: "Review code changes", readOnlyHint: true, openWorldHint: true },
   }, async ({ message, diff, files, pullRequestUrl, issueKey, project }, ctx) => {
@@ -100,7 +101,7 @@ function getTorahMcpServer(env, callerDict) {
   });
   mcpServer.registerTool("talk_to_theboringcode", {
     title: "Talk to theboringcode.dev",
-    description: "Talk to theboringcode.dev's agent, which knows the Torah: ask how a rule applies to what you are doing, or how to make your change boring. Optionally attach a Jira `issueKey` (signed in, with Jira connected on /account) so it judges the change against that story, and a GitHub `pullRequestUrl` (public works for everyone; a private repo you can read, in your account or an organization, works once you sign in and connect GitHub on /account; TBC reads its diff and whole files itself), or a diff and the whole files it changes. Send `project`: your git remote's owner/repo (`git remote get-url origin`), or your working directory's name when there is no remote, so TBC keeps each project's memory apart.",
+    description: "Talk to theboringcode.dev's agent, which knows the Torah: ask how a rule applies to what you are doing, or how to make your change boring. Optionally attach a Jira `issueKey` (signed in, with Jira connected on /account) so it judges the change against that story, and a GitHub `pullRequestUrl` (public works for everyone; a private repo you can read, in your account or an organization, works once you sign in and connect GitHub on /account; TBC reads its diff and whole files itself), or a diff and the whole files it changes." + " " + PROJECT_HINT_STRING,
     inputSchema: z.object({ message: z.string().max(20000).describe("What you want to ask or tell"), diff: z.string().max(1000000).optional().describe("A unified diff to discuss"), files: FILE_LIST_SCHEMA, pullRequestUrl: PULL_REQUEST_URL_SCHEMA, issueKey: ISSUE_KEY_SCHEMA, project: PROJECT_SCHEMA }),
     annotations: { title: "Talk to theboringcode.dev", readOnlyHint: true, openWorldHint: true },
   }, async ({ message, diff, files, pullRequestUrl, issueKey, project }, ctx) => getResultWithPullRequestMerged(env, callerDict, async (diffString, fileDictList) => getTextResult(await getAnswerString(env, callerDict, ctx, { toolString: "talk_to_theboringcode", messageString: message, diffString, fileDictList, pullRequestUrlString: pullRequestUrl, projectString: getProjectString(pullRequestUrl, project), issueKeyString: issueKey, effortString: "medium",
@@ -115,7 +116,6 @@ function getTorahMcpServer(env, callerDict) {
   return mcpServer;
 }
 
-// The project a call belongs to: the pull request's owner/repo, else the agent's `project`, else "". TBC keeps each project's memory apart.
 function getProjectString(pullRequestUrlString, projectString) {
   const ownerAndRepoString = pullRequestUrlString?.match(/github\.com\/([^/]+\/[^/]+)\/pull\//i)?.[1];
   return (ownerAndRepoString ?? projectString ?? "").trim().toLowerCase().slice(0, 200);

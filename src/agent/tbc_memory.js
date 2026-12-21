@@ -1,4 +1,4 @@
-// TBC's memory per signed-in user (D1 table tbc_memory): the rounds of review_code_changes and talk_to_theboringcode, kept 30 days, so the next call remembers them.
+// TBC's memory per signed-in user and project (the PR's owner/repo, else the agent's `project`, else "") (D1 table tbc_memory): the rounds of review_code_changes and talk_to_theboringcode, kept 30 days, so the next call remembers them.
 
 const DAY_MILLISECOND_INTEGER = 24 * 3600000;
 const MEMORY_WINDOW_MILLISECOND_INTEGER = DAY_MILLISECOND_INTEGER;
@@ -51,7 +51,7 @@ export async function getMemoryString(env, userIdInteger, projectString) {
   await getSchemaReadyPromise(env);
   const isProjectFiltered = typeof projectString === "string";
   const { results: memoryRowList } = await env.DB.prepare(`SELECT * FROM tbc_memory WHERE user_id = ? AND created_at > ?${isProjectFiltered ? " AND project = ?" : ""} ORDER BY created_at DESC, id DESC LIMIT ?`)
-    .bind(...[userIdInteger, new Date(Date.now() - MEMORY_WINDOW_MILLISECOND_INTEGER).toISOString(), ...isProjectFiltered ? [projectString] : [], MAX_ROUND_INTEGER]).all();
+    .bind(userIdInteger, new Date(Date.now() - MEMORY_WINDOW_MILLISECOND_INTEGER).toISOString(), ...(isProjectFiltered ? [projectString] : []), MAX_ROUND_INTEGER).all();
   const roundStringList = [];
   let memoryCharacterInteger = 0;
   for (const memoryRow of memoryRowList) {
