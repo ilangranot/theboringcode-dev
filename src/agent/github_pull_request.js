@@ -1,10 +1,13 @@
 // Reads a public GitHub pull request without api.github.com (60 requests an hour per shared Workers IP): the diff comes from github.com/.../pull/N.diff, the changed paths are parsed from it, and each whole head file comes from raw.githubusercontent.com at the head commit's SHA (read from git's ls-refs, not the API), so a cached copy is never stale.
+// refs/pull/N/head can lag a push by seconds while the .diff is already new, so each file's git blob SHA is checked against the diff's `index old..new` line; on a mismatch the head is read again (3 tries, 2 s apart).
 // With an installation token it reads a private one through the API instead: the diff, head.sha, the changed paths, and each whole file at that sha.
 export const PULL_REQUEST_URL_REGEX = /^https:\/\/github\.com\/(?!\.+\/)([\w.-]+)\/(?!\.+\/)([\w.-]+)\/pull\/(\d+)\/?$/;
 const MAX_CHARACTER_COUNT_INTEGER = 1000000;
 const GITHUB_HEADER_DICT = { "User-Agent": "theboringcode.dev" };
 const UNREADABLE_MESSAGE_STRING = "The pull request could not be read (private, missing, or rate-limited). Paste the `diff` and `files` instead.";
 const MAX_FILE_COUNT_INTEGER = 100;
+const HEAD_READ_ATTEMPT_COUNT_INTEGER = 3;
+const HEAD_RETRY_WAIT_MILLISECOND_INTEGER = 2000;
 
 /**
  * Fetches a pull request's diff and the whole head content of each changed file (public through github.com and raw.githubusercontent.com, private through the API with `tokenString`); deleted, binary and oversize files are left out.
@@ -23,14 +26,19 @@ export async function getPullRequestDict(pullRequestUrlString, tokenString) {
 }
 
 async function getPublicPullRequestDict(ownerString, repoString, pullRequestNumberString) {
-  const [diffResponse, headShaString] = await Promise.all([
-    fetch(`https://github.com/${ownerString}/${repoString}/pull/${pullRequestNumberString}.diff`, { headers: GITHUB_HEADER_DICT }),
-    getHeadShaString(ownerString, repoString, pullRequestNumberString),
-  ]);
+  const diffResponse = await fetch(`https://github.com/${ownerString}/${repoString}/pull/${pullRequestNumberString}.diff`, { headers: GITHUB_HEADER_DICT });
   if (!diffResponse.ok) throw new Error(UNREADABLE_MESSAGE_STRING);
   const diffString = await diffResponse.text();
-  const rawUrlPrefixString = `https://raw.githubusercontent.com/${ownerString}/${repoString}/${headShaString}/`;
-  return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList: await getFileDictList(rawUrlPrefixString, "", GITHUB_HEADER_DICT, getPathStringListFrom(diffString)) };
+  const pathStringList = getPathStringListFrom(diffString);
+  const blobShaPrefixByPathDict = getBlobShaPrefixByPathDictFrom(diffString);
+  for (let attemptInteger = 1; ; attemptInteger++) {
+    const rawUrlPrefixString = `https://raw.githubusercontent.com/${ownerString}/${repoString}/${await getHeadShaString(ownerString, repoString, pullRequestNumberString)}/`;
+    const fileDictList = await getFileDictList(rawUrlPrefixString, "", GITHUB_HEADER_DICT, pathStringList);
+    if (attemptInteger === HEAD_READ_ATTEMPT_COUNT_INTEGER || await isMatchingDiff(fileDictList, blobShaPrefixByPathDict)) {
+      return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList };
+    }
+    await new Promise((resolve) => setTimeout(resolve, HEAD_RETRY_WAIT_MILLISECOND_INTEGER));
+  }
 }
 
 async function getHeadShaString(ownerString, repoString, pullRequestNumberString) {
@@ -77,4 +85,26 @@ async function getFileDictByPath(urlPrefixString, urlSuffixString, headerDict, p
   const fileResponse = await fetch(urlPrefixString + pathString.split("/").map(encodeURIComponent).join("/") + urlSuffixString, { headers: headerDict });
   const contentString = fileResponse.ok ? await fileResponse.text() : "";
   return contentString && contentString.length <= MAX_CHARACTER_COUNT_INTEGER && !contentString.includes("\0") ? { pathString, contentString } : null;
+}
+
+function getBlobShaPrefixByPathDictFrom(diffString) {
+  const blobShaPrefixByPathDict = {};
+  for (const fileDiffString of diffString.split(/^diff --git /m)) {
+    const blobShaPrefixString = fileDiffString.match(/^index [0-9a-f]+\.\.([0-9a-f]+)/m)?.[1];
+    const pathMatch = fileDiffString.match(/^\+\+\+ (?:"b\/(.*)"|b\/(.*))$/m);
+    if (blobShaPrefixString && pathMatch) blobShaPrefixByPathDict[pathMatch[2] ?? getUnquotedPathStringFrom(pathMatch[1])] = blobShaPrefixString;
+  }
+  return blobShaPrefixByPathDict;
+}
+
+async function isMatchingDiff(fileDictList, blobShaPrefixByPathDict) {
+  const isMatchingList = await Promise.all(fileDictList.filter((fileDict) => blobShaPrefixByPathDict[fileDict.pathString])
+    .map(async (fileDict) => (await getBlobShaString(fileDict.contentString)).startsWith(blobShaPrefixByPathDict[fileDict.pathString])));
+  return isMatchingList.every(Boolean);
+}
+
+async function getBlobShaString(contentString) {
+  const contentByteArray = new TextEncoder().encode(contentString);
+  const blobByteArray = new Uint8Array([...new TextEncoder().encode(`blob ${contentByteArray.length}\0`), ...contentByteArray]);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", blobByteArray))].map((byteInteger) => byteInteger.toString(16).padStart(2, "0")).join("");
 }

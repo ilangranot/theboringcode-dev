@@ -102,6 +102,27 @@ test("the head SHA comes from git's ls-refs with the right request, and the file
   }
 });
 
+test("when refs/pull lags a push, files that don't match the diff's blob SHA are read again at the new head", async () => {
+  const originalFetch = globalThis.fetch;
+  const oldShaString = "0".repeat(40);
+  const lsRefsShaList = [oldShaString, HEAD_SHA_STRING];
+  const requestUrlList = [];
+  const diffString = "diff --git a/a.js b/a.js\nindex 1111111..ce01362 100644\n--- a/a.js\n+++ b/a.js\n@@ -1 +1 @@\n-old\n+hello\n";
+  globalThis.fetch = async (urlString) => {
+    requestUrlList.push(urlString);
+    if (urlString === LS_REFS_URL_STRING) return new Response(`003f${lsRefsShaList.shift() ?? HEAD_SHA_STRING} refs/pull/12/head\n0000`);
+    if (urlString.endsWith(".diff")) return new Response(diffString);
+    return new Response(urlString.includes(oldShaString) ? "old\n" : "hello\n");
+  };
+  try {
+    const pullRequestDict = await getPullRequestDict(PULL_REQUEST_URL_STRING);
+    assert.deepEqual(pullRequestDict.fileDictList, [{ pathString: "a.js", contentString: "hello\n" }]);
+    assert.equal(requestUrlList.filter((urlString) => urlString === LS_REFS_URL_STRING).length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("a failed or empty ls-refs gives the unreadable error", async () => {
   const originalFetch = globalThis.fetch;
   try {
