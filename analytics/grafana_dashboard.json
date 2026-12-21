@@ -52,7 +52,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) and 4xx are left out everywhere. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record. Source: `site/analytics/grafana_dashboard.json`, edit there, not here."
+        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) are left out everywhere; visitor and page panels also leave out bots and 4xx. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record. Source: `analytics/grafana_dashboard.json` in the site repo, edit there, not here."
       }
     },
     {
@@ -115,7 +115,7 @@
     {
       "id": 103,
       "title": "Returning visitors",
-      "description": "People seen on more than one day in the range (from IC-2).",
+      "description": "People (bots and 4xx left out) seen on more than one day in the range (from IC-2).",
       "type": "stat",
       "gridPos": {
         "x": 6,
@@ -130,7 +130,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT COUNT() AS returning_visitors FROM (SELECT blob10, COUNT(DISTINCT toStartOfInterval(timestamp, INTERVAL '1' DAY)) AS days FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' GROUP BY blob10) WHERE days > 1",
+          "query": "SELECT COUNT() AS returning_visitors FROM (SELECT blob10, COUNT(DISTINCT toStartOfInterval(timestamp, INTERVAL '1' DAY)) AS days FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY blob10) WHERE days > 1",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -262,7 +262,7 @@
     {
       "id": 107,
       "title": "Visitors per day: signed in and anonymous",
-      "description": "Distinct visitor keys per interval (from IC-2).",
+      "description": "Distinct people per interval, signed in or anonymous (from IC-2); bots and 4xx left out.",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -277,7 +277,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' GROUP BY t, kind ORDER BY t",
+          "query": "SELECT $timeSeries AS t, if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY t, kind ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -412,7 +412,7 @@
     {
       "id": 111,
       "title": "Review rounds per visitor",
-      "description": "Who reviews most, how many rounds came back clean, and how many findings they fixed. Sessions (30-minute gaps) are in D1's visitor_session view.",
+      "description": "Who reviews most, how many of their rounds came back clean, and how many findings TBC reported. Session-level results (was the last round clean) are in D1's visitor_session view, not here.",
       "type": "table",
       "gridPos": {
         "x": 0,
