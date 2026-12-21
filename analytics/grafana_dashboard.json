@@ -431,7 +431,7 @@
     {
       "id": 111,
       "title": "Review rounds per visitor",
-      "description": "Who reviews most, how many of their rounds came back clean, and how many findings TBC reported. Session-level results (was the last round clean) are in D1's visitor_session view, not here.",
+      "description": "Who reviews most, how many of their rounds came back clean, and how many findings TBC reported. Session-level results are in the two panels below.",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -465,7 +465,7 @@
     },
     {
       "id": 114,
-      "title": "Review sessions that ended clean (%)",
+      "title": "Review sessions that ended clean (%, prod)",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -501,17 +501,12 @@
             },
             {
               "selector": "session_count",
-              "text": "sessions",
+              "text": "session_count",
               "type": "number"
             },
             {
               "selector": "clean_session_count",
-              "text": "ended clean",
-              "type": "number"
-            },
-            {
-              "selector": "average_round_count",
-              "text": "rounds per session",
+              "text": "clean_session_count",
               "type": "number"
             }
           ],
@@ -540,9 +535,8 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "sessions": true,
-              "ended clean": true,
-              "rounds per session": true
+              "session_count": true,
+              "clean_session_count": true
             }
           }
         }
@@ -551,7 +545,7 @@
     },
     {
       "id": 115,
-      "title": "Review rounds per session (average)",
+      "title": "Review rounds per session (average, prod)",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -586,25 +580,8 @@
               "type": "timestamp"
             },
             {
-              "selector": "session_count",
-              "text": "sessions",
-              "type": "number"
-            },
-            {
-              "selector": "clean_session_count",
-              "text": "ended clean",
-              "type": "number"
-            },
-            {
               "selector": "average_round_count",
               "text": "rounds per session",
-              "type": "number"
-            }
-          ],
-          "computed_columns": [
-            {
-              "selector": "clean_session_count / session_count * 100",
-              "text": "clean_percent",
               "type": "number"
             }
           ]
@@ -620,18 +597,6 @@
         },
         "overrides": []
       },
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "sessions": true,
-              "ended clean": true,
-              "clean_percent": true
-            }
-          }
-        }
-      ],
       "options": {}
     },
     {
