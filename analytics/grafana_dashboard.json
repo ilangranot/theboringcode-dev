@@ -200,7 +200,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "noValue": "No reviews from others yet"
         },
         "overrides": []
       },
@@ -250,7 +251,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "noValue": "No reviews from others yet"
         },
         "overrides": []
       },
@@ -387,7 +389,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent"
+          "unit": "percent",
+          "noValue": "No reviews from others yet"
         },
         "overrides": []
       },
@@ -423,7 +426,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No reviews from others yet"
+        },
         "overrides": []
       },
       "options": {}
@@ -458,7 +463,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No reviews from others yet"
+        },
         "overrides": []
       },
       "options": {}
@@ -526,7 +533,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "noValue": "No reviews from others yet"
         },
         "overrides": []
       },
@@ -593,7 +601,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "noValue": "No reviews from others yet"
         },
         "overrides": []
       },
