@@ -18,7 +18,8 @@
   // KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // VISITOR_HASH_SECRET (keys the hash of IP and user agent in session_log's visitor_key; without it anonymous rows have none),
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set),
-  // GITHUB_APP_SETUP_TOKEN (opens /api/github/app-setup?token=… once per environment, to create the GitHub App for private pull requests)
+  // GITHUB_APP_SETUP_TOKEN (opens /api/github/app-setup?token=… once per environment, to create the GitHub App for private pull requests),
+  // STATS_API_TOKEN (Bearer token for GET /api/stats/review-sessions, which Grafana reads; without it the route is 404)
   // Agent interactions, counted (src/agent/agent_analytics.js); query with the Analytics Engine SQL API.
   "analytics_engine_datasets": [
     { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent" },

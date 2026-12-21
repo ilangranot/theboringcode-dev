@@ -10,6 +10,7 @@ import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memo
 import { getUsageRowListByUserId } from "../session_log/session_log.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
+import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
@@ -56,14 +57,14 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET and ASSETS
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
 export async function getAccountApiResponse(request, env, sessionDict) {
   const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
   const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
-  const connectionRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString];
+  const connectionRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString] || STATS_ROUTE_HANDLER_DICT[routeKeyString];
   if (!accountRouteHandler && !connectionRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
