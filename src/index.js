@@ -84,6 +84,7 @@ async function getRoutedResponse(request, env, ctx) {
   if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
   if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
   if (url.pathname === "/chat") return Response.redirect(`${url.origin}/account#chat`, 301);
+  if (url.pathname === "/ontology") return Response.redirect(`${url.origin}/ontology/ontology.ttl`, 303);
   if (agentEndpointDict[url.pathname]) {
     ctx.waitUntil(sendAgentFetchEvent(request, url, env));
     return agentEndpointDict[url.pathname]();
