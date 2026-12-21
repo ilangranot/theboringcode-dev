@@ -7,7 +7,7 @@ import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
-import { CONTEXT_WINDOW_TOKEN_INTEGER, getUsageDict } from "./usage.js";
+import { getUsageDict } from "./usage.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
@@ -139,7 +139,8 @@ async function getMeResponse(request, env) {
 
 async function getUsageResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
-  return userRow ? getJsonResponse({ ...await getUsageDict(env, userRow), contextWindowTokenInteger: CONTEXT_WINDOW_TOKEN_INTEGER }) : getJsonResponse({ errorString: "Not signed in." }, 401);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  return getJsonResponse(await getUsageDict(env, userRow));
 }
 
 async function putAnthropicKeyResponse(request, env) {

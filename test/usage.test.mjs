@@ -1,10 +1,12 @@
-// The account's usage numbers: cost at Opus 5.5 prices (cache tokens counted), the trial, the largest call and the project count, over a real SQLite.
-import { test } from "node:test";
+// The account's usage numbers: cost at the price ceiling (cache tokens counted), the trial, the largest call and the project count, over a real SQLite.
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { getUsageDict } from "../src/account/usage.js";
 import { addMemoryRow } from "../src/agent/tbc_memory.js";
 import { getSchemaReadyPromise } from "../src/session_log/session_log.js";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
+
+mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000 } });
+const { getUsageDict } = await import("../src/account/usage.js");
 
 const { testDatabase, DB } = getSqliteD1Dict();
 const USER_ID_INTEGER = 7;
@@ -21,7 +23,7 @@ test("usage costs each row, totals them, and finds the largest call and the proj
   const usageDict = await getUsageDict(env, { id: USER_ID_INTEGER, trial_spent_microdollar: 400000 });
   // call 1: 1000*5 + 100*25 + 50000*0.5 + 2000*6.25 = 45000; call 2: 50 + 125 = 175
   assert.deepEqual(usageDict.usageRowList.map((usageRowDict) => usageRowDict.costMicrodollarInteger), [45175]);
-  assert.deepEqual([usageDict.totalCostMicrodollarInteger, usageDict.largestCallInputTokenInteger, usageDict.projectCountInteger], [45175, 53000, 1]);
+  assert.deepEqual([usageDict.totalCostMicrodollarInteger, usageDict.largestCallPromptTokenInteger, usageDict.contextWindowTokenInteger, usageDict.projectCountInteger, usageDict.isKeySet], [45175, 53000, 1000000, 1, false]);
   assert.equal(usageDict.trialDict, null);
 });
 

@@ -63,8 +63,8 @@ test("an account's usage counts its chats and MCP tool calls that went through, 
     [nowString, "account_api", "/api/chat", 400, null, 7, null, null, null, null], [nowString, "account_api", "/api/me", 200, null, 7, null, null, null, null], [nowString, "account_api", "/api/chat", 200, null, 8, 9, 9, 9, 9],
     ["2020-01-01T00:00:00.000Z", "account_api", "/api/chat", 200, null, 7, 9, 9, 9, 9]].forEach((valueList) => insertStatement.run(...valueList));
   assert.deepEqual(await getUsageRowListByUserId(env, 7, 30), [
-    { surfaceString: "chat", callInteger: 2, inputTokenInteger: 110, outputTokenInteger: 55, cacheReadTokenInteger: 1000, cacheWriteTokenInteger: 200, largestCallTokenInteger: 1300 },
-    { surfaceString: "review_code_changes", callInteger: 1, inputTokenInteger: 1, outputTokenInteger: 2, cacheReadTokenInteger: 300, cacheWriteTokenInteger: 0, largestCallTokenInteger: 301 },
+    { surfaceString: "chat", callInteger: 2, inputTokenInteger: 110, outputTokenInteger: 55, cacheReadTokenInteger: 1000, cacheWriteTokenInteger: 200, largestCallPromptTokenInteger: 1300 },
+    { surfaceString: "review_code_changes", callInteger: 1, inputTokenInteger: 1, outputTokenInteger: 2, cacheReadTokenInteger: 300, cacheWriteTokenInteger: 0, largestCallPromptTokenInteger: 301 },
   ]);
 });
 

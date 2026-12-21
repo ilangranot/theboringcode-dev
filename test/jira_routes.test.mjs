@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 // The agent (and its graph, which needs the built site) is not used here.
-mock.module("../src/agent/torah_agent.js", { namedExports: { getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
+mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000, getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { getJiraIssueString } = await import("../src/agent/jira_issue.js");
 
