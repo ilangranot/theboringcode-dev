@@ -48,7 +48,7 @@ test("robots.txt disallows the endpoints that aren't pages", async () => {
 });
 
 test("llms.txt has no URL ending in a full stop", async () => {
-  assert.doesNotMatch(await (await worker.fetch(`${SITE_URL_STRING}/llms.txt`)).text(), /https:\/\/\S+\.(\s|\)|$)/m);
+  assert.doesNotMatch(await (await worker.fetch(`${SITE_URL_STRING}/llms.txt`)).text(), /https:\/\/[^\s`()<>"]+\.(\s|\)|$)/m);
 });
 
 test("bad or missing query is a 400; OPTIONS preflight is a 204", async () => {
