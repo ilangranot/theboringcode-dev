@@ -181,7 +181,7 @@ async function postChatResponse(request, env, sessionDict) {
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
-    const { replyString, usage } = await getAgentReplyDict(env, lastMessage.content, "", apiKeyString, historyMessageList, "medium", [], await getSignedInMemoryString(env, userRow.id));
+    const { replyString, usage } = await getAgentReplyDict(env, { messageString: lastMessage.content, apiKeyString, historyMessageList, memoryString: await getSignedInMemoryString(env, userRow.id) });
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage });
     const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
     return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
