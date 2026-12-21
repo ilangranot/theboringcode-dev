@@ -47,6 +47,10 @@ test("the ontology namespace IRI redirects (303) to its vocabulary in Turtle", a
   const response = await worker.fetch(`${SITE_URL_STRING}/ontology`, { redirect: "manual" });
   assert.equal(response.status, 303);
   assert.equal(response.headers.get("location"), `${SITE_URL_STRING}/ontology/ontology.ttl`);
+  const vocabularyResponse = await worker.fetch(response.headers.get("location"));
+  assert.equal(vocabularyResponse.status, 200);
+  assert.match(vocabularyResponse.headers.get("content-type"), /^text\/turtle/);
+  assert.match(await vocabularyResponse.text(), /^t:Principle a rdfs:Class/m);
 });
 
 test("robots.txt disallows the endpoints that aren't pages", async () => {
