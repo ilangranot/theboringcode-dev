@@ -207,7 +207,6 @@ test("with a token, a pull request the token cannot see throws the same error", 
   }
 });
 
-// Reads a pull request whose ls-refs returns these SHAs in turn, with the 2 s retry wait run on mocked timers; files read at OLD_SHA_STRING are stale.
 async function getLaggingPullRequestDict(lsRefsShaList) {
   const originalFetch = globalThis.fetch;
   let lsRefsCountInteger = 0;

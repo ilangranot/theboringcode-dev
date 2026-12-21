@@ -35,7 +35,7 @@ async function getPublicPullRequestDict(ownerString, repoString, pullRequestNumb
     const rawUrlPrefixString = `https://raw.githubusercontent.com/${ownerString}/${repoString}/${await getHeadShaString(ownerString, repoString, pullRequestNumberString)}/`;
     const fileDictList = await getFileDictList(rawUrlPrefixString, "", GITHUB_HEADER_DICT, pathStringList);
     if (attemptInteger === HEAD_READ_ATTEMPT_COUNT_INTEGER || await isFileDictListMatchingDiff(fileDictList, blobShaPrefixByPathDict)) {
-      return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList: getContentFileDictList(fileDictList) };
+      return { diffString: diffString.slice(0, MAX_CHARACTER_COUNT_INTEGER), fileDictList: getFileDictListWithoutByteArray(fileDictList) };
     }
     await new Promise((resolve) => setTimeout(resolve, HEAD_RETRY_WAIT_MILLISECOND_INTEGER));
   }
@@ -65,7 +65,7 @@ async function getPrivatePullRequestDict(repoUrlString, pullRequestNumberString,
   const pathStringList = (await changeResponse.json()).filter((changeDict) => changeDict.status !== "removed").map((changeDict) => changeDict.filename);
   const headShaString = (await pullResponse.json()).head.sha;
   return { diffString: (await diffResponse.text()).slice(0, MAX_CHARACTER_COUNT_INTEGER),
-    fileDictList: getContentFileDictList(await getFileDictList(`${repoUrlString}/contents/`, `?ref=${headShaString}`, { ...headerDict, Accept: "application/vnd.github.raw" }, pathStringList)) };
+    fileDictList: getFileDictListWithoutByteArray(await getFileDictList(`${repoUrlString}/contents/`, `?ref=${headShaString}`, { ...headerDict, Accept: "application/vnd.github.raw" }, pathStringList)) };
 }
 
 async function getFileDictList(urlPrefixString, urlSuffixString, headerDict, pathStringList) {
@@ -109,6 +109,6 @@ async function getBlobShaString(contentByteArray) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-1", blobByteArray))].map((byteInteger) => byteInteger.toString(16).padStart(2, "0")).join("");
 }
 
-function getContentFileDictList(fileDictList) {
+function getFileDictListWithoutByteArray(fileDictList) {
   return fileDictList.map(({ pathString, contentString }) => ({ pathString, contentString }));
 }
