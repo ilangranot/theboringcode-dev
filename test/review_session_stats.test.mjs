@@ -10,7 +10,7 @@ const { getSchemaReadyPromise } = await import("../src/session_log/session_log.j
 const TOKEN_STRING = "grafana-secret-token";
 const MINUTE_MILLISECOND_INTEGER = 60 * 1000;
 const NOW_MILLISECOND_INTEGER = Date.now();
-const TODAY_STRING = new Date(NOW_MILLISECOND_INTEGER).toISOString().slice(0, 10);
+const SESSION_DAY_STRING = new Date(NOW_MILLISECOND_INTEGER - 20 * MINUTE_MILLISECOND_INTEGER).toISOString().slice(0, 10);
 const SHARED_DB = getSqliteD1Dict().DB;
 await getSchemaReadyPromise({ DB: SHARED_DB });
 await addSessionLogRow("anon:reviewer", 20, { review_finding_count: 3, is_clean_review: 0 });
@@ -57,7 +57,7 @@ test("the right token gets uncached JSON", async () => {
 
 test("the query counts only sessions with a review, per day, from session_log", async () => {
   const response = await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`);
-  assert.deepEqual(await response.json(), { rows: [{ day: TODAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
+  assert.deepEqual(await response.json(), { rows: [{ day: SESSION_DAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
 });
 
 test("a session older than the days window is left out", async () => {
