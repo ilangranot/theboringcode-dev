@@ -200,8 +200,7 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          },
-          "noValue": "No reviews from others yet"
+          }
         },
         "overrides": []
       },
@@ -234,7 +233,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != ''",
+          "query": "SELECT SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != '' HAVING SUM(_sample_interval) > 0",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
