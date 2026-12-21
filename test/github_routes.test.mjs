@@ -145,6 +145,9 @@ test("a token endpoint failure (502) keeps the connection and says to try again"
   await env.DB.prepare("UPDATE github_connection SET expires_at = ? WHERE user_id = 1").bind(new Date(Date.now() - 1000).toISOString()).run();
   refreshStatusInteger = 502;
   await assert.rejects(getFetchStubbed(() => getUserAccessTokenString(env, 1)), /could not refresh your token right now; try again/);
+  const listResponse = await getApiResponse("/api/github", "GET", null, sessionCookieString);
+  assert.equal(listResponse.status, 502);
+  assert.match((await listResponse.json()).errorString, /try again/);
   refreshStatusInteger = 200;
   assert.ok(await getConnectionRow());
 });

@@ -66,7 +66,12 @@ async function getCallbackResponse(request, env, userRow) {
 async function getGithubResponse(request, env, userRow) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   if (!(await getAppDict(env))) return getJsonResponse({ errorString: "GitHub isn't switched on yet." }, 503);
-  const userAccessTokenString = await getUserAccessTokenString(env, userRow.id).catch(() => null);
+  let userAccessTokenString;
+  try {
+    userAccessTokenString = await getUserAccessTokenString(env, userRow.id);
+  } catch (error) {
+    return getJsonResponse({ errorString: error.message }, 502);
+  }
   if (!userAccessTokenString) return getJsonResponse({ isConnected: false, githubLoginString: null, repositoryNameList: [] });
   const connectionRow = await env.DB.prepare("SELECT github_login FROM github_connection WHERE user_id = ?").bind(userRow.id).first();
   const repositoryNameList = await getRepositoryNameList(env, userAccessTokenString).catch(() => []);

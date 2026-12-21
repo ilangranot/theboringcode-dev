@@ -6,9 +6,7 @@ import { getEncryptedKeyString, getDecryptedKeyString } from "../src/account/acc
 import { createAppFromManifestCode, getGithubDictByCode, getManifestDict, getRepositoryNameList } from "../src/account/github_app.js";
 
 const SECRET_STRING = randomBytes(32).toString("base64");
-const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs1", format: "pem" }, publicKeyEncoding: { type: "spki", format: "der" } });
-const PKCS8_PEM_STRING = generateKeyPairSync("rsa", { modulusLength: 1024, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "der" } }).privateKey;
-const NOW_SECOND_INTEGER = 1800000000;
+const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs1", format: "pem" } });
 
 test("the manifest asks for read-only access, no webhooks, and names the staging app apart", () => {
   const manifestDict = getManifestDict("https://theboringcode.dev", false);
