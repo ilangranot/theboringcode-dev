@@ -9,7 +9,7 @@ const USAGE_DAY_INTEGER = 30;
 export const CONTEXT_WINDOW_TOKEN_INTEGER = 1000000;
 
 /**
- * Returns what an account used of our agent over the last 30 days, and what it cost at Opus 5.5 prices.
+ * Returns what an account used of our agent over the last 30 days, and the most it cost (priced at the dearest model a reply may come from).
  *
  * @param {object} env Worker env with DB, and TRIAL_ANTHROPIC_API_KEY when the trial is on
  * @param {object} userRow the account's users row

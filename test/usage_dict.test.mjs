@@ -19,9 +19,9 @@ test("usage costs each row, totals them, and finds the largest call and the proj
   insertStatement.run(nowString, 8, 999999, 1, 0, 0);
   await addMemoryRow(env, USER_ID_INTEGER, { toolString: "review_code_changes", messageString: "m", diffString: "d", answerString: "a", projectString: "acme/alpha" });
   const usageDict = await getUsageDict(env, { id: USER_ID_INTEGER, trial_spent_microdollar: 400000 });
-  // call 1: 1000*4 + 100*20 + 50000*0.2 + 2000*5 = 26000; call 2: 40 + 100 = 140
-  assert.deepEqual(usageDict.usageRowList.map((usageRowDict) => usageRowDict.costMicrodollarInteger), [26140]);
-  assert.deepEqual([usageDict.totalCostMicrodollarInteger, usageDict.largestCallInputTokenInteger, usageDict.projectCountInteger], [26140, 53000, 1]);
+  // call 1: 1000*5 + 100*25 + 50000*0.5 + 2000*6.25 = 45000; call 2: 50 + 125 = 175
+  assert.deepEqual(usageDict.usageRowList.map((usageRowDict) => usageRowDict.costMicrodollarInteger), [45175]);
+  assert.deepEqual([usageDict.totalCostMicrodollarInteger, usageDict.largestCallInputTokenInteger, usageDict.projectCountInteger], [45175, 53000, 1]);
   assert.equal(usageDict.trialDict, null);
 });
 

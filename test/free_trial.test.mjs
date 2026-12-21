@@ -19,9 +19,9 @@ before(async () => {
 });
 after(() => worker?.dispose());
 
-test("a reply costs its tokens at Opus 5.5 prices, rounded up, so the trial never runs over", () => {
-  assert.equal(getCostMicrodollarInteger({ input_tokens: 1000, cache_creation_input_tokens: 0, cache_read_input_tokens: 10000, output_tokens: 2000 }), 46000);
-  assert.equal(getCostMicrodollarInteger({ input_tokens: 1, cache_creation_input_tokens: 1 }), 9);
+test("a reply costs its tokens at Opus 4.8 prices, rounded up, so the trial never runs over", () => {
+  assert.equal(getCostMicrodollarInteger({ input_tokens: 1000, cache_creation_input_tokens: 0, cache_read_input_tokens: 10000, output_tokens: 2000 }), 60000);
+  assert.equal(getCostMicrodollarInteger({ input_tokens: 1, cache_creation_input_tokens: 1 }), 12);
   assert.equal(getCostMicrodollarInteger(undefined), 0);
 });
 

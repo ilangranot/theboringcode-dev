@@ -36,7 +36,7 @@
     </section>
     <section id="usage">
       <p class="cmd"><span class="p">&gt;</span> usage</p>
-      <table class="usage"><thead><tr><th>what</th><th>calls</th><th>tokens in</th><th>tokens out</th><th>cost</th></tr></thead><tbody id="usage-rows"></tbody></table>
+      <table class="usage"><thead><tr><th>what</th><th>calls</th><th>tokens in</th><th>tokens out</th><th>cost (at most)</th></tr></thead><tbody id="usage-rows"></tbody></table>
       <div id="usage-facts"></div>
       <p class="hint" id="usage-hint"></p>
     </section>
@@ -85,20 +85,21 @@
     if (!response.ok) return;
     const { dayInteger, usageRowList, totalCostMicrodollarInteger, trialDict, largestCallInputTokenInteger, contextWindowTokenInteger, projectCountInteger } = await response.json();
     const getDollarString = (microdollarInteger) => (microdollarInteger > 0 && microdollarInteger < 10000 ? "<$0.01" : `$${(microdollarInteger / 1000000).toFixed(2)}`);
-    const getRowElement = (labelString, countIntegerList, microdollarInteger) => {
+    const getRowElement = (labelString, countIntegerList, microdollarInteger, prefixString = "") => {
       const rowElement = document.createElement("tr");
       rowElement.insertCell().textContent = labelString;
       for (const countInteger of countIntegerList) rowElement.insertCell().textContent = countInteger === null ? "" : countInteger.toLocaleString();
-      rowElement.insertCell().textContent = getDollarString(microdollarInteger);
+      rowElement.insertCell().textContent = prefixString + getDollarString(microdollarInteger);
       return rowElement;
     };
     document.getElementById("usage-rows").replaceChildren(
       ...usageRowList.map((usageRowDict) => getRowElement(usageRowDict.surfaceString, [usageRowDict.callInteger, usageRowDict.inputTokenInteger, usageRowDict.outputTokenInteger], usageRowDict.costMicrodollarInteger)),
-      getRowElement("total", [null, null, null], totalCostMicrodollarInteger));
+      getRowElement("total", [null, null, null], totalCostMicrodollarInteger, "at most "));
     document.getElementById("usage-facts").replaceChildren(...[
       trialDict ? `free trial: ${getDollarString(trialDict.spentMicrodollarInteger)} used, ${getDollarString(trialDict.leftMicrodollarInteger)} left` : "your own Anthropic key pays for these calls; its balance is at console.anthropic.com",
       `largest call: ${largestCallInputTokenInteger.toLocaleString()} tokens of the model's ${contextWindowTokenInteger.toLocaleString()}-token context window`,
       `projects: ${projectCountInteger} (last ${dayInteger} days)`,
+      "Priced at the dearest model a reply may come from; the real cost is usually lower.",
     ].map((textString) => Object.assign(document.createElement("p"), { className: "hint", textContent: textString })));
     document.querySelector(".usage").hidden = !usageRowList.length;
     document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls at /mcp/account.` : `Nothing in the last ${dayInteger} days yet.`;
