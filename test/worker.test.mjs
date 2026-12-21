@@ -43,6 +43,12 @@ test("POST application/sparql-query and POST form both work", async () => {
   assert.equal((await formResponse.json()).boolean, true);
 });
 
+test("the ontology namespace IRI redirects (303) to its vocabulary in Turtle", async () => {
+  const response = await worker.fetch(`${SITE_URL_STRING}/ontology`, { redirect: "manual" });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), `${SITE_URL_STRING}/ontology/ontology.ttl`);
+});
+
 test("robots.txt disallows the endpoints that aren't pages", async () => {
   assert.match(await (await worker.fetch(`${SITE_URL_STRING}/robots.txt`)).text(), /^Disallow: \/mcp\nDisallow: \/review\nDisallow: \/sparql\nDisallow: \/api\/$/m);
 });
