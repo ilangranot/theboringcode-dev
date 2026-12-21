@@ -26,7 +26,7 @@ const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS github_app (id INTEGER PRIMARY KEY CHECK (id = 1), app_id INTEGER NOT NULL, slug TEXT NOT NULL, client_id TEXT NOT NULL, client_secret_ciphertext TEXT NOT NULL, pem_ciphertext TEXT NOT NULL, created_at TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS github_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, installation_id INTEGER NOT NULL, github_login TEXT NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS github_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, installation_id INTEGER NOT NULL, github_login TEXT NOT NULL, created_at TEXT NOT NULL, access_token_ciphertext TEXT, refresh_token_ciphertext TEXT, expires_at TEXT)",
   "CREATE TABLE IF NOT EXISTS jira_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, access_token_ciphertext TEXT NOT NULL, refresh_token_ciphertext TEXT NOT NULL, expires_at TEXT NOT NULL, site_list_json TEXT NOT NULL, created_at TEXT NOT NULL)",
 ];
 // Added later; each may already exist. Google-only users have an empty password hash and salt.
@@ -35,6 +35,9 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
   "ALTER TABLE users ADD COLUMN email TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)",
   "ALTER TABLE users ADD COLUMN trial_spent_microdollar INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE github_connection ADD COLUMN access_token_ciphertext TEXT",
+  "ALTER TABLE github_connection ADD COLUMN refresh_token_ciphertext TEXT",
+  "ALTER TABLE github_connection ADD COLUMN expires_at TEXT",
 ];
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
@@ -91,18 +94,17 @@ export async function getSignedInUserRow(request, env) {
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the user's id
- * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null, githubInstallationIdInteger: number|null}|null>} the account with
- *   its own key and, if it has trial left, our trial key, and its GitHub installation if connected; or null if it was deleted
+ * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null>} the account with
+ *   its own key and, if it has trial left, our trial key; or null if it was deleted
  */
 export async function getAccountDictByUserId(env, userIdInteger) {
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
   if (!userRow) return null;
-  const connectionRow = await env.DB.prepare("SELECT installation_id FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
   const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
     ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
-  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow), githubInstallationIdInteger: connectionRow?.installation_id ?? null };
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow) };
 }
 
 async function postSignupResponse(request, env) {

@@ -41,7 +41,7 @@
     </section>
     <section id="github" class="gap" hidden>
       <p class="cmd"><span class="p">&gt;</span> github (private repositories)</p>
-      <p class="hint" id="github-hint">Connect GitHub so theboringcode.dev's agent can read the pull requests you send for review in your private repositories. Read-only, only the repositories you choose. Works for repositories in your personal account; organizations are coming later.</p>
+      <p class="hint" id="github-hint">Connect GitHub so theboringcode.dev's agent can read the pull requests you send for review in your private repositories. Read-only, only the repositories you choose. Works for repositories in your account or in an organization you belong to.</p>
       <p id="github-status"></p>
       <ul id="github-repos"></ul>
       <p><a class="button" id="github-connect" href="/api/github/connect">connect github</a> <button id="github-disconnect" hidden>disconnect</button></p>
@@ -94,8 +94,11 @@
   };
   const showGithub = async () => {
     const response = await fetch("/api/github");
-    document.getElementById("github").hidden = !response.ok;
-    if (!response.ok) return;
+    document.getElementById("github").hidden = !response.ok && response.status !== 502;
+    if (!response.ok) {
+      if (response.status === 502) document.getElementById("github-status").textContent = (await response.json()).errorString;
+      return;
+    }
     const { isConnected, githubLoginString, repositoryNameList } = await response.json();
     document.getElementById("github-status").textContent = isConnected ? `connected as @${githubLoginString}` : "";
     document.getElementById("github-hint").hidden = isConnected;

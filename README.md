@@ -14,7 +14,7 @@
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
 - **This is an ongoing project**
 
-## Run it
+## Connect your agent
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
 Best, signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
@@ -31,56 +31,6 @@ Or without signing in, and it gets the Torah by itself in every session:
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 ```
 
-## Connect your agent
-
-theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days (deletable at /account); anonymous calls are not remembered, and nothing else is stored.
-
-People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
-
-Two modes, chosen per call:
-- **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
-- **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
-
-- **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
-  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
-  - resource: `the_torah.md`
-  - prompt: `educate_yourself`
-  - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
-  - private repositories: sign in at `/account` and press **connect github**. It installs the site's read-only GitHub App on the personal-account repos you choose (organizations are coming later), so `pullRequestUrl` also works for your private pull requests (over `/mcp/account`). We keep your GitHub login and the installation id, nothing else. **Owner, once per environment:** set the secret `GITHUB_APP_SETUP_TOKEN`, then open `/api/github/app-setup?token=…` in a browser signed in to GitHub; it creates the GitHub App from a manifest and stores its key encrypted. The Connect button appears once the app exists.
-  - Jira stories: sign in at `/account` and press **connect jira** (Atlassian OAuth, read-only: `read:jira-work`). Then pass `issueKey` (e.g. `IC-26`) to `review_code_changes` or `talk_to_theboringcode` over `/mcp/account`, and TBC judges the change against that story's plan and acceptance criteria. We keep your tokens (encrypted) and your site names, nothing else; disconnect or delete your account to remove them. **Owner, once per environment:** create an OAuth 2.0 (3LO) app in the Atlassian developer console with the callback `https://<site>/api/jira/callback`, then set the secrets `ATLASSIAN_CLIENT_ID` and `ATLASSIAN_CLIENT_SECRET`. Until both exist the routes answer 404 and the Connect button stays hidden.
-  - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
-  - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
-- **Every change reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
-
-  ```json
-  {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
-  ```
-
-### Review every pull request (GitHub Action)
-
-Add `.github/workflows/torah.yml` to your repo. Each finding shows up on its line in the pull request, and the action needs read access only:
-
-```yaml
-name: torah review
-on:
-  pull_request:
-permissions:
-  contents: read
-jobs:
-  torah:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ilangranot/theboringcode-dev@main
-        # with:
-        #   fail-on-findings: "true"   # make findings fail the check
-```
-
-Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's Standards ask. This repo runs the same action on its own pull requests.
-
 ## The Torah
 
 - [00_educate_yourself.md](https://theboringcode.dev/the_torah/00_educate_yourself.md)
@@ -94,46 +44,6 @@ Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's S
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 
 As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [content/ontology/](content/ontology/) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
-
-## How an agent runs the code and tests
-
-```sh
-npm install
-npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
-npm test         # build + tests with coverage: the graph's rules and every Worker route
-npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
-npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
-npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
-npm run logos    # regenerate the brand assets
-```
-
-- Edit the Torah in `content/ontology/torah.ttl`. The Markdown is generated: never edit it.
-- Run `npm test` before every push. GitHub runs it on every PR.
-
-## Usage dashboard
-
-Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every request the session log records (page views, agent reads of Markdown and text, MCP, `/review`, SPARQL, OAuth, account API) also adds one data point there (`src/stats/request_stats.js`): its type, path, referrer host, country, ours or not, person or bot (from the user agent), the MCP method, tool and client, and the status. Every row of `session_log` has a `visitor_key`: `user:<id>` when signed in, else `anon:` and 16 hex characters of an HMAC-SHA256 of IP and user agent keyed with the secret `VISITOR_HASH_SECRET` (null without the secret; also blob10 above). A review row adds its outcome only, never its text: `review_finding_count`, `is_clean_review`, `is_pull_request_review`. The view `visitor_session` groups a tracked visitor's rows into sessions (a gap of over 30 minutes starts a new one) with `request_count`, `mcp_tool_list`, `review_round_count` and `is_last_review_clean`. Rounds until clean, per session: `SELECT visitor_key, session_number, review_round_count FROM visitor_session WHERE is_last_review_clean = 1 ORDER BY review_round_count DESC`. The dashboard counts only `tracked` data points and leaves 404s out of page views (they are scanners). `GET /api/stats/review-sessions?days=30` (a private read for Grafana's Infinity data source) answers `{ "rows": [...] }`, one row per UTC day with `day`, `session_count`, `clean_session_count` and `average_round_count` of sessions with review rounds, and no visitor keys. It needs the header `Authorization: Bearer <token>` and the secret `STATS_API_TOKEN`: a wrong or missing token is 401, and until the secret is set the route is 404. Grafana's copy of the dashboard is `theboringcode-agent-with-user-stats`; `analytics/grafana_dashboard.json` is its source.
-
-To see it in Grafana Cloud (the free plan):
-
-1. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, permission *Account* · *Account Analytics* · *Read*.
-2. Grafana Cloud → Connections → add the *Altinity plugin for ClickHouse* (`vertamedia-clickhouse-datasource`), then a data source:
-   - URL: `https://api.cloudflare.com/client/v4/accounts/cff3bb4ff8def71a13a2ac6f2b82bb53/analytics_engine/sql`
-   - all auth settings off
-   - one custom header: `Authorization`, with the value `Bearer <your token>`
-3. Dashboards → New → Import → upload [`analytics/grafana_dashboard.json`](analytics/grafana_dashboard.json), and pick that data source.
-
-The dashboard shows (pick prod or staging at the top):
-- registered users now, prod and staging side by side, and over time
-- page views (people, over time with bots apart), top pages, referrers and countries, our own visits left out
-- interactions over time
-- calls per tool
-- who calls (anonymous, trial, own key)
-- outcomes (agent answered, or which fallback)
-- agent answer time
-- estimated cost on our keys
-
-Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samples at high volume.
 
 ## Studies & tests
 
@@ -195,5 +105,97 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 > - It only sees code. The most noticeable bug only showed up when I played the game in the browser.
 >
 > **Verdict:** worth having for the two logic bugs, but browser testing found more of what a player would notice. It would work better with `git init`, so I could send the exact `git diff`.
+
+## TL;DR The really boring details
+
+theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days, per project, with the project's repo or directory name (deletable at /account); anonymous calls are not remembered, and nothing else is stored.
+
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
+
+Two modes, chosen per call:
+- **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
+- **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
+
+- **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
+  - resource: `the_torah.md`
+  - prompt: `educate_yourself`
+  - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
+  - private repositories: sign in at `/account` and press **connect github**. It installs the site's read-only GitHub App on the repos you choose, in your account or an organization you belong to, so `pullRequestUrl` also works for private pull requests you can read (over `/mcp/account`). GitHub checks your access on every read, with your own user token. We keep your GitHub login and your GitHub tokens, encrypted, nothing else. **Owner, once per environment:** set the secret `GITHUB_APP_SETUP_TOKEN`, then open `/api/github/app-setup?token=…` in a browser signed in to GitHub; it creates the GitHub App from a manifest and stores its key encrypted. The Connect button appears once the app exists.
+  - Jira stories: sign in at `/account` and press **connect jira** (Atlassian OAuth, read-only: `read:jira-work`). Then pass `issueKey` (e.g. `IC-26`) to `review_code_changes` or `talk_to_theboringcode` over `/mcp/account`, and TBC judges the change against that story's plan and acceptance criteria. We keep your tokens (encrypted) and your site names, nothing else; disconnect or delete your account to remove them. **Owner, once per environment:** create an OAuth 2.0 (3LO) app in the Atlassian developer console with the callback `https://<site>/api/jira/callback`, then set the secrets `ATLASSIAN_CLIENT_ID` and `ATLASSIAN_CLIENT_SECRET`. Until both exist the routes answer 404 and the Connect button stays hidden.
+  - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
+  - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
+- **Every change reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
+
+  ```json
+  {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
+  ```
+
+### Review every pull request (GitHub Action)
+
+Add `.github/workflows/torah.yml` to your repo. Each finding shows up on its line in the pull request, and the action needs read access only:
+
+```yaml
+name: torah review
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  torah:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilangranot/theboringcode-dev@main
+        # with:
+        #   fail-on-findings: "true"   # make findings fail the check
+```
+
+Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's Standards ask. This repo runs the same action on its own pull requests.
+
+## How an agent runs the code and tests
+
+```sh
+npm install
+npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
+npm test         # build + tests with coverage: the graph's rules and every Worker route
+npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
+npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
+npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
+npm run logos    # regenerate the brand assets
+```
+
+- Edit the Torah in `content/ontology/torah.ttl`. The Markdown is generated: never edit it.
+- Run `npm test` before every push. GitHub runs it on every PR.
+
+## Usage dashboard
+
+Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every request the session log records (page views, agent reads of Markdown and text, MCP, `/review`, SPARQL, OAuth, account API) also adds one data point there (`src/stats/request_stats.js`): its type, path, referrer host, country, ours or not, person or bot (from the user agent), the MCP method, tool and client, and the status. Every row of `session_log` has a `visitor_key`: `user:<id>` when signed in, else `anon:` and 16 hex characters of an HMAC-SHA256 of IP and user agent keyed with the secret `VISITOR_HASH_SECRET` (null without the secret; also blob10 above). A review row adds its outcome only, never its text: `review_finding_count`, `is_clean_review`, `is_pull_request_review`. The view `visitor_session` groups a tracked visitor's rows into sessions (a gap of over 30 minutes starts a new one) with `request_count`, `mcp_tool_list`, `review_round_count` and `is_last_review_clean`. Rounds until clean, per session: `SELECT visitor_key, session_number, review_round_count FROM visitor_session WHERE is_last_review_clean = 1 ORDER BY review_round_count DESC`. The dashboard counts only `tracked` data points and leaves 404s out of page views (they are scanners). `GET /api/stats/review-sessions?days=30` (a private read for Grafana's Infinity data source) answers `{ "rows": [...] }`, one row per UTC day with `day`, `session_count`, `clean_session_count` and `average_round_count` of sessions with review rounds, and no visitor keys. It needs the header `Authorization: Bearer <token>` and the secret `STATS_API_TOKEN`: a wrong or missing token is 401, and until the secret is set the route is 404. Grafana's copy of the dashboard is `theboringcode-agent-with-user-stats`; `analytics/grafana_dashboard.json` is its source.
+
+To see it in Grafana Cloud (the free plan):
+
+1. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, permission *Account* · *Account Analytics* · *Read*.
+2. Grafana Cloud → Connections → add the *Altinity plugin for ClickHouse* (`vertamedia-clickhouse-datasource`), then a data source:
+   - URL: `https://api.cloudflare.com/client/v4/accounts/cff3bb4ff8def71a13a2ac6f2b82bb53/analytics_engine/sql`
+   - all auth settings off
+   - one custom header: `Authorization`, with the value `Bearer <your token>`
+3. Dashboards → New → Import → upload [`analytics/grafana_dashboard.json`](analytics/grafana_dashboard.json), and pick that data source.
+
+The dashboard shows (pick prod or staging at the top):
+- registered users now, prod and staging side by side, and over time
+- page views (people, over time with bots apart), top pages, referrers and countries, our own visits left out
+- interactions over time
+- calls per tool
+- who calls (anonymous, trial, own key)
+- outcomes (agent answered, or which fallback)
+- agent answer time
+- estimated cost on our keys
+
+Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samples at high volume.
+
+## License
 
 Licensed under [AGPL-3.0](LICENSE) (`AGPL-3.0-only`): use it and change it; if you run a changed version for others, including over a network, share your source under the same license.

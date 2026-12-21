@@ -27,12 +27,12 @@
     <h2>Chats and code reviews</h2>
     <ul>
       <li>We don't store your chats, or what is sent to /review.</li>
-      <li>If you're signed in, theboringcode.dev keeps the text of your calls to review_code_changes and talk_to_theboringcode (your message, the start of your diff, your pull request URL if you sent one, and its answer) for 30 days, so its next answers remember them; delete it any time on /account. Anonymous calls are not remembered. Nothing else from these calls is kept.</li>
+      <li>If you're signed in, theboringcode.dev keeps the text of your calls to review_code_changes and talk_to_theboringcode (your message, the start of your diff, your pull request URL if you sent one, the project name, a repo or directory name, and its answer) for 30 days, kept per project, so its next answers remember them; delete it any time on /account. Anonymous calls are not remembered. Nothing else from these calls is kept.</li>
       <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /account, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
     </ul>
     <h2>GitHub</h2>
     <ul>
-      <li>If you connect GitHub, we keep your GitHub login and installation id. We read only the pull requests you send for review, using read-only access to the repos you chose (personal-account repos only for now; organizations are coming later). Disconnect on <a href="/account">/account</a>.</li>
+      <li>If you connect GitHub, we keep your GitHub login and your GitHub access tokens, encrypted. We read only the pull requests you send for review, using read-only access to the repos you chose, in your account or an organization you belong to. Disconnect on <a href="/account">/account</a>.</li>
     </ul>
     <h2>Jira</h2>
     <ul>

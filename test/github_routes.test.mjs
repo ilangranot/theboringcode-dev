@@ -3,9 +3,12 @@ import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { getDecryptedKeyString, getEncryptedKeyString } from "../src/account/account_crypto.js";
+import { getUserAccessTokenString } from "../src/account/github_app.js";
+import { getPullRequestDict } from "../src/agent/github_pull_request.js";
 // The agent (and its graph, which needs the built site) is not used here.
 mock.module("../src/agent/torah_agent.js", { namedExports: { getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
-const { getAccountApiResponse, getAccountDictByUserId } = await import("../src/account/account_routes.js");
+const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 
 // Workers has this; Node does not.
 crypto.subtle.timingSafeEqual ??= timingSafeEqual;
@@ -15,6 +18,11 @@ const { privateKey: pemString } = generateKeyPairSync("rsa", { modulusLength: 20
 let sessionCookieString;
 let githubRequestList;
 let installationList;
+let refreshResponseDict;
+let refreshStatusInteger = 200;
+let onRefresh = () => {};
+let isPullRequestHidden = false;
+const PULL_REQUEST_URL_STRING = "https://github.com/acme-org/secret/pull/3";
 
 before(async () => {
   const signupResponse = await getApiResponse("/api/signup", "POST", { username: "octocat", password: "correct horse battery staple" });
@@ -70,24 +78,99 @@ test("the callback refuses a wrong state, a signed-out browser and a missing cod
   assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: false, githubLoginString: null, repositoryNameList: [] });
 });
 
-test("without an installation on the user's own account, the callback sends them to install the app, and a spoofed installation_id is ignored", async () => {
-  installationList = [{ id: 78, app_id: 9, account: { id: 999 } }, { id: 79, app_id: 8, account: { id: 42 } }];
+test("without an installation of the app the user can reach, the callback sends them to install the app, and a spoofed installation_id is ignored", async () => {
+  installationList = [{ id: 79, app_id: 8, account: { id: 42 } }];
   const callbackResponse = await getApiResponse("/api/github/callback?state=right&code=c&installation_id=78", "GET", null, `${sessionCookieString}; tbc_github_flow=right`);
   assert.deepEqual([callbackResponse.status, callbackResponse.headers.get("location")], [302, "https://github.com/apps/tbc-test/installations/new"]);
   assert.equal((await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json()).isConnected, false);
 });
 
-test("a good callback stores the user's own installation; it lists the repositories, is on the MCP account, and disconnecting removes it", async () => {
-  installationList = [{ id: 78, app_id: 9, account: { id: 999 } }, { id: 77, app_id: 9, account: { id: 42 } }];
-  const callbackResponse = await getApiResponse("/api/github/callback?state=right&code=c&installation_id=78", "GET", null, `${sessionCookieString}; tbc_github_flow=right`);
+test("a good callback accepts an organization installation and stores the user's tokens encrypted; the repositories are listed and the account is connected", async () => {
+  installationList = [{ id: 79, app_id: 8, account: { id: 42 } }, { id: 78, app_id: 9, account: { id: 999, type: "Organization" } }];
+  const callbackResponse = await getApiResponse("/api/github/callback?state=right&code=c", "GET", null, `${sessionCookieString}; tbc_github_flow=right`);
   assert.deepEqual([callbackResponse.status, callbackResponse.headers.get("location")], [302, "/account"]);
-  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: true, githubLoginString: "octocat-on-github", repositoryNameList: ["octo/private"] });
-  assert.equal((await getAccountDictByUserId(env, 1)).githubInstallationIdInteger, 77);
+  const connectionRow = await getConnectionRow();
+  assert.equal(connectionRow.installation_id, 78);
+  assert.ok(!connectionRow.access_token_ciphertext.includes("ghu_user") && !connectionRow.refresh_token_ciphertext.includes("ghr_user"));
+  assert.deepEqual([await getDecryptedKeyString(connectionRow.access_token_ciphertext, 1, env.KEY_ENCRYPTION_SECRET), await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, 1, env.KEY_ENCRYPTION_SECRET)], ["ghu_user", "ghr_user"]);
+  assert.ok(Math.abs(Date.parse(connectionRow.expires_at) - Date.now() - 28800 * 1000) < 60000);
+  assert.deepEqual(await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json(), { isConnected: true, githubLoginString: "octocat-on-github", repositoryNameList: ["acme-org/secret"] });
+});
+
+test("a private organization pull request is read with the user's own token; a GitHub 404 for that token is a refusal", async () => {
+  const requestCountInteger = githubRequestList.length;
+  const pullRequestDict = await getFetchStubbed(async () => getPullRequestDict(PULL_REQUEST_URL_STRING, await getUserAccessTokenString(env, 1)));
+  assert.equal(pullRequestDict.diffString, "org diff");
+  const repoRequestList = githubRequestList.slice(requestCountInteger).filter((request) => request.urlString.startsWith("https://api.github.com/repos/acme-org/secret/"));
+  assert.ok(repoRequestList.length >= 3);
+  assert.ok(repoRequestList.every((request) => request.init.headers.Authorization === "Bearer ghu_user"));
+  isPullRequestHidden = true;
+  await assert.rejects(getFetchStubbed(async () => getPullRequestDict(PULL_REQUEST_URL_STRING, await getUserAccessTokenString(env, 1))), /could not be read/);
+  isPullRequestHidden = false;
+});
+
+test("a token within 5 minutes of expiry is refreshed, and the rotated pair is stored and used", async () => {
+  await env.DB.prepare("UPDATE github_connection SET expires_at = ? WHERE user_id = 1").bind(new Date(Date.now() + 4 * 60000).toISOString()).run();
+  refreshResponseDict = { access_token: "ghu_new", refresh_token: "ghr_new", expires_in: 28800 };
+  const requestCountInteger = githubRequestList.length;
+  assert.equal(await getFetchStubbed(() => getUserAccessTokenString(env, 1)), "ghu_new");
+  const tokenRequest = githubRequestList.slice(requestCountInteger).find((request) => request.urlString === "https://github.com/login/oauth/access_token");
+  assert.deepEqual(Object.fromEntries(tokenRequest.init.body), { client_id: "Iv1.client", client_secret: "shh", grant_type: "refresh_token", refresh_token: "ghr_user" });
+  const connectionRow = await getConnectionRow();
+  assert.deepEqual([await getDecryptedKeyString(connectionRow.access_token_ciphertext, 1, env.KEY_ENCRYPTION_SECRET), await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, 1, env.KEY_ENCRYPTION_SECRET)], ["ghu_new", "ghr_new"]);
+  assert.ok(Date.parse(connectionRow.expires_at) - Date.now() > 7 * 3600 * 1000);
+  assert.equal(await getFetchStubbed(() => getUserAccessTokenString(env, 1)), "ghu_new");
+});
+
+test("a token that never expires (NULL expires_at) is never refreshed", async () => {
+  await env.DB.prepare("UPDATE github_connection SET expires_at = NULL WHERE user_id = 1").run();
+  const requestCountInteger = githubRequestList.length;
+  assert.equal(await getFetchStubbed(() => getUserAccessTokenString(env, 1)), "ghu_new");
+  assert.equal(githubRequestList.length, requestCountInteger);
+});
+
+test("when the refresh token is refused but a concurrent request already rotated the pair, the new token is returned and the row is kept", async () => {
+  await env.DB.prepare("UPDATE github_connection SET expires_at = ? WHERE user_id = 1").bind(new Date(Date.now() - 1000).toISOString()).run();
+  refreshResponseDict = { error: "bad_refresh_token" };
+  onRefresh = async () => {
+    await env.DB.prepare("UPDATE github_connection SET access_token_ciphertext = ?, refresh_token_ciphertext = ?, expires_at = ? WHERE user_id = 1")
+      .bind(await getEncryptedKeyString("ghu_other", 1, env.KEY_ENCRYPTION_SECRET), await getEncryptedKeyString("ghr_other", 1, env.KEY_ENCRYPTION_SECRET), new Date(Date.now() + 8 * 3600 * 1000).toISOString()).run();
+  };
+  assert.equal(await getFetchStubbed(() => getUserAccessTokenString(env, 1)), "ghu_other");
+  onRefresh = () => {};
+  assert.ok(await getConnectionRow());
+});
+
+test("a token endpoint failure (502) keeps the connection and says to try again", async () => {
+  await env.DB.prepare("UPDATE github_connection SET expires_at = ? WHERE user_id = 1").bind(new Date(Date.now() - 1000).toISOString()).run();
+  refreshStatusInteger = 502;
+  await assert.rejects(getFetchStubbed(() => getUserAccessTokenString(env, 1)), /could not refresh your token right now; try again/);
+  const listResponse = await getApiResponse("/api/github", "GET", null, sessionCookieString);
+  assert.equal(listResponse.status, 502);
+  assert.match((await listResponse.json()).errorString, /try again/);
+  refreshStatusInteger = 200;
+  assert.ok(await getConnectionRow());
+});
+
+test("a failed refresh deletes the connection", async () => {
+  await env.DB.prepare("UPDATE github_connection SET expires_at = ? WHERE user_id = 1").bind(new Date(Date.now() - 1000).toISOString()).run();
+  refreshResponseDict = { error: "bad_refresh_token" };
+  assert.equal(await getFetchStubbed(() => getUserAccessTokenString(env, 1)), null);
+  assert.equal(await getConnectionRow(), null);
+});
+
+test("a connection from before tokens were kept counts as not connected; disconnecting removes a connection", async () => {
+  await env.DB.prepare("INSERT INTO github_connection (user_id, installation_id, github_login, created_at) VALUES (1, 77, 'old', 'then')").run();
+  assert.equal(await getUserAccessTokenString(env, 1), null);
+  assert.equal((await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json()).isConnected, false);
   assert.equal((await getApiResponse("/api/github", "DELETE", null, sessionCookieString)).status, 204);
   assert.equal((await getApiResponse("/api/github", "DELETE", null, "")).status, 401);
-  assert.equal((await (await getApiResponse("/api/github", "GET", null, sessionCookieString)).json()).isConnected, false);
-  assert.equal((await getAccountDictByUserId(env, 1)).githubInstallationIdInteger, null);
+  assert.equal(await getConnectionRow(), null);
 });
+
+function getConnectionRow() {
+  return env.DB.prepare("SELECT * FROM github_connection WHERE user_id = 1").first();
+}
 
 function getApiResponse(pathString, methodString = "GET", bodyDict, cookieString = "", clientIpString = "10.0.0.1", envDict = env) {
   const headerDict = { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString, "CF-Connecting-IP": clientIpString };
@@ -100,11 +183,12 @@ async function getFetchStubbed(getResponse) {
   globalThis.fetch = async (urlString, init = {}) => {
     githubRequestList.push({ urlString, init });
     if (urlString.endsWith("/conversions")) return Response.json({ id: 9, slug: "tbc-test", client_id: "Iv1.client", client_secret: "shh", pem: pemString }, { status: 201 });
-    if (urlString === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "ghu_user" });
+    if (urlString === "https://github.com/login/oauth/access_token" && init.body.get("grant_type") === "refresh_token") { await onRefresh(); return Response.json(refreshResponseDict, { status: refreshStatusInteger }); }
+    if (urlString === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "ghu_user", refresh_token: "ghr_user", expires_in: 28800 });
+    if (urlString.includes("/repositories")) return Response.json({ repositories: [{ full_name: "acme-org/secret" }] });
     if (urlString.includes("/user/installations")) return Response.json({ installations: installationList });
+    if (urlString.startsWith("https://api.github.com/repos/acme-org/secret/")) return getPrivatePullRequestResponse(urlString, init);
     if (urlString === "https://api.github.com/user") return Response.json({ id: 42, login: "octocat-on-github" });
-    if (urlString.endsWith("/access_tokens")) return Response.json({ token: "ghs_install", expires_at: new Date(Date.now() + 3600000).toISOString() }, { status: 201 });
-    if (urlString.includes("/installation/repositories")) return Response.json({ repositories: [{ full_name: "octo/private" }] });
     throw new Error(`unexpected fetch ${urlString}`);
   };
   try {
@@ -112,6 +196,13 @@ async function getFetchStubbed(getResponse) {
   } finally {
     globalThis.fetch = originalFetch;
   }
+}
+
+function getPrivatePullRequestResponse(urlString, init) {
+  if (isPullRequestHidden) return new Response("{}", { status: 404 });
+  if (urlString.includes("/contents/")) return new Response("file content");
+  if (init.headers.Accept === "application/vnd.github.diff") return new Response("org diff");
+  return Response.json(urlString.includes("/files") ? [{ filename: "a.js", status: "modified" }] : { head: { sha: "abc" } });
 }
 
 function getFakeDb() {
