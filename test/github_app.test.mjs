@@ -1,9 +1,9 @@
-// The GitHub App: PKCS#1 keys signing app JWTs, manifest conversion, the OAuth connect and the repository list, with fetch stubbed.
+// The GitHub App: manifest conversion, the OAuth connect and the repository list, with fetch stubbed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { getEncryptedKeyString, getDecryptedKeyString } from "../src/account/account_crypto.js";
-import { createAppFromManifestCode, getGithubDictByCode, getManifestDict, getPkcs8BytesFromPkcs1, getRepositoryNameList, getSignedJwtString } from "../src/account/github_app.js";
+import { createAppFromManifestCode, getGithubDictByCode, getManifestDict, getRepositoryNameList } from "../src/account/github_app.js";
 
 const SECRET_STRING = randomBytes(32).toString("base64");
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs1", format: "pem" }, publicKeyEncoding: { type: "spki", format: "der" } });
@@ -16,23 +16,6 @@ test("the manifest asks for read-only access, no webhooks, and names the staging
   assert.deepEqual(manifestDict.default_permissions, { contents: "read", pull_requests: "read", metadata: "read" });
   assert.deepEqual([manifestDict.hook_attributes, manifestDict.default_events, manifestDict.request_oauth_on_install, manifestDict.setup_on_update, manifestDict.public], [{ url: "https://theboringcode.dev/api/github/webhook", active: false }, [], false, true, true]);
   assert.equal(getManifestDict("https://staging.theboringcode.dev", true).name, "theboringcode.dev staging");
-});
-
-test("a PKCS#1 key is wrapped as PKCS#8 and the JWT it signs verifies with the public key", async () => {
-  const jwtString = await getSignedJwtString(privateKey, "Iv1.client", NOW_SECOND_INTEGER);
-  const [headerString, payloadString, signatureString] = jwtString.split(".");
-  assert.deepEqual(JSON.parse(Buffer.from(headerString, "base64url")), { alg: "RS256", typ: "JWT" });
-  assert.deepEqual(JSON.parse(Buffer.from(payloadString, "base64url")), { iat: NOW_SECOND_INTEGER - 60, exp: NOW_SECOND_INTEGER + 540, iss: "Iv1.client" });
-  const publicCryptoKey = await crypto.subtle.importKey("spki", publicKey, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-  assert.equal(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicCryptoKey, Buffer.from(signatureString, "base64url"), new TextEncoder().encode(`${headerString}.${payloadString}`)), true);
-});
-
-test("the wrapper builds the same DER as Node's PKCS#8 export, and a PKCS#8 key is used as it is", async () => {
-  const { privateKey: pkcs8Pem } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "der" } });
-  const pkcs8Bytes = Buffer.from(pkcs8Pem.replace(/-----[^-]+-----|\s/g, ""), "base64");
-  const innerPkcs1Bytes = pkcs8Bytes.subarray(26) // 4 (SEQUENCE) + 3 (version) + 15 (algorithm) + 4 (OCTET STRING) header bytes;
-  assert.deepEqual(getPkcs8BytesFromPkcs1(innerPkcs1Bytes), new Uint8Array(pkcs8Bytes));
-  assert.match(await getSignedJwtString(PKCS8_PEM_STRING, "Iv1.client", NOW_SECOND_INTEGER), /^[\w-]+\.[\w-]+\.[\w-]+$/);
 });
 
 test("the manifest code is traded for the app, which is stored with its key and secret encrypted", async () => {

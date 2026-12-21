@@ -94,18 +94,17 @@ export async function getSignedInUserRow(request, env) {
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the user's id
- * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null, isGithubConnected: boolean}|null>} the account with
- *   its own key and, if it has trial left, our trial key, and whether it has connected GitHub; or null if it was deleted
+ * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null>} the account with
+ *   its own key and, if it has trial left, our trial key; or null if it was deleted
  */
 export async function getAccountDictByUserId(env, userIdInteger) {
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   const userRow = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
   if (!userRow) return null;
-  const connectionRow = await env.DB.prepare("SELECT access_token_ciphertext FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
   const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
     ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
-  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow), isGithubConnected: Boolean(connectionRow?.access_token_ciphertext) };
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow) };
 }
 
 async function postSignupResponse(request, env) {

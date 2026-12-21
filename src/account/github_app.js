@@ -69,18 +69,23 @@ export async function getGithubDictByCode(env, codeString) {
 
 /**
  * Gives a usable user access token for a connected user: the stored one, or a fresh one when it is about to expire.
- * GitHub rotates the refresh token on every use, so the new pair is stored. A connection whose refresh fails is deleted; a token that never expires is never refreshed.
+ * GitHub rotates the refresh token on every use, so the new pair is stored. When GitHub refuses the refresh token the connection is deleted, unless a concurrent request already rotated the pair (then its token is returned); a token that never expires is never refreshed.
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the signed-in user
- * @returns {Promise<string|null>} the token; null when the user is not connected, connected before tokens were kept (they must reconnect), or the refresh failed
+ * @returns {Promise<string|null>} the token; null when the user is not connected, connected before tokens were kept (they must reconnect), or GitHub refused the refresh token
+ * @throws {Error} when GitHub's token endpoint fails (not OK); the connection is kept
  */
 export async function getUserAccessTokenString(env, userIdInteger) {
   const connectionRow = await env.DB.prepare("SELECT access_token_ciphertext, refresh_token_ciphertext, expires_at FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
   if (!connectionRow?.access_token_ciphertext) return null;
   if (!connectionRow.expires_at || Date.parse(connectionRow.expires_at) - Date.now() > EXPIRY_MARGIN_MILLISECOND_INTEGER) return getDecryptedKeyString(connectionRow.access_token_ciphertext, userIdInteger, env.KEY_ENCRYPTION_SECRET);
   const { isOk, tokenDict } = await postTokenDict(env, { grant_type: "refresh_token", refresh_token: await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, userIdInteger, env.KEY_ENCRYPTION_SECRET) });
-  if (!isOk || !tokenDict.access_token) {
+  if (!isOk) throw new Error("GitHub could not refresh your token right now; try again.");
+  if (!tokenDict.access_token) {
+    // GitHub answers a spent refresh token with 200 and an `error`. A request that refreshed first has already rotated the pair, so the connection is still good.
+    const latestRow = await env.DB.prepare("SELECT access_token_ciphertext, refresh_token_ciphertext FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
+    if (latestRow && latestRow.refresh_token_ciphertext !== connectionRow.refresh_token_ciphertext) return getDecryptedKeyString(latestRow.access_token_ciphertext, userIdInteger, env.KEY_ENCRYPTION_SECRET);
     await env.DB.prepare("DELETE FROM github_connection WHERE user_id = ?").bind(userIdInteger).run();
     return null;
   }
@@ -117,35 +122,6 @@ export async function getTokenColumnList(env, userIdInteger, tokenDict) {
     tokenDict.expires_in ? new Date(Date.now() + tokenDict.expires_in * 1000).toISOString() : null];
 }
 
-/**
- * Signs an app JWT (RS256) that is valid for 10 minutes, starting a minute in the past for clock drift.
- *
- * @param {string} pemString the app's private key, PKCS#1 ("BEGIN RSA PRIVATE KEY", as GitHub gives it) or PKCS#8
- * @param {string} clientIdString the app's client id, the issuer
- * @param {number} nowSecondInteger now, in seconds
- * @returns {Promise<string>} the JWT
- */
-export async function getSignedJwtString(pemString, clientIdString, nowSecondInteger) {
-  const textEncoder = new TextEncoder();
-  const privateKey = await crypto.subtle.importKey("pkcs8", getPkcs8Bytes(pemString), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const unsignedString = [{ alg: "RS256", typ: "JWT" }, { iat: nowSecondInteger - 60, exp: nowSecondInteger + 540, iss: clientIdString }]
-    .map((partDict) => getBase64UrlString(textEncoder.encode(JSON.stringify(partDict)))).join(".");
-  const signatureBuffer = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, textEncoder.encode(unsignedString));
-  return `${unsignedString}.${getBase64UrlString(new Uint8Array(signatureBuffer))}`;
-}
-
-/**
- * Wraps a PKCS#1 RSA private key in the PKCS#8 structure (version 0, rsaEncryption, OCTET STRING), which is all Web Crypto imports.
- *
- * @param {Uint8Array} pkcs1Bytes the DER of an RSAPrivateKey
- * @returns {Uint8Array} the DER of a PrivateKeyInfo
- */
-export function getPkcs8BytesFromPkcs1(pkcs1Bytes) {
-  const versionBytes = new Uint8Array([0x02, 0x01, 0x00]);
-  const rsaAlgorithmBytes = new Uint8Array([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
-  return getDerBytes(0x30, [versionBytes, rsaAlgorithmBytes, getDerBytes(0x04, [pkcs1Bytes])]);
-}
-
 async function postTokenDict(env, bodyDict) {
   const appRow = await env.DB.prepare("SELECT client_id, client_secret_ciphertext FROM github_app WHERE id = 1").first();
   const response = await fetch(TOKEN_URL_STRING, { method: "POST", headers: { Accept: "application/json", "User-Agent": "theboringcode.dev" },
@@ -161,20 +137,4 @@ async function getJsonByUrl(urlString, tokenString) {
   const response = await fetch(urlString, { headers: { ...GITHUB_HEADER_DICT, Authorization: `Bearer ${tokenString}` } });
   if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${urlString}.`);
   return response.json();
-}
-
-function getPkcs8Bytes(pemString) {
-  const derBytes = Uint8Array.from(atob(pemString.replace(/-----[^-]+-----|\s/g, "")), (character) => character.charCodeAt(0));
-  return pemString.includes("BEGIN RSA PRIVATE KEY") ? getPkcs8BytesFromPkcs1(derBytes) : derBytes;
-}
-
-function getDerBytes(tagInteger, contentBytesList) {
-  const lengthInteger = contentBytesList.reduce((sumInteger, bytes) => sumInteger + bytes.length, 0);
-  const lengthHexString = lengthInteger.toString(16).padStart(Math.ceil(lengthInteger.toString(16).length / 2) * 2, "0");
-  const lengthByteList = lengthInteger < 128 ? [lengthInteger] : [0x80 | lengthHexString.length / 2, ...lengthHexString.match(/../g).map((hexString) => parseInt(hexString, 16))];
-  return new Uint8Array([tagInteger, ...lengthByteList, ...contentBytesList.flatMap((bytes) => [...bytes])]);
-}
-
-function getBase64UrlString(bytes) {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
