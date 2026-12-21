@@ -1,13 +1,22 @@
-// GET /api/stats/review-sessions: the secret gate, the token check, the days check, and the query it sends to D1.
+// GET /api/stats/review-sessions: the secret gate, the token check, the days check, and the real query on one shared in-memory D1 (the schema is made once per module).
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 // The agent (and its graph, which needs the built site) is not used here.
 mock.module("../src/agent/torah_agent.js", { namedExports: { getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
+const { getSchemaReadyPromise } = await import("../src/session_log/session_log.js");
 
 const TOKEN_STRING = "grafana-secret-token";
-const ROW_LIST = [{ day: "2026-12-19", session_count: 4, clean_session_count: 3, average_round_count: 2.25 }];
+const MINUTE_MILLISECOND_INTEGER = 60 * 1000;
+const NOW_MILLISECOND_INTEGER = Date.now();
+const TODAY_STRING = new Date(NOW_MILLISECOND_INTEGER).toISOString().slice(0, 10);
+const SHARED_DB = getSqliteD1Dict().DB;
+await getSchemaReadyPromise({ DB: SHARED_DB });
+await addSessionLogRow("anon:reviewer", 20, { review_finding_count: 3, is_clean_review: 0 });
+await addSessionLogRow("anon:reviewer", 10, { review_finding_count: 0, is_clean_review: 1 });
+await addSessionLogRow("anon:reader", 5, {});
+await addSessionLogRow("anon:old-reviewer", 8 * 24 * 60, { review_finding_count: 2, is_clean_review: 0 });
 
 test("without STATS_API_TOKEN the route is 404", async () => {
   const response = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`, getEnvDict({ STATS_API_TOKEN: undefined }));
@@ -39,45 +48,34 @@ test("days=366 is 400", async () => {
   assert.equal(response.status, 400);
 });
 
-test("the right token gets the rows from D1 as uncached JSON", async () => {
+test("the right token gets uncached JSON", async () => {
   const response = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json");
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await response.json(), { rows: ROW_LIST });
 });
 
-test("the query keeps only sessions with review rounds", async () => {
-  const env = getEnvDict();
-  await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`, env);
-  assert.match(env.queryDictList.at(-1).sqlString, /FROM visitor_session WHERE review_round_count > 0/);
+test("the query counts only sessions with a review, per day, from session_log", async () => {
+  const response = await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`);
+  assert.deepEqual(await response.json(), { rows: [{ day: TODAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
 });
 
-test("the query binds the start of the day window", async () => {
-  const env = getEnvDict();
-  const beforeMillisecondInteger = Date.now();
-  await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`, env);
-  const [startString] = env.queryDictList.at(-1).boundList;
-  const expectedMillisecondInteger = beforeMillisecondInteger - 7 * 24 * 60 * 60 * 1000;
-  assert.ok(Math.abs(Date.parse(startString) - expectedMillisecondInteger) < 5000);
+test("a session older than the days window is left out", async () => {
+  const response = await getStatsResponse("/api/stats/review-sessions?days=30", `Bearer ${TOKEN_STRING}`);
+  assert.equal((await response.json()).rows.length, 2);
 });
 
 function getEnvDict(overrideDict = {}) {
-  const queryDictList = [];
-  const { DB: sqliteDB } = getSqliteD1Dict();
-  const getStatement = (sqlString, boundList = []) => ({
-    bind: (...nextBoundList) => getStatement(sqlString, nextBoundList),
-    run: async () => sqliteDB.prepare(sqlString).run(),
-    all: async () => {
-      queryDictList.push({ sqlString, boundList });
-      return { results: ROW_LIST };
-    },
-  });
-  const DB = { prepare: (sqlString) => (sqlString.startsWith("SELECT date(started_at)") ? getStatement(sqlString) : sqliteDB.prepare(sqlString)), batch: sqliteDB.batch };
-  return { DB, STATS_API_TOKEN: TOKEN_STRING, queryDictList, ...overrideDict };
+  return { DB: SHARED_DB, STATS_API_TOKEN: TOKEN_STRING, ...overrideDict };
 }
 
 function getStatsResponse(pathString, authorizationString, env = getEnvDict()) {
   const headerDict = authorizationString ? { Authorization: authorizationString } : {};
   return getAccountApiResponse(new Request(`https://theboringcode.dev${pathString}`, { headers: headerDict }), env);
+}
+
+async function addSessionLogRow(visitorKeyString, minuteAgoInteger, reviewDict) {
+  const rowDict = { created_at: new Date(NOW_MILLISECOND_INTEGER - minuteAgoInteger * MINUTE_MILLISECOND_INTEGER).toISOString(), session_type: "mcp", visitor_key: visitorKeyString, is_notrack: 0, ...reviewDict };
+  const columnStringList = Object.keys(rowDict);
+  await SHARED_DB.prepare(`INSERT INTO session_log (${columnStringList.join(", ")}) VALUES (${columnStringList.map(() => "?").join(", ")})`).bind(...Object.values(rowDict)).run();
 }

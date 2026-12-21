@@ -115,8 +115,12 @@ export async function getUsageRowListByUserId(env, userIdInteger, dayInteger) {
  * @returns {Promise<void>} resolves when the schema is ready
  * @throws {Error} when D1 refuses a schema statement; the next call tries again
  */
-export async function addSessionLogSchema(env) {
-  await getSchemaReadyPromise(env);
+export function getSchemaReadyPromise(env) {
+  schemaPromise ??= addSchema(env).catch((error) => {
+    schemaPromise = null;
+    throw error;
+  });
+  return schemaPromise;
 }
 
 async function getMcpDict(request) {
@@ -179,14 +183,6 @@ async function addSessionRow(env, request, response, { sessionTypeString, startM
 
 function getIntegerFromBoolean(booleanOrUndefined) {
   return booleanOrUndefined === undefined ? null : Number(booleanOrUndefined);
-}
-
-function getSchemaReadyPromise(env) {
-  schemaPromise ??= addSchema(env).catch((error) => {
-    schemaPromise = null;
-    throw error;
-  });
-  return schemaPromise;
 }
 
 async function addSchema(env) {

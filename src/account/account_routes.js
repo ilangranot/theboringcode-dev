@@ -64,13 +64,13 @@ let schemaPromise;
 export async function getAccountApiResponse(request, env, sessionDict) {
   const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
   const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
-  const connectionRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString] || STATS_ROUTE_HANDLER_DICT[routeKeyString];
-  if (!accountRouteHandler && !connectionRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
+  const otherRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString] || STATS_ROUTE_HANDLER_DICT[routeKeyString];
+  if (!accountRouteHandler && !otherRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
   await schemaPromise;
   if (accountRouteHandler) return accountRouteHandler(request, env, sessionDict);
-  return connectionRouteHandler(request, env, await getSessionUserRow(request, env));
+  return otherRouteHandler(request, env, await getSessionUserRow(request, env));
 }
 
 /**

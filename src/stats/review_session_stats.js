@@ -1,6 +1,6 @@
 // GET /api/stats/review-sessions: a private read for Grafana, with review sessions per day; 404 until STATS_API_TOKEN is set.
 import { getJsonResponse } from "../account/http_response.js";
-import { addSessionLogSchema } from "../session_log/session_log.js";
+import { getSchemaReadyPromise } from "../session_log/session_log.js";
 
 const DEFAULT_DAY_INTEGER = 30;
 const MAX_DAY_INTEGER = 365;
@@ -18,9 +18,9 @@ export const STATS_ROUTE_HANDLER_DICT = {
 async function getReviewSessionResponse(request, env) {
   if (!env.STATS_API_TOKEN) return getJsonResponse({ errorString: "Not found." }, 404);
   if (!(await isTokenMatching(request, env.STATS_API_TOKEN))) return getJsonResponse({ errorString: "Unauthorized." }, 401);
-  const dayInteger = getDayInteger(new URL(request.url).searchParams.get("days"));
+  const dayInteger = getDayIntegerFrom(new URL(request.url).searchParams.get("days"));
   if (dayInteger === null) return getJsonResponse({ errorString: `days: a whole number from 1 to ${MAX_DAY_INTEGER}.` }, 400);
-  await addSessionLogSchema(env);
+  await getSchemaReadyPromise(env);
   const startString = new Date(Date.now() - dayInteger * DAY_MILLISECOND_INTEGER).toISOString();
   const { results: rowList } = await env.DB.prepare(REVIEW_SESSION_QUERY_STRING).bind(startString).all();
   return getJsonResponse({ rows: rowList });
@@ -29,21 +29,21 @@ async function getReviewSessionResponse(request, env) {
 async function isTokenMatching(request, expectedTokenString) {
   const headerString = request.headers.get("authorization") || "";
   const tokenString = headerString.startsWith(BEARER_PREFIX_STRING) ? headerString.slice(BEARER_PREFIX_STRING.length) : "";
-  const givenHashByteList = await getHashByteList(tokenString);
-  const expectedHashByteList = await getHashByteList(expectedTokenString);
+  const givenHashByteArray = await getHashByteArray(tokenString);
+  const expectedHashByteArray = await getHashByteArray(expectedTokenString);
   let differenceInteger = 0;
-  for (let indexInteger = 0; indexInteger < expectedHashByteList.length; indexInteger++) {
-    differenceInteger |= givenHashByteList[indexInteger] ^ expectedHashByteList[indexInteger];
+  for (let indexInteger = 0; indexInteger < expectedHashByteArray.length; indexInteger++) {
+    differenceInteger |= givenHashByteArray[indexInteger] ^ expectedHashByteArray[indexInteger];
   }
   return differenceInteger === 0;
 }
 
-async function getHashByteList(textString) {
+async function getHashByteArray(textString) {
   const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(textString));
   return new Uint8Array(hashBuffer);
 }
 
-function getDayInteger(dayString) {
+function getDayIntegerFrom(dayString) {
   if (dayString === null) return DEFAULT_DAY_INTEGER;
   if (!/^\d+$/.test(dayString)) return null;
   const dayInteger = Number(dayString);
