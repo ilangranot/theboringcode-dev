@@ -1,7 +1,7 @@
-// /api/github/*: the owner creates the site's GitHub App once (manifest flow); a signed-in user connects, lists and disconnects their GitHub installation.
+// /api/github/*: the owner creates the site's GitHub App once (manifest flow); a signed-in user connects, lists and disconnects their GitHub account (a user access token, so organization repos work too).
 import { getTokenHashString } from "./account_crypto.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
-import { createAppFromManifestCode, getAppDict, getGithubDictByCode, getInstallationTokenString, getManifestDict, getRepositoryNameList } from "./github_app.js";
+import { createAppFromManifestCode, getAppDict, getGithubDictByCode, getManifestDict, getRepositoryNameList, getTokenColumnList, getUserAccessTokenString } from "./github_app.js";
 
 const SETUP_COOKIE_STRING = "tbc_github_setup";
 const FLOW_COOKIE_STRING = "tbc_github_flow";
@@ -56,18 +56,20 @@ async function getCallbackResponse(request, env, userRow) {
   const githubDict = await getGithubDictByCode(env, searchParams.get("code")).catch(() => null);
   if (!githubDict) return getRedirectResponse("/account?error=github", clearFlowCookieString);
   if (!githubDict.installationIdInteger) return getRedirectResponse(`https://github.com/apps/${appDict.slugString}/installations/new`, clearFlowCookieString);
-  await env.DB.prepare("INSERT INTO github_connection (user_id, installation_id, github_login, created_at) VALUES (?, ?, ?, ?) "
-    + "ON CONFLICT(user_id) DO UPDATE SET installation_id = excluded.installation_id, github_login = excluded.github_login, created_at = excluded.created_at")
-    .bind(userRow.id, githubDict.installationIdInteger, githubDict.githubLoginString, new Date().toISOString()).run();
+  await env.DB.prepare("INSERT INTO github_connection (user_id, installation_id, github_login, created_at, access_token_ciphertext, refresh_token_ciphertext, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+    + "ON CONFLICT(user_id) DO UPDATE SET installation_id = excluded.installation_id, github_login = excluded.github_login, created_at = excluded.created_at, "
+    + "access_token_ciphertext = excluded.access_token_ciphertext, refresh_token_ciphertext = excluded.refresh_token_ciphertext, expires_at = excluded.expires_at")
+    .bind(userRow.id, githubDict.installationIdInteger, githubDict.githubLoginString, new Date().toISOString(), ...(await getTokenColumnList(env, userRow.id, githubDict.tokenDict))).run();
   return getRedirectResponse("/account", clearFlowCookieString);
 }
 
 async function getGithubResponse(request, env, userRow) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   if (!(await getAppDict(env))) return getJsonResponse({ errorString: "GitHub isn't switched on yet." }, 503);
-  const connectionRow = await env.DB.prepare("SELECT installation_id, github_login FROM github_connection WHERE user_id = ?").bind(userRow.id).first();
-  if (!connectionRow) return getJsonResponse({ isConnected: false, githubLoginString: null, repositoryNameList: [] });
-  const repositoryNameList = await getInstallationTokenString(env, connectionRow.installation_id).then(getRepositoryNameList).catch(() => []);
+  const userAccessTokenString = await getUserAccessTokenString(env, userRow.id).catch(() => null);
+  if (!userAccessTokenString) return getJsonResponse({ isConnected: false, githubLoginString: null, repositoryNameList: [] });
+  const connectionRow = await env.DB.prepare("SELECT github_login FROM github_connection WHERE user_id = ?").bind(userRow.id).first();
+  const repositoryNameList = await getRepositoryNameList(env, userAccessTokenString).catch(() => []);
   return getJsonResponse({ isConnected: true, githubLoginString: connectionRow.github_login, repositoryNameList });
 }
 

@@ -1,9 +1,9 @@
-// The GitHub App: PKCS#1 keys signing app JWTs, manifest conversion, installation tokens (cached) and the OAuth proof of an installation, with fetch stubbed.
+// The GitHub App: PKCS#1 keys signing app JWTs, manifest conversion, the OAuth connect and the repository list, with fetch stubbed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { getEncryptedKeyString, getDecryptedKeyString } from "../src/account/account_crypto.js";
-import { createAppFromManifestCode, getGithubDictByCode, getInstallationTokenString, getManifestDict, getPkcs8BytesFromPkcs1, getRepositoryNameList, getSignedJwtString } from "../src/account/github_app.js";
+import { createAppFromManifestCode, getGithubDictByCode, getManifestDict, getPkcs8BytesFromPkcs1, getRepositoryNameList, getSignedJwtString } from "../src/account/github_app.js";
 
 const SECRET_STRING = randomBytes(32).toString("base64");
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs1", format: "pem" }, publicKeyEncoding: { type: "spki", format: "der" } });
@@ -57,73 +57,41 @@ test("the manifest code is traded for the app, which is stored with its key and 
   assert.ok(!pemCipherString.includes("PRIVATE KEY"));
 });
 
-test("an installation token is cached until 5 minutes before it expires", async () => {
-  const { env } = getFakeEnv({ client_id: "Iv1.client", pem_ciphertext: await getEncryptedKeyString(privateKey, 0, SECRET_STRING) });
-  const requestList = [];
-  let expiresMillisecondInteger = Date.now() + 3600000;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (urlString, init) => {
-    requestList.push({ urlString, init });
-    return Response.json({ token: `ghs_${requestList.length}`, expires_at: new Date(expiresMillisecondInteger).toISOString() }, { status: 201 });
-  };
-  try {
-    assert.equal(await getInstallationTokenString(env, 101), "ghs_1");
-    assert.equal(await getInstallationTokenString(env, 101), "ghs_1");
-    assert.equal(await getInstallationTokenString(env, 102), "ghs_2");
-    assert.equal(requestList.length, 2);
-    assert.equal(requestList[0].urlString, "https://api.github.com/app/installations/101/access_tokens");
-    assert.deepEqual([requestList[0].init.method, requestList[0].init.headers["X-GitHub-Api-Version"]], ["POST", "2022-11-28"]);
-    assert.match(requestList[0].init.headers.Authorization, /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
-    expiresMillisecondInteger = Date.now() + 4 * 60000;
-    assert.equal(await getInstallationTokenString(env, 103), "ghs_3");
-    assert.equal(await getInstallationTokenString(env, 103), "ghs_4");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("no app, or GitHub refusing, is an error", async () => {
-  await assert.rejects(getInstallationTokenString(getFakeEnv().env, 201), /No GitHub App/);
-  const { env } = getFakeEnv({ client_id: "Iv1.client", pem_ciphertext: await getEncryptedKeyString(privateKey, 0, SECRET_STRING) });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response("{}", { status: 404 });
-  try {
-    await assert.rejects(getInstallationTokenString(env, 202), /gave no installation token \(404\)/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("the installation is the app's own on the user's personal account; organization and other users' installations are ignored", async () => {
+test("the user's token and the app's installations they can reach are found, organizations included; other apps' installations are ignored", async () => {
   const { env } = getFakeEnv({ app_id: 9, client_id: "Iv1.client", client_secret_ciphertext: await getEncryptedKeyString("shh", 0, SECRET_STRING) });
   const requestList = [];
   let installationList = [{ id: 1, app_id: 9, account: { id: 500 } }, { id: 2, app_id: 8, account: { id: 42 } }, { id: 3, app_id: 9, account: { id: 42 } }];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (urlString, init) => {
     requestList.push({ urlString, init });
-    if (urlString === "https://github.com/login/oauth/access_token") return Response.json({ access_token: init.body.get("code") === "bad" ? undefined : "ghu_user" });
+    if (urlString === "https://github.com/login/oauth/access_token") return Response.json(init.body.get("code") === "bad" ? { error: "bad_verification_code" } : { access_token: "ghu_user", refresh_token: "ghr_user", expires_in: 28800 });
     return Response.json(urlString.includes("/user/installations") ? { installations: installationList } : { id: 42, login: "octocat" });
   };
   try {
-    assert.deepEqual(await getGithubDictByCode(env, "good"), { githubLoginString: "octocat", installationIdInteger: 3 });
+    assert.deepEqual(await getGithubDictByCode(env, "good"), { githubLoginString: "octocat", installationIdInteger: 1, tokenDict: { access_token: "ghu_user", refresh_token: "ghr_user", expires_in: 28800 } });
     assert.deepEqual([requestList[0].init.method, requestList[0].init.headers.Accept, Object.fromEntries(requestList[0].init.body)], ["POST", "application/json", { client_id: "Iv1.client", client_secret: "shh", code: "good" }]);
     assert.deepEqual(requestList.slice(1).map((request) => request.urlString), ["https://api.github.com/user", "https://api.github.com/user/installations?per_page=100"]);
     assert.equal(requestList[1].init.headers.Authorization, "Bearer ghu_user");
-    installationList = [{ id: 1, app_id: 9, account: { id: 500 } }, { id: 2, app_id: 8, account: { id: 42 } }];
-    assert.deepEqual(await getGithubDictByCode(env, "good"), { githubLoginString: "octocat", installationIdInteger: null });
+    installationList = [{ id: 2, app_id: 8, account: { id: 42 } }];
+    assert.equal((await getGithubDictByCode(env, "good")).installationIdInteger, null);
     assert.equal(await getGithubDictByCode(env, "bad"), null);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("the repositories of an installation are listed by full name", async () => {
+test("the repositories of every installation the user can reach are listed by full name", async () => {
+  const { env } = getFakeEnv({ app_id: 9 });
+  const requestedList = [];
   const originalFetch = globalThis.fetch;
-  let requestedUrlString;
-  globalThis.fetch = async (urlString) => { requestedUrlString = urlString; return Response.json({ repositories: [{ full_name: "octo/a" }, { full_name: "octo/b" }] }); };
+  globalThis.fetch = async (urlString, init) => {
+    requestedList.push([urlString, init.headers.Authorization]);
+    return Response.json(urlString.includes("/repositories") ? { repositories: [{ full_name: `octo/${urlString.match(/installations\/(\d+)/)[1]}` }] } : { installations: [{ id: 1, app_id: 9 }, { id: 2, app_id: 8 }, { id: 3, app_id: 9 }] });
+  };
   try {
-    assert.deepEqual(await getRepositoryNameList("ghs_t"), ["octo/a", "octo/b"]);
-    assert.equal(requestedUrlString, "https://api.github.com/installation/repositories?per_page=100");
+    assert.deepEqual(await getRepositoryNameList(env, "ghu_t"), ["octo/1", "octo/3"]);
+    assert.deepEqual(requestedList.map(([urlString]) => urlString), ["https://api.github.com/user/installations?per_page=100", "https://api.github.com/user/installations/1/repositories?per_page=100", "https://api.github.com/user/installations/3/repositories?per_page=100"]);
+    assert.ok(requestedList.every(([, authorizationString]) => authorizationString === "Bearer ghu_t"));
   } finally {
     globalThis.fetch = originalFetch;
   }

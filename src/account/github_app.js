@@ -1,10 +1,10 @@
-// The site's GitHub App (read-only): created once from a manifest, then an installation token per connected user to read their private pull requests.
+// The site's GitHub App (read-only): created once from a manifest, then each connected user's own user access token (encrypted, refreshed) to read the private pull requests they and the app can both reach, in their account or an organization.
 import { getDecryptedKeyString, getEncryptedKeyString } from "./account_crypto.js";
 
 const APP_USER_ID_INTEGER = 0; // additional authenticated data for the app's own secrets
-const TOKEN_REFRESH_MILLISECOND_INTEGER = 5 * 60 * 1000;
+const EXPIRY_MARGIN_MILLISECOND_INTEGER = 5 * 60 * 1000;
 const GITHUB_HEADER_DICT = { Accept: "application/vnd.github+json", "User-Agent": "theboringcode.dev", "X-GitHub-Api-Version": "2022-11-28" };
-const installationTokenDictByIdMap = new Map();
+const TOKEN_URL_STRING = "https://github.com/login/oauth/access_token";
 
 /**
  * Builds the app manifest GitHub's app-manifest flow creates the app from.
@@ -52,54 +52,69 @@ export async function getAppDict(env) {
 }
 
 /**
- * Trades the OAuth code for the user's GitHub identity and finds the app's installation on their personal account; the user token is thrown away.
- * Organization installations are not matched.
+ * Trades the OAuth code for the user's GitHub identity and user access token, and finds the app's installations the user can reach, organizations included.
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {string} codeString the OAuth code from /api/github/callback
- * @returns {Promise<{githubLoginString: string, installationIdInteger: number|null}|null>} null when GitHub gives no token; the installation id is null when the app isn't installed on the user's account
+ * @returns {Promise<{githubLoginString: string, installationIdInteger: number|null, tokenDict: object}|null>} null when GitHub gives no token; the installation id is the first of the app's installations the user can access, null when there is none; tokenDict is GitHub's token response
  */
 export async function getGithubDictByCode(env, codeString) {
-  const appRow = await env.DB.prepare("SELECT app_id, client_id, client_secret_ciphertext FROM github_app WHERE id = 1").first();
-  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", { method: "POST", headers: { Accept: "application/json", "User-Agent": "theboringcode.dev" },
-    body: new URLSearchParams({ client_id: appRow.client_id, client_secret: await getDecryptedKeyString(appRow.client_secret_ciphertext, APP_USER_ID_INTEGER, env.KEY_ENCRYPTION_SECRET), code: codeString }) });
-  const userTokenString = tokenResponse.ok && (await tokenResponse.json()).access_token;
-  if (!userTokenString) return null;
-  const userDict = await getJsonByUrl("https://api.github.com/user", userTokenString);
-  const installationList = (await getJsonByUrl("https://api.github.com/user/installations?per_page=100", userTokenString)).installations;
-  const installationDict = installationList.find((candidateDict) => candidateDict.app_id === appRow.app_id && candidateDict.account.id === userDict.id);
-  return { githubLoginString: userDict.login, installationIdInteger: installationDict?.id ?? null };
+  const { isOk, tokenDict } = await postTokenDict(env, { code: codeString });
+  if (!isOk || !tokenDict.access_token) return null;
+  const appRow = await env.DB.prepare("SELECT app_id FROM github_app WHERE id = 1").first();
+  const userDict = await getJsonByUrl("https://api.github.com/user", tokenDict.access_token);
+  const installationDictList = await getInstallationDictList(tokenDict.access_token, appRow.app_id);
+  return { githubLoginString: userDict.login, installationIdInteger: installationDictList[0]?.id ?? null, tokenDict };
 }
 
 /**
- * Gets a token for an installation, cached in the isolate until 5 minutes before it expires.
+ * Gives a usable user access token for a connected user: the stored one, or a fresh one when it is about to expire.
+ * GitHub rotates the refresh token on every use, so the new pair is stored. A connection whose refresh fails is deleted; a token that never expires is never refreshed.
  *
  * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
- * @param {number} installationIdInteger the installation to act for
- * @returns {Promise<string>} the installation token (read-only, lives an hour)
- * @throws {Error} when no app exists or GitHub refuses (e.g. the installation was removed)
+ * @param {number} userIdInteger the signed-in user
+ * @returns {Promise<string|null>} the token; null when the user is not connected, connected before tokens were kept (they must reconnect), or the refresh failed
  */
-export async function getInstallationTokenString(env, installationIdInteger) {
-  const cachedDict = installationTokenDictByIdMap.get(installationIdInteger);
-  if (cachedDict && cachedDict.expiresMillisecondInteger - TOKEN_REFRESH_MILLISECOND_INTEGER > Date.now()) return cachedDict.tokenString;
-  const appRow = await env.DB.prepare("SELECT client_id, pem_ciphertext FROM github_app WHERE id = 1").first();
-  if (!appRow) throw new Error("No GitHub App is set up.");
-  const jwtString = await getSignedJwtString(await getDecryptedKeyString(appRow.pem_ciphertext, APP_USER_ID_INTEGER, env.KEY_ENCRYPTION_SECRET), appRow.client_id, Math.floor(Date.now() / 1000));
-  const response = await fetch(`https://api.github.com/app/installations/${installationIdInteger}/access_tokens`, { method: "POST", headers: { ...GITHUB_HEADER_DICT, Authorization: `Bearer ${jwtString}` } });
-  if (!response.ok) throw new Error(`GitHub gave no installation token (${response.status}).`);
-  const { token: tokenString, expires_at: expiresAtString } = await response.json();
-  installationTokenDictByIdMap.set(installationIdInteger, { tokenString, expiresMillisecondInteger: Date.parse(expiresAtString) });
-  return tokenString;
+export async function getUserAccessTokenString(env, userIdInteger) {
+  const connectionRow = await env.DB.prepare("SELECT access_token_ciphertext, refresh_token_ciphertext, expires_at FROM github_connection WHERE user_id = ?").bind(userIdInteger).first();
+  if (!connectionRow?.access_token_ciphertext) return null;
+  if (!connectionRow.expires_at || Date.parse(connectionRow.expires_at) - Date.now() > EXPIRY_MARGIN_MILLISECOND_INTEGER) return getDecryptedKeyString(connectionRow.access_token_ciphertext, userIdInteger, env.KEY_ENCRYPTION_SECRET);
+  const { isOk, tokenDict } = await postTokenDict(env, { grant_type: "refresh_token", refresh_token: await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, userIdInteger, env.KEY_ENCRYPTION_SECRET) });
+  if (!isOk || !tokenDict.access_token) {
+    await env.DB.prepare("DELETE FROM github_connection WHERE user_id = ?").bind(userIdInteger).run();
+    return null;
+  }
+  const [accessCiphertextString, refreshCiphertextString, expiresAtString] = await getTokenColumnList(env, userIdInteger, tokenDict);
+  await env.DB.prepare("UPDATE github_connection SET access_token_ciphertext = ?, refresh_token_ciphertext = ?, expires_at = ? WHERE user_id = ?").bind(accessCiphertextString, refreshCiphertextString, expiresAtString, userIdInteger).run();
+  return tokenDict.access_token;
 }
 
 /**
- * Lists the repositories an installation can read.
+ * Lists the repositories the user can read through the app's installations, organizations included.
  *
- * @param {string} installationTokenString from getInstallationTokenString
- * @returns {Promise<string[]>} full names, e.g. owner/repo (the first 100)
+ * @param {object} env Worker env with DB
+ * @param {string} userAccessTokenString from getUserAccessTokenString
+ * @returns {Promise<string[]>} full names, e.g. owner/repo (the first 100 of each installation)
  */
-export async function getRepositoryNameList(installationTokenString) {
-  return (await getJsonByUrl("https://api.github.com/installation/repositories?per_page=100", installationTokenString)).repositories.map((repositoryDict) => repositoryDict.full_name);
+export async function getRepositoryNameList(env, userAccessTokenString) {
+  const appRow = await env.DB.prepare("SELECT app_id FROM github_app WHERE id = 1").first();
+  const repositoryListList = await Promise.all((await getInstallationDictList(userAccessTokenString, appRow.app_id))
+    .map(async (installationDict) => (await getJsonByUrl(`https://api.github.com/user/installations/${installationDict.id}/repositories?per_page=100`, userAccessTokenString)).repositories));
+  return repositoryListList.flat().map((repositoryDict) => repositoryDict.full_name);
+}
+
+/**
+ * Encrypts a token response for the github_connection columns.
+ *
+ * @param {object} env Worker env with KEY_ENCRYPTION_SECRET
+ * @param {number} userIdInteger the user the tokens belong to
+ * @param {object} tokenDict GitHub's token response; `refresh_token` and `expires_in` are absent when the app's tokens never expire
+ * @returns {Promise<[string, string, string|null]>} the access token ciphertext, the refresh token ciphertext ("" without one), and the expiry as an ISO time (null when the token never expires)
+ */
+export async function getTokenColumnList(env, userIdInteger, tokenDict) {
+  return [await getEncryptedKeyString(tokenDict.access_token, userIdInteger, env.KEY_ENCRYPTION_SECRET),
+    tokenDict.refresh_token ? await getEncryptedKeyString(tokenDict.refresh_token, userIdInteger, env.KEY_ENCRYPTION_SECRET) : "",
+    tokenDict.expires_in ? new Date(Date.now() + tokenDict.expires_in * 1000).toISOString() : null];
 }
 
 /**
@@ -129,6 +144,17 @@ export function getPkcs8BytesFromPkcs1(pkcs1Bytes) {
   const versionBytes = new Uint8Array([0x02, 0x01, 0x00]);
   const rsaAlgorithmBytes = new Uint8Array([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
   return getDerBytes(0x30, [versionBytes, rsaAlgorithmBytes, getDerBytes(0x04, [pkcs1Bytes])]);
+}
+
+async function postTokenDict(env, bodyDict) {
+  const appRow = await env.DB.prepare("SELECT client_id, client_secret_ciphertext FROM github_app WHERE id = 1").first();
+  const response = await fetch(TOKEN_URL_STRING, { method: "POST", headers: { Accept: "application/json", "User-Agent": "theboringcode.dev" },
+    body: new URLSearchParams({ client_id: appRow.client_id, client_secret: await getDecryptedKeyString(appRow.client_secret_ciphertext, APP_USER_ID_INTEGER, env.KEY_ENCRYPTION_SECRET), ...bodyDict }) });
+  return { isOk: response.ok, tokenDict: await response.json().catch(() => ({})) };
+}
+
+async function getInstallationDictList(userAccessTokenString, appIdInteger) {
+  return (await getJsonByUrl("https://api.github.com/user/installations?per_page=100", userAccessTokenString)).installations.filter((installationDict) => installationDict.app_id === appIdInteger);
 }
 
 async function getJsonByUrl(urlString, tokenString) {

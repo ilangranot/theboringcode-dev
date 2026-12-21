@@ -10,7 +10,7 @@ import { addInteractionDataPoint } from "./agent_analytics.js";
 import { getReviewOutcomeDict } from "./review_outcome.js";
 import { addMemoryRow, getSignedInMemoryString } from "./tbc_memory.js";
 import { getPullRequestDict, PULL_REQUEST_URL_REGEX } from "./github_pull_request.js";
-import { getInstallationTokenString } from "../account/github_app.js";
+import { getUserAccessTokenString } from "../account/github_app.js";
 import { getJiraIssueString, ISSUE_KEY_REGEX } from "./jira_issue.js";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
@@ -23,9 +23,9 @@ const WORK_TO_COMPLETION_STRING = "A clean review is not done: finish the story 
 const FILE_LIST_SCHEMA = z.array(z.object({ pathString: z.string().max(1000).regex(/^[^"<>]+$/), contentString: z.string().max(1000000) })).max(100).optional()
   .describe("The whole current content of every file the diff changes, and any other file the review asked for");
 const UNCONNECTED_MESSAGE_STRING = `The pull request could not be read (private, missing, or rate-limited). Paste the \`diff\` and \`files\` instead, or sign in and connect GitHub on ${SITE_URL_STRING}/account to review private repositories.`;
-const CONNECTED_MESSAGE_STRING = "The pull request could not be read: private repositories need to be in your GitHub App installation. Add this repository at https://github.com/settings/installations, or paste the `diff` and `files` instead.";
+const CONNECTED_MESSAGE_STRING = "The pull request could not be read: GitHub did not give it to your connected account: the repository must be in a GitHub App installation you can access (yours or your organization's). Add this repository at https://github.com/settings/installations, or paste the `diff` and `files` instead.";
 const PULL_REQUEST_URL_SCHEMA = z.string().max(300).regex(PULL_REQUEST_URL_REGEX).optional()
-  .describe("A GitHub pull request URL (public, or in a private personal-account repo if the signed-in account connected GitHub), e.g. https://github.com/owner/repo/pull/12; TBC reads its diff and whole changed files itself");
+  .describe("A GitHub pull request URL (public, or private if the signed-in account connected GitHub and can read it, in a personal or organization repo), e.g. https://github.com/owner/repo/pull/12; TBC reads its diff and whole changed files itself");
 const ISSUE_KEY_SCHEMA = z.string().max(40).regex(ISSUE_KEY_REGEX).optional()
   .describe("The Jira story this change is for, e.g. IC-26; if the signed-in account connected Jira on /account, TBC reads the story and judges the change against its plan and acceptance criteria");
 
@@ -34,7 +34,7 @@ const ISSUE_KEY_SCHEMA = z.string().max(40).regex(ISSUE_KEY_REGEX).optional()
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with the ASSETS binding, AGENT_RATE_LIMITER and ANTHROPIC_API_KEY
- * @param {{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null, githubInstallationIdInteger: number|null}|null} [accountDict] the signed-in account; null or omit for anonymous
+ * @param {{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null, isGithubConnected: boolean}|null} [accountDict] the signed-in account; null or omit for anonymous
  * @param {object} [sessionDict] the session's log entry, which gets the caller, outcome and Anthropic usage
  * @returns {Promise<Response>} the MCP response
  */
@@ -43,7 +43,7 @@ export function getMcpResponse(request, env, accountDict, sessionDict) {
     rateKeyString: `user:${accountDict.userIdInteger}`,
     callerString: accountDict.apiKeyString ? "own_key" : accountDict.trialApiKeyString ? "trial" : "no_key",
     apiKeyString: accountDict.apiKeyString || accountDict.trialApiKeyString,
-    githubInstallationIdInteger: accountDict.githubInstallationIdInteger,
+    userIdInteger: accountDict.userIdInteger,
     trialUserIdInteger: !accountDict.apiKeyString && accountDict.trialApiKeyString ? accountDict.userIdInteger : null,
     fallbackNoteString: accountDict.apiKeyString || accountDict.trialApiKeyString
       ? "(free-fallback mode: the Anthropic key didn't answer; deterministic review only)"
@@ -174,10 +174,12 @@ async function getPullRequestDictWithConnectedFallback(env, callerDict, pullRequ
   try {
     return await getPullRequestDict(pullRequestUrlString);
   } catch {
-    if (!callerDict.githubInstallationIdInteger) throw new Error(UNCONNECTED_MESSAGE_STRING);
+    if (!callerDict.userIdInteger) throw new Error(UNCONNECTED_MESSAGE_STRING);
   }
+  const userAccessTokenString = await getUserAccessTokenString(env, callerDict.userIdInteger);
+  if (!userAccessTokenString) throw new Error(UNCONNECTED_MESSAGE_STRING);
   try {
-    return await getPullRequestDict(pullRequestUrlString, await getInstallationTokenString(env, callerDict.githubInstallationIdInteger));
+    return await getPullRequestDict(pullRequestUrlString, userAccessTokenString);
   } catch {
     throw new Error(CONNECTED_MESSAGE_STRING);
   }
