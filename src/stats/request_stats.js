@@ -16,13 +16,12 @@ const BOT_USER_AGENT_REGEX = /bot|crawl|spider|slurp|preview|fetch|curl|wget|pyt
  *   whether the request is ours, the MCP method, tool and client name as session_log read them from the body, the visitor key, and a review's finding count and whether it was clean
  */
 export function addRequestDataPoint(env, request, response, { sessionTypeString, isNotrack, mcpDict, visitorKeyString, reviewFindingCountInteger, isCleanReview }) {
-  const isReview = reviewFindingCountInteger !== undefined;
   const pathString = new URL(request.url).pathname;
   env.STATS_ANALYTICS?.writeDataPoint({
     indexes: [pathString.slice(0, INDEX_MAX_BYTE_INTEGER)],
     blobs: [sessionTypeString, pathString, getReferrerHostString(request), request.cf?.country || "", isNotrack ? "notrack" : "tracked", getVisitorTypeString(request),
-      mcpDict.mcp_method || "", mcpDict.mcp_tool || "", mcpDict.mcp_client_name || "", visitorKeyString || "", isReview ? (isCleanReview ? "clean" : "findings") : ""],
-    doubles: [response.status, isReview ? reviewFindingCountInteger : 0],
+      mcpDict.mcp_method || "", mcpDict.mcp_tool || "", mcpDict.mcp_client_name || "", visitorKeyString || "", getReviewOutcomeString(reviewFindingCountInteger, isCleanReview)],
+    doubles: [response.status, reviewFindingCountInteger ?? 0],
   });
 }
 
@@ -36,4 +35,9 @@ function getReferrerHostString(request) {
 
 function getVisitorTypeString(request) {
   return BOT_USER_AGENT_REGEX.test(request.headers.get("user-agent") || "") ? "bot" : "person";
+}
+
+function getReviewOutcomeString(reviewFindingCountInteger, isCleanReview) {
+  if (reviewFindingCountInteger === undefined) return "";
+  return isCleanReview ? "clean" : "findings";
 }
