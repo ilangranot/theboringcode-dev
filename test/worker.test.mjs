@@ -43,6 +43,14 @@ test("POST application/sparql-query and POST form both work", async () => {
   assert.equal((await formResponse.json()).boolean, true);
 });
 
+test("robots.txt disallows the endpoints that aren't pages", async () => {
+  assert.match(await (await worker.fetch(`${SITE_URL_STRING}/robots.txt`)).text(), /^Disallow: \/mcp\nDisallow: \/review\nDisallow: \/sparql\nDisallow: \/api\/$/m);
+});
+
+test("llms.txt has no URL ending in a full stop", async () => {
+  assert.doesNotMatch(await (await worker.fetch(`${SITE_URL_STRING}/llms.txt`)).text(), /https:\/\/\S+\.(\s|\)|$)/m);
+});
+
 test("bad or missing query is a 400; OPTIONS preflight is a 204", async () => {
   assert.equal((await getSparqlResponseByQuery("SELEC nope")).status, 400);
   assert.equal((await worker.fetch(`${SITE_URL_STRING}/sparql`)).status, 400);

@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /mcp
+Disallow: /review
+Disallow: /sparql
+Disallow: /api/
 Sitemap: https://theboringcode.dev/sitemap.xml
