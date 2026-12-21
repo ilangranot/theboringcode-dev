@@ -65,7 +65,8 @@ export async function getLoggedResponse(request, env, ctx, getResponse) {
       const mcpDict = await mcpDictPromise;
       const userIdInteger = await getUserIdIntegerFrom(env, request, response, ctx);
       const visitorKeyString = await getVisitorKeyString(env, request, userIdInteger);
-      addRequestDataPoint(env, request, response, { sessionTypeString, isNotrack: sessionDict.isNotrack, mcpDict, visitorKeyString });
+      addRequestDataPoint(env, request, response, { sessionTypeString, isNotrack: sessionDict.isNotrack, mcpDict, visitorKeyString,
+        reviewFindingCountInteger: sessionDict.reviewFindingCountInteger, isCleanReview: sessionDict.isCleanReview });
       if (!env.DB) return;
       await addSessionRow(env, request, response, {
         sessionTypeString, startMillisecondInteger, sessionDict, mcpDict, userIdInteger, visitorKeyString,
@@ -105,6 +106,21 @@ export async function getUsageRowListByUserId(env, userIdInteger, dayInteger) {
     + "WHERE user_id = ? AND created_at > ? AND status < 400 AND (path = '/api/chat' OR (session_type = 'mcp_account' AND mcp_tool IS NOT NULL)) GROUP BY surfaceString ORDER BY callInteger DESC")
     .bind(userIdInteger, new Date(Date.now() - dayInteger * DAY_MILLISECOND_INTEGER).toISOString()).all();
   return usageRowList;
+}
+
+/**
+ * Makes sure the session_log table and the visitor_session view exist, once per Worker instance.
+ *
+ * @param {object} env Worker env with DB
+ * @returns {Promise<void>} resolves when the schema is ready
+ * @throws {Error} when D1 refuses a schema statement; the next call tries again
+ */
+export function getSchemaReadyPromise(env) {
+  schemaPromise ??= addSchema(env).catch((error) => {
+    schemaPromise = null;
+    throw error;
+  });
+  return schemaPromise;
 }
 
 async function getMcpDict(request) {
@@ -167,14 +183,6 @@ async function addSessionRow(env, request, response, { sessionTypeString, startM
 
 function getIntegerFromBoolean(booleanOrUndefined) {
   return booleanOrUndefined === undefined ? null : Number(booleanOrUndefined);
-}
-
-function getSchemaReadyPromise(env) {
-  schemaPromise ??= addSchema(env).catch((error) => {
-    schemaPromise = null;
-    throw error;
-  });
-  return schemaPromise;
 }
 
 async function addSchema(env) {
