@@ -1,15 +1,16 @@
 import { writeFileSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 import gifenc from "gifenc";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { PNG } from "pngjs";
 
 const { GIFEncoder, quantize, applyPalette } = gifenc;
 
-const CHROME_PATH_STRING = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const ACCOUNT_URL_STRING = "https://theboringcode.dev/account";
-const OUTPUT_PATH_STRING = new URL("../../public/img/getting_started.gif", import.meta.url).pathname;
+const OUTPUT_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started.gif", import.meta.url));
 const WIDTH_INTEGER = 1200;
 const HEIGHT_INTEGER = 675;
+const STEP_COUNT_INTEGER = 6;
 const FRAME_DELAY_MILLISECONDS_INTEGER = 2500;
 const PALETTE_COLOR_COUNT_INTEGER = 128;
 
@@ -31,24 +32,24 @@ const CARD_STYLE_STRING = `
  * @throws Error if Chrome cannot be launched or the account page cannot be loaded
  */
 export async function makeGettingStartedGif() {
-  const browser = await puppeteer.launch({ executablePath: CHROME_PATH_STRING, headless: true });
+  const browser = await puppeteer.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: WIDTH_INTEGER, height: HEIGHT_INTEGER });
     const accountScreenshotBase64String = await getAccountScreenshotBase64String(page);
-    const gif = GIFEncoder();
+    const gifEncoder = GIFEncoder();
     for (const frameHtmlString of getFrameHtmlStringList(accountScreenshotBase64String)) {
       await page.setContent(frameHtmlString, { waitUntil: "load" });
-      addFrame(gif, PNG.sync.read(Buffer.from(await page.screenshot({ type: "png" }))));
+      addFrameToGifEncoder(gifEncoder, PNG.sync.read(Buffer.from(await page.screenshot({ type: "png" }))));
     }
-    gif.finish();
-    writeFileSync(OUTPUT_PATH_STRING, gif.bytes());
+    gifEncoder.finish();
+    writeFileSync(OUTPUT_PATH_STRING, gifEncoder.bytes());
   } finally {
     await browser.close();
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await makeGettingStartedGif();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await makeGettingStartedGif();
 
 async function getAccountScreenshotBase64String(page) {
   await page.goto(ACCOUNT_URL_STRING, { waitUntil: "networkidle2" });
@@ -60,19 +61,19 @@ function getFrameHtmlStringList(accountScreenshotBase64String) {
     getCardHtmlString(1, `<p class="big">theboringcode.dev<br>in Claude</p><p class="dim">1 minute, no Anthropic key</p>`),
     getCardHtmlString(2, `<p class="big">In Claude:</p><p>Settings <span class="ok">→</span> Connectors <span class="ok">→</span> Add custom connector</p>`),
     getCardHtmlString(3, `<p class="big">Paste</p><p><code>https://theboringcode.dev/mcp/account</code></p><p class="big ok">→ Connect</p>`),
-    getCardHtmlString(4, `<img src="data:image/png;base64,${accountScreenshotBase64String}" style="position:absolute;inset:0;width:100%;height:100%"><div class="band"><span class="ok">4/6</span> Sign in with Google</div>`, false),
-    getCardHtmlString(5, `<p class="big">Approve.</p><p>No Anthropic key needed: a free trial of our agent is included.</p>`),
+    getCardHtmlString(4, `<img src="data:image/png;base64,${accountScreenshotBase64String}" style="position:absolute;inset:0;width:100%;height:100%"><div class="band"><span class="ok">4/${STEP_COUNT_INTEGER}</span> Sign in with Google</div>`, true),
+    getCardHtmlString(5, `<p class="big">Approve.</p><p class="ok">No Anthropic key needed — free trial included</p>`),
     getCardHtmlString(6, `<p class="big">Ask your agent:</p><p class="ok">"review my changes with theboringcode"</p><p class="dim">theboringcode.dev</p>`),
   ];
 }
 
-function getCardHtmlString(stepInteger, bodyHtmlString, isStepLabelShown = true) {
-  const stepHtmlString = isStepLabelShown ? `<p class="step"><b>${stepInteger}</b> / 6</p>` : "";
+function getCardHtmlString(stepInteger, bodyHtmlString, isStepLabelHidden = false) {
+  const stepHtmlString = isStepLabelHidden ? "" : `<p class="step"><b>${stepInteger}</b> / ${STEP_COUNT_INTEGER}</p>`;
   return `<style>${CARD_STYLE_STRING}</style><body>${stepHtmlString}${bodyHtmlString}</body>`;
 }
 
-function addFrame(gif, png) {
-  const rgbaBytes = new Uint8Array(png.data);
-  const palette = quantize(rgbaBytes, PALETTE_COLOR_COUNT_INTEGER);
-  gif.writeFrame(applyPalette(rgbaBytes, palette), png.width, png.height, { palette, delay: FRAME_DELAY_MILLISECONDS_INTEGER });
+function addFrameToGifEncoder(gifEncoder, pngImage) {
+  const rgbaByteArray = new Uint8Array(pngImage.data);
+  const paletteColorList = quantize(rgbaByteArray, PALETTE_COLOR_COUNT_INTEGER);
+  gifEncoder.writeFrame(applyPalette(rgbaByteArray, paletteColorList), pngImage.width, pngImage.height, { palette: paletteColorList, delay: FRAME_DELAY_MILLISECONDS_INTEGER });
 }
