@@ -15,7 +15,7 @@
   <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
   <section>
     <p class="cmd"><span class="p">&gt;</span> cat privacy.md</p>
-    <p>Last updated December 20, 2026.</p>
+    <p>Last updated December 22, 2026. theboringcode.dev is run by Ilan Granot.</p>
     <h2>If you have an account</h2>
     <ul>
       <li>We keep your username. If you sign in with Google, we also keep your Google account ID and email address, and nothing else from Google.</li>
@@ -44,14 +44,18 @@
       <li>When an agent fetches our Markdown, text or endpoints, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address.</li>
       <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took and how it went. Never what was sent or answered (TBC's memory above is kept apart from this log). We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; apart from the memory above, the text of a review is never stored, only whether it was clean and how many findings it listed.</li>
     </ul>
-    <h2>Where it lives</h2>
+    <h2>Where it lives, and who else gets it</h2>
     <ul>
-      <li>On Cloudflare (hosting and database). We don't sell or share your data with anyone else.</li>
+      <li>Cloudflare hosts the site and its database, and keeps our usage statistics.</li>
+      <li>Anthropic gets the text of your chats and reviews, to write the answers.</li>
+      <li>Google Analytics gets page views, as described above.</li>
+      <li>GitHub and Atlassian, only if you connect them, for the reads described above.</li>
+      <li>We don't sell your data, and no one else gets it.</li>
     </ul>
     <h2>Deleting it</h2>
     <ul>
       <li>Delete your account any time at <a href="/account">/account</a>: your account, key and sessions go at once. Database backups keep them, encrypted, for at most 30 days.</li>
-      <li>Questions: open an issue at <a href="https://github.com/ilangranot/theboringcode-dev/issues">github.com/ilangranot/theboringcode-dev</a>.</li>
+      <li>To ask what we keep about you, to have it deleted, or anything else about this policy, email <a href="mailto:privacy@theboringcode.dev">privacy@theboringcode.dev</a>.</li>
     </ul>
   </section>
 </main>
