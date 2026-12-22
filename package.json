@@ -10,13 +10,17 @@
     "deploy": "node scripts/build.mjs && wrangler deploy",
     "logos": "python3 brand/make_logos.py",
     "build": "node scripts/build.mjs",
-    "eval": "python3 evals/agent_learns/run_eval.py"
+    "eval": "python3 evals/agent_learns/run_eval.py",
+    "gif:getting-started": "node scripts/getting_started_gif/make_gif.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "AGPL-3.0-only",
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.5.0",
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^26.3.0",
     "rdf-validate-shacl": "^0.7.0",
     "wrangler": "^4.173.1"
   },
