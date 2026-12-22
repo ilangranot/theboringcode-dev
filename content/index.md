@@ -12,6 +12,12 @@ url: https://theboringcode.dev/
 
 If code should be only one thing, then it should be boring.
 
+## Getting started
+
+In Claude (claude.ai or the desktop app), as a custom connector, no Anthropic key needed:
+
+![Getting started: add theboringcode.dev as a custom connector in Claude, sign in with Google, no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
+
 ## README
 
 Point your agent to theboringcode.dev
@@ -23,10 +29,6 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/acco
 ```
 
 Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
-
-Or in Claude (claude.ai or the desktop app), as a custom connector, no Anthropic key needed:
-
-![Getting started: add theboringcode.dev as a custom connector in Claude, sign in with Google, no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
 
 Or without signing in, in your terminal:
 
