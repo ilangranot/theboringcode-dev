@@ -1,6 +1,6 @@
 // The home page getting-started slideshow: shows one frame at a time, stepped by the ← → buttons or the arrow keys, wrapping around.
 const slidesElement = document.querySelector("[data-slides]");
-const slideElementList = slidesElement.querySelectorAll("img");
+const slideElementList = slidesElement.querySelectorAll(".slide");
 const countElement = slidesElement.querySelector("[data-count]");
 let currentSlideIndexInteger = 0;
 

@@ -22,7 +22,7 @@ In Claude Code, signed in, no Anthropic key needed (free trial included):
 
 Point your agent to theboringcode.dev
 
-Best, signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:
+Best option, sign in with Google: use a free trial of our agent:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
@@ -30,7 +30,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/acco
 
 Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
-Or without signing in, in your terminal:
+Or without signing in, just getting the basic rules, in your terminal:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp

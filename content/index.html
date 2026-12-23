@@ -48,23 +48,22 @@
     <p class="cmd"><span class="p">&gt;</span> open getting_started/</p>
     <p>In Claude Code, signed in, no Anthropic key needed (free trial included):</p>
     <div data-slides>
-      <img class="demo" src="/img/getting_started/1.png" width="1200" height="675" alt="Step 1 of 6: theboringcode.dev in Claude Code, 1 minute, no Anthropic key">
-      <img class="demo" src="/img/getting_started/2.png" width="1200" height="675" alt="Step 2 of 6: in Claude Code, type ! claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account" loading="lazy" hidden>
-      <img class="demo" src="/img/getting_started/3.png" width="1200" height="675" alt="Step 3 of 6: then type /mcp, pick theboringcode, choose Authenticate" loading="lazy" hidden>
-      <img class="demo" src="/img/getting_started/4.png" width="1200" height="675" alt="Step 4 of 6: sign in with Google on theboringcode.dev/account" loading="lazy" hidden>
-      <img class="demo" src="/img/getting_started/5.png" width="1200" height="675" alt="Step 5 of 6: approve; no Anthropic key needed, free trial included" loading="lazy" hidden>
-      <img class="demo" src="/img/getting_started/6.png" width="1200" height="675" alt="Step 6 of 6: ask your agent: review my changes with theboringcode" loading="lazy" hidden>
-      <p class="slide-nav"><button type="button" data-step="-1" aria-label="Previous step">←</button> <span data-count aria-live="polite">1 / 6</span> <button type="button" data-step="1" aria-label="Next step">→</button></p>
+      <div class="slide"><p class="big">Install our MCP to improve your code<br>using theboringcode.dev in Claude Code</p><p class="dim">No Anthropic key needed</p></div>
+      <div class="slide" hidden><p class="big">To connect, in Claude Code type:</p><pre class="cli"><code>! claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp/<wbr>account</code></pre></div>
+      <div class="slide" hidden><p class="big">Then type:</p><pre class="cli"><code>/mcp</code></pre><p>→ theboringcode → Authenticate</p></div>
+      <div class="slide" hidden><p class="big">Sign in with Google and approve connection</p><img class="shot" src="/img/getting_started/account.png" width="768" height="359" alt="theboringcode.dev/account with the continue with Google button" loading="lazy"><p class="ok">No Anthropic key needed — free trial included</p></div>
+      <div class="slide" hidden><p class="big">Ask your agent:</p><p class="ok">"review my changes with theboringcode"</p></div>
+      <p class="slide-nav"><button type="button" data-step="-1" aria-label="Previous step">←</button> <span data-count aria-live="polite">1 / 5</span> <button type="button" data-step="1" aria-label="Next step">→</button></p>
     </div>
   </section>
 
   <section>
     <p class="cmd"><span class="p">&gt;</span> cat README.md</p>
     <p>Point your agent to <a href="/llms.txt">theboringcode.dev</a></p>
-    <p class="gap">Best, signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:</p>
+    <p class="gap">Best option, sign in with Google: use a free trial of our agent:</p>
     <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp/<wbr>account</code></pre>
     <p>Then, in Claude Code, type <code>/mcp</code>, pick theboringcode and choose Authenticate.</p>
-    <p class="gap">Or without signing in, in your terminal:</p>
+    <p class="gap">Or without signing in, just getting the basic rules, in your terminal:</p>
     <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp</code></pre>
   </section>
 
@@ -91,15 +90,17 @@
 </main>
 <footer>© <span id="y">2026-2027</span> theboringcode.dev · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> · uses <a href="https://policies.google.com/technologies/partner-sites">Google Analytics</a> · <a href="/privacy">privacy</a> · last updated <time id="updated" datetime="<!-- build_time -->"><!-- build_time --></time></footer>
 <script>
-  // Every terminal command gets a copy button.
+  // Every terminal command gets a copy button: a copy icon that turns into a ✓ for 1.5 seconds after a click.
+  const copyIconHtmlString = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
   for (const cliElement of document.querySelectorAll("pre.cli")) {
     const copyButton = document.createElement("button");
     copyButton.className = "copy";
-    copyButton.textContent = "copy";
+    copyButton.setAttribute("aria-label", "Copy command");
+    copyButton.innerHTML = copyIconHtmlString;
     copyButton.addEventListener("click", async () => {
       await navigator.clipboard.writeText(cliElement.querySelector("code").textContent);
-      copyButton.textContent = "copied";
-      setTimeout(() => { copyButton.textContent = "copy"; }, 1500);
+      copyButton.textContent = "✓";
+      setTimeout(() => { copyButton.innerHTML = copyIconHtmlString; }, 1500);
     });
     cliElement.append(copyButton);
   }
