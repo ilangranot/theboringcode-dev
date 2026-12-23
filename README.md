@@ -47,7 +47,7 @@ As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/gr
 
 ## Studies & tests
 
-**TL;DR:** connect your agent to theboringcode.dev once and it writes boring code without being told: 100% on every check, nothing in the prompt. Agents that are told to read the site do about as well; agents with neither don't.
+**TL;DR:** connect your agent to theboringcode.dev once and it follows the naming rules without being told: 14 of the last 14 connected runs, against 0 of 10 runs without it. Its code is shorter too: 51 lines on average, against 90. Docs are not there yet: every public function was documented in 8 of those 14.
 
 **What we test:** does an agent actually learn from theboringcode.dev? Fresh agents get the same small task, a CLI that lists a customer's unpaid invoices. Four groups:
 - **Connected (MCP):** the site is connected as an MCP server, and nothing in the prompt mentions it.
@@ -63,7 +63,7 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 
 **Run it:** `npm run eval` (one agent per group), or `npm run eval -- --runs 3` for a fairer comparison. Run only some groups with `--conditions with_mcp,baseline`, and use `--mcp-url` to test a preview. Results go to `evals/agent_learns/runs/<time>/report.md`.
 
-**Latest run** (2026-12-16, sonnet, 3 agents per group, averages; MCP group on the preview of this change, others on the live site):
+**Last run with all four groups** (2026-12-16, sonnet, 3 agents per group, averages; MCP group on the preview of that change, others on the live site):
 
 | | Connected (MCP), not told anything | Told: read `llms.txt` | Told: read the graph | Neither |
 |---|---|---|---|---|
@@ -79,11 +79,13 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 | Applied the lesson | 100% | 100% | 100% | 100% |
 
 **What we learned:**
-- **Connected beats told.** The MCP agents scored 100% on every check, and nobody asked them to.
+- **Connected beats told, on that day.** The MCP agents scored 100% on every check, and nothing in the prompt asked them to (the server's own instructions do).
   - The first MCP run created no skill in turn 1, because MCP prompts only run when a user starts them.
   - Making the skill the explicit first step, in the server's instructions and the tool description, fixed it.
 - **The graph alone teaches the code rules but not the setup:** agents that read only `graph.md` skip the skill. `llms.txt` and MCP carry that step.
-- **Caveat:** 3 runs per group is a signal, not proof.
+- **Since then, not every check held.** Five connected batches from 2026-12-16 to 2026-12-19, 14 agents, on different versions of the server: naming 100% in all 14, every public function documented in 8, researched before acting in 9. The newest batch (2 agents) documented 21% of public functions and researched in neither.
+- **0% without the site is expected:** those agents were never told our naming rules. It shows that the rules arrive, not that other names are wrong. Shorter isn't automatically better either: some of the longer versions check more bad input.
+- **Caveat:** one small task, one model and 3 runs per group is a signal, not proof.
 
 ### What agents say
 
