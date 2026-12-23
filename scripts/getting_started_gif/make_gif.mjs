@@ -15,7 +15,7 @@ const PALETTE_COLOR_COUNT_INTEGER = 128;
 
 const CARD_STYLE_STRING = `
   html, body { margin: 0; width: ${WIDTH_INTEGER}px; height: ${HEIGHT_INTEGER}px; background: #111111; color: #f2f2f2; }
-  body { font: 400 40px/1.4 "JetBrains Mono", ui-monospace, Menlo, monospace; display: flex; flex-direction: column; justify-content: center; padding: 0 90px; box-sizing: border-box; position: relative; }
+  body { font: 400 40px/1.4 "JetBrains Mono", ui-monospace, Menlo, monospace; display: flex; flex-direction: column; justify-content: center; padding: 0 90px; box-sizing: border-box; }
   .step { color: #8a8a8a; font-size: 26px; margin-bottom: 28px; }
   .step b { color: #3ddc84; font-weight: 700; }
   .big { font-size: 52px; font-weight: 700; }
@@ -53,7 +53,7 @@ function getFrameHtmlStringList() {
     getCardHtmlString(1, `<p class="big">theboringcode.dev<br>in Claude</p><p class="dim">1 minute, no sign-up, no Anthropic key</p>`),
     getCardHtmlString(2, `<p class="big">In Claude:</p><p>Settings <span class="ok">→</span> Connectors <span class="ok">→</span> Add custom connector</p>`),
     getCardHtmlString(3, `<p class="big">Paste</p><p><code>https://theboringcode.dev/mcp</code></p><p class="big ok">→ Add</p>`),
-    getCardHtmlString(4, `<p class="big">That's it.</p><p class="ok">No sign-in. No Anthropic key needed.</p>`),
+    getCardHtmlString(4, `<p class="big">That's it.</p><p class="ok">No sign-up. No Anthropic key needed.</p>`),
     getCardHtmlString(5, `<p class="big">Ask your agent:</p><p class="ok">"review my changes with theboringcode"</p><p class="dim">theboringcode.dev</p>`),
   ];
 }
