@@ -61,6 +61,7 @@ test("a walk that leaves the graph, an unwalked tree and a cut-off answer are ga
     [{ uncoveredDecisionList: [], walkList: getWalkListWith(getWalk("naming_tree", "are_names_added=no is_type_missing=yes")) }, /^walk left the graph: naming_tree/],
     [{ uncoveredDecisionList: [], walkList: CLEAN_WALK_LIST.slice(1) }, /^walk left the graph: context_tree was not walked/],
     ["{", /^no complete walk: max_tokens/, "max_tokens"],
+    ["my secret code", /^no complete walk: the answer is not JSON$/],
   ]) {
     setClaudeAnswerList([answer, "Clean."], stopReasonString);
     const replyDict = await getGraphReplyDict({}, "review_code_changes", REQUEST_DICT);

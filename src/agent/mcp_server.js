@@ -136,7 +136,7 @@ function getProjectString(pullRequestUrlString, projectString) {
 
 async function getAnswerString(env, callerDict, ctx, { toolString, messageString, diffString, fileDictList = [], pullRequestUrlString, projectString, issueKeyString, effortString, fallbackString }) {
   const startMillisecondInteger = Date.now();
-  const addDataPoint = (outcomeString, usage, coverageString = getNoDecisionString(env)) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, coverageString, startMillisecondInteger, sessionDict: callerDict.sessionDict });
+  const addDataPoint = (outcomeString, usage, coverageString = getNoDecisionCoverageString(env)) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, coverageString, startMillisecondInteger, sessionDict: callerDict.sessionDict });
   const isAllowed = !env.AGENT_RATE_LIMITER || (await env.AGENT_RATE_LIMITER.limit({ key: callerDict.rateKeyString })).success;
   if (!isAllowed || !callerDict.apiKeyString) {
     addDataPoint(isAllowed ? "fallback_no_key" : "fallback_rate_limited");
@@ -169,7 +169,7 @@ function getCountedToolHandler(env, callerDict, toolString, toolHandler) {
   return async (argumentDict, ctx) => {
     const startMillisecondInteger = Date.now();
     const result = await toolHandler(argumentDict, ctx);
-    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", coverageString: getNoDecisionString(env), startMillisecondInteger, sessionDict: callerDict.sessionDict });
+    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", coverageString: getNoDecisionCoverageString(env), startMillisecondInteger, sessionDict: callerDict.sessionDict });
     return result;
   };
 }
@@ -178,7 +178,7 @@ function isGraphWalkOn(env) {
   return env.GRAPH_WALK === "on";
 }
 
-function getNoDecisionString(env) {
+function getNoDecisionCoverageString(env) {
   return isGraphWalkOn(env) ? "no_decision" : "";
 }
 

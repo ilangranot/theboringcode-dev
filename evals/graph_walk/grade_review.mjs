@@ -35,8 +35,8 @@ export function getGradeDict(replyString, expectedProblemList) {
  */
 export function getConsistencyNumber(locationListByRunList) {
   const overlapNumberList = locationListByRunList.flatMap((firstList, indexInteger) => locationListByRunList.slice(indexInteger + 1).map((secondList) => {
-    const allSet = new Set([...firstList, ...secondList]);
-    return allSet.size ? firstList.filter((locationString) => secondList.includes(locationString)).length / allSet.size : 1;
+    const unionLocationSet = new Set([...firstList, ...secondList]);
+    return unionLocationSet.size ? firstList.filter((locationString) => secondList.includes(locationString)).length / unionLocationSet.size : 1;
   }));
   return overlapNumberList.reduce((sumNumber, overlapNumber) => sumNumber + overlapNumber, 0) / overlapNumberList.length;
 }

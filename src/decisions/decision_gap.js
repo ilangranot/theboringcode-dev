@@ -1,4 +1,5 @@
-// The decisions the graph is missing (D1 table decision_gap): what kind of decision a call needed, for which tool. Never what the caller sent.
+// The decisions the graph is missing (D1 table decision_gap): what kind of decision a call needed, for which tool, in general words.
+// Claude writes them and is told never to quote the caller; nothing but the length cap enforces that.
 // Each one is a candidate for a new branch: docs/decision_graph.md, "From a gap to a new branch".
 const MAX_DECISION_CHARACTER_INTEGER = 200;
 const SCHEMA_STATEMENT_LIST = [

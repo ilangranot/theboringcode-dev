@@ -37,11 +37,19 @@ export async function getGraphReplyDict(env, toolString, requestDict) {
   const torahStore = await getTorahStore(env);
   const treeDictList = getDecisionTreeList(torahStore, toolString);
   if (!treeDictList.length) return getGapReplyDict(env, requestDict, [`${toolString} has no decision tree`]);
+  const reachableNodeDict = getReachableNodeDict(torahStore, treeDictList);
   const { contentString } = getRequestContentDict(requestDict);
   const { textString, stopReasonString, usage } = await getClaudeAnswerDict({ apiKeyString: requestDict.apiKeyString, effortString: requestDict.effortString,
-    systemString: getGraphPromptString(torahStore, treeDictList), messageList: [{ role: "user", content: contentString }], schemaDict: getAnswerSchemaDict(torahStore, treeDictList) });
+    systemString: getGraphPromptString(treeDictList, reachableNodeDict), messageList: [{ role: "user", content: contentString }], schemaDict: getAnswerSchemaDict(treeDictList, reachableNodeDict) });
   if (stopReasonString !== "end_turn") return getGapReplyDict(env, requestDict, [`no complete walk: ${stopReasonString}`], usage);
-  const { uncoveredDecisionList, walkList } = JSON.parse(textString);
+  let answerDict;
+  try {
+    answerDict = JSON.parse(textString);
+  } catch {
+    // The parser's own message quotes the answer, which must not reach the gap log.
+    return getGapReplyDict(env, requestDict, ["no complete walk: the answer is not JSON"], usage);
+  }
+  const { uncoveredDecisionList, walkList } = answerDict;
   if (uncoveredDecisionList.length) return getGapReplyDict(env, requestDict, uncoveredDecisionList, usage);
   try {
     const walkDictList = getCheckedWalkDictList(torahStore, treeDictList, walkList);
@@ -57,8 +65,7 @@ async function getGapReplyDict(env, requestDict, gapStringList, spentUsage = {})
   return { replyString: replyString && `${replyString}\n\n${GAP_NOTE_STRING}`, usage: totalUsage, coverageString: "gap", decisionPathString: "", gapStringList };
 }
 
-function getGraphPromptString(torahStore, treeDictList) {
-  const { decisionDictList, leafDictList } = getReachableNodeDict(torahStore, treeDictList);
+function getGraphPromptString(treeDictList, { decisionDictList, leafDictList }) {
   const treeString = treeDictList.map(({ idString, labelString, startIdString }) => `- ${idString} (${labelString}) starts at ${startIdString}`).join("\n");
   const decisionString = decisionDictList.map(({ idString, questionString, answerDictList }) => [`${idString}: ${questionString}`,
     ...answerDictList.map(({ keyString, labelString, nextIdString }) => `  ${keyString} (${labelString}) -> ${nextIdString}`)].join("\n")).join("\n");
@@ -66,8 +73,7 @@ function getGraphPromptString(torahStore, treeDictList) {
   return `${GRAPH_BRIEF_STRING}\nTrees:\n${treeString}\n\nDecisions:\n${decisionString}\n\nLeaves:\n${leafString}\n`;
 }
 
-function getAnswerSchemaDict(torahStore, treeDictList) {
-  const { decisionDictList } = getReachableNodeDict(torahStore, treeDictList);
+function getAnswerSchemaDict(treeDictList, { decisionDictList }) {
   const answerKeyList = [...new Set(decisionDictList.flatMap(({ answerDictList }) => answerDictList.map(({ keyString }) => keyString)))];
   const getObjectSchemaDict = (propertyDict) => ({ type: "object", properties: propertyDict, required: Object.keys(propertyDict), additionalProperties: false });
   return getObjectSchemaDict({
@@ -85,15 +91,15 @@ function getAnswerSchemaDict(torahStore, treeDictList) {
 }
 
 function getReachableNodeDict(torahStore, treeDictList) {
-  const nodeDictById = new Map();
+  const nodeDictByIdMap = new Map();
   const addNode = (nodeIdString) => {
-    if (nodeDictById.has(nodeIdString)) return;
+    if (nodeDictByIdMap.has(nodeIdString)) return;
     const nodeDict = getDecisionNode(torahStore, nodeIdString);
-    nodeDictById.set(nodeIdString, nodeDict);
+    nodeDictByIdMap.set(nodeIdString, nodeDict);
     nodeDict.answerDictList?.forEach(({ nextIdString }) => addNode(nextIdString));
   };
   treeDictList.forEach(({ startIdString }) => addNode(startIdString));
-  const nodeDictList = [...nodeDictById.values()];
+  const nodeDictList = [...nodeDictByIdMap.values()];
   return { decisionDictList: nodeDictList.filter(({ questionString }) => questionString), leafDictList: nodeDictList.filter(({ questionString }) => !questionString) };
 }
 
