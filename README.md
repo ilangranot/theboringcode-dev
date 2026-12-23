@@ -131,7 +131,7 @@ Two modes, chosen per call:
   {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
   ```
 
-  - **What is sent:** the git diff of the repo's tracked files against the last commit, and the whole content of new files that aren't gitignored, in the folder the agent runs in and below.
+  - **What is sent:** the git diff of every tracked file in the repo against the last commit, and the whole content of new files that aren't gitignored (only those in the folder the agent runs in and below).
   - **What is skipped:** files with these names, in any folder, tracked or not, upper or lower case: `.env`, `.env.*` (`.env.example` is sent), `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `credentials*.json`, `.npmrc`, `.netrc`. Only names are checked: a secret inside any other file is sent.
 
 ### Review every pull request (GitHub Action)

@@ -35,6 +35,18 @@ test("a repo without a commit yet skips secret files too", (testContext) => {
   assertOnlyNormalFilesSent(testRepoDict, "changed");
 });
 
+test("run from a subfolder, secret files anywhere in the repo never reach curl, and new files above it aren't sent", (testContext) => {
+  const testRepoDict = getTestRepoDict(testContext);
+  appendToEveryFile(testRepoDict, "committed");
+  commitAll(testRepoDict);
+  appendToEveryFile(testRepoDict, "changed");
+  for (const filePathString of ["new_above.js", "sub/new_below.js", "sub/.env.test"]) {
+    writeFileSync(join(testRepoDict.repoPathString, filePathString), `<${filePathString}>\n`);
+  }
+  const sentString = assertOnlyNormalFilesSent(testRepoDict, "changed", "sub");
+  assert.deepEqual(["<new_above.js>", "<sub/new_below.js>", "<sub/.env.test>"].map((lineString) => sentString.includes(lineString)), [false, true, false]);
+});
+
 test("curl is not called when only secret files changed", (testContext) => {
   const testRepoDict = getTestRepoDict(testContext);
   writeFileSync(join(testRepoDict.repoPathString, ".env"), "FAKE_SECRET=fake\n");
@@ -63,18 +75,19 @@ function appendToEveryFile({ repoPathString }, stageString) {
   }
 }
 
-function assertOnlyNormalFilesSent(testRepoDict, stageString) {
-  const hookResult = runHook(testRepoDict);
+function assertOnlyNormalFilesSent(testRepoDict, stageString, folderNameString = "") {
+  const hookResult = runHook(testRepoDict, folderNameString);
   assert.deepEqual([hookResult.status, hookResult.stderr], [2, "stub finding\n"]);
   const sentString = readFileSync(testRepoDict.sentPathString, "utf8");
   for (const filePathString of getFilePathList(SECRET_FILE_NAME_LIST)) assert.ok(!sentString.includes(`<${filePathString}>`), `${filePathString} was sent`);
   for (const filePathString of getFilePathList(NORMAL_FILE_NAME_LIST)) {
     assert.ok(sentString.includes(`+${getFakeLineString(filePathString, stageString)}`), `${filePathString} was not sent`);
   }
+  return sentString;
 }
 
-function runHook({ repoPathString, environmentDict }) {
-  return spawnSync("sh", [HOOK_PATH_STRING], { cwd: repoPathString, env: environmentDict, input: "{}", encoding: "utf8" });
+function runHook({ repoPathString, environmentDict }, folderNameString = "") {
+  return spawnSync("sh", [HOOK_PATH_STRING], { cwd: join(repoPathString, folderNameString), env: environmentDict, input: "{}", encoding: "utf8" });
 }
 
 function commitAll(testRepoDict) {
