@@ -8,6 +8,7 @@ import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterU
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
+import { deleteDecisionGapsByUserId, getDecisionGapRowListByUserId } from "../decisions/decision_gap.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
@@ -47,6 +48,7 @@ const ROUTE_HANDLER_DICT = {
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "DELETE /api/memory": deleteMemoryResponse,
+  "GET /api/decision-gaps": getDecisionGapsResponse,
   "POST /api/chat": postChatResponse,
   "DELETE /api/account": deleteAccountResponse,
   "GET /api/auth/providers": getProvidersResponse,
@@ -167,7 +169,14 @@ async function deleteMemoryResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
+  await deleteDecisionGapsByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
+}
+
+async function getDecisionGapsResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  return getJsonResponse({ gapRowList: await getDecisionGapRowListByUserId(env, userRow.id) });
 }
 
 async function postChatResponse(request, env, sessionDict) {
@@ -197,6 +206,7 @@ async function deleteAccountResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
+  await deleteDecisionGapsByUserId(env, userRow.id);
   await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
