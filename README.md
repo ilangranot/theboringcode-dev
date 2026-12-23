@@ -2,6 +2,8 @@
 
 # The Boring Code Dev
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-ilangranot-theboringcode-dev-e6a52d8b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-ilangranot-theboringcode-dev-e6a52d8b)
+
 > If code should be only one thing, then it should be boring.
 
 ## What this is
