@@ -62,8 +62,8 @@ pre.cli code::before { content: "$ "; color: var(--dim); user-select: none; }
 pre.cli .copy { flex: none; font-size: .85em; padding: .05rem .6rem; color: var(--fg); background: #262626; border: 1px solid #333; }
 pre.cli .copy:hover { border-color: var(--dim); }
 :not(pre) > code { background: #1b1b1b; border: 1px solid #262626; border-radius: 4px; padding: 0 .3em; font-size: .92em; }
-/* Account link, top right of every page (account_link.js) */
-.account-link { position: absolute; top: max(env(safe-area-inset-top), 1rem); right: 20px; font-size: .85em; }
+/* Account link, top right of the content column on every page (account_link.js) */
+.account-link { position: absolute; top: max(env(safe-area-inset-top), 1rem); right: max(20px, (100% - 720px) / 2); font-size: .85em; }
 .usage { border-collapse: collapse; font-size: .85em; margin-bottom: .6rem; }
 .usage th, .usage td { padding: .1rem 2ch .1rem 0; text-align: right; }
 .usage th:first-child, .usage td:first-child { text-align: left; }
