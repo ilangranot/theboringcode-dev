@@ -8,6 +8,8 @@ url: https://theboringcode.dev/
 
 > If code should be only one thing, then it should be boring.
 
+A set of simple rules wrapped in an open-source framework to improve your software development process. Proven.
+
 ## Philosophy
 
 If code should be only one thing, then it should be boring.
