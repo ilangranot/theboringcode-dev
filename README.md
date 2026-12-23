@@ -1,4 +1,4 @@
-<p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a></p>
+<p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a> <a href="https://www.tensorblock.co/mcp/servers/github-ilangranot-theboringcode-dev-e6a52d8b"><img src="https://mcp-index.tensorblock.co/v1/servers/github-ilangranot-theboringcode-dev-e6a52d8b/badge.svg" alt="Indexed on TensorBlock MCP Index"></a></p>
 
 # The Boring Code Dev
 
