@@ -137,7 +137,7 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
   assert.match(mcpClient.getInstructions(), /At the start of every session, before your first reply .* call get_the_torah.*When your user gives no task/);
-  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
+  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "walk_the_graph", "review_code_changes", "talk_to_theboringcode"]);
   assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once: if the change is for a story, also send its `issueKey`; /);
   assert.match(mcpClient.getInstructions(), /When you work from their tracker, start a recurring board check right away .* until your user says stop; start a new ticket assigned to you, or created by your user and left unassigned, as new work\./);
   assert.match((await mcpClient.callTool({ name: "list_principles", arguments: {} })).content[0].text, /^- Educate yourself\n[\s\S]*\n\nTitles only: call get_the_torah for the rules before you act\.$/);
