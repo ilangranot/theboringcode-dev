@@ -35,8 +35,9 @@ async function runEval(runCountInteger, onlyCaseString) {
   const runDirString = join(EVAL_DIR_STRING, "runs", new Date().toISOString().replace(/[:.]/g, "-"));
   mkdirSync(runDirString, { recursive: true });
   writeFileSync(join(runDirString, "results.json"), JSON.stringify(resultDictList, null, 2));
-  writeFileSync(join(runDirString, "report.md"), getReportString(caseStringList, resultDictList, runCountInteger));
-  console.log(`\n${getReportString(caseStringList, resultDictList, runCountInteger)}\n${runDirString}`);
+  const reportString = getReportString(caseStringList, resultDictList, runCountInteger);
+  writeFileSync(join(runDirString, "report.md"), reportString);
+  console.log(`\n${reportString}\n${runDirString}`);
 }
 
 async function getResultDict({ caseString, wayString, runInteger }) {

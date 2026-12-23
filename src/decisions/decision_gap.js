@@ -2,6 +2,7 @@
 // Claude writes them and is told never to quote the caller; nothing but the length cap enforces that.
 // Each one is a candidate for a new branch: docs/decision_graph.md, "From a gap to a new branch".
 const MAX_DECISION_CHARACTER_INTEGER = 200;
+const USER_LINK_MILLISECOND_INTEGER = 30 * 24 * 60 * 60 * 1000;
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS decision_gap (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, tool TEXT NOT NULL, decision TEXT NOT NULL, user_id INTEGER, is_notrack INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS decision_gap_user ON decision_gap(user_id)",
@@ -46,6 +47,17 @@ export async function getDecisionGapRowListByUserId(env, userIdInteger) {
 export async function deleteDecisionGapsByUserId(env, userIdInteger) {
   await getSchemaReadyPromise(env);
   await env.DB.prepare("DELETE FROM decision_gap WHERE user_id = ?").bind(userIdInteger).run();
+}
+
+/**
+ * Unlinks gaps older than 30 days from the user whose call had them; what was missing stays, for planning.
+ *
+ * @param {object} env Worker env with DB
+ * @returns {Promise<void>}
+ */
+export async function unlinkExpiredDecisionGaps(env) {
+  await getSchemaReadyPromise(env);
+  await env.DB.prepare("UPDATE decision_gap SET user_id = NULL WHERE user_id IS NOT NULL AND created_at < ?").bind(new Date(Date.now() - USER_LINK_MILLISECOND_INTEGER).toISOString()).run();
 }
 
 function getSchemaReadyPromise(env) {

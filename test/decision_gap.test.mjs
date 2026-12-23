@@ -11,7 +11,7 @@ mock.module("../src/agent/torah_source.js", { namedExports: { getPrincipleDictLi
 mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000, getAgentReplyDict: async () => ({ replyString: "Answered.", usage: {} }) } });
 const { getMcpResponse } = await import("../src/agent/mcp_server.js");
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
-const { addDecisionGapRowList } = await import("../src/decisions/decision_gap.js");
+const { addDecisionGapRowList, unlinkExpiredDecisionGaps } = await import("../src/decisions/decision_gap.js");
 
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const { testDatabase, DB } = getSqliteD1Dict();
@@ -68,6 +68,20 @@ test("a user sees only their own gaps, most frequent first, and deleting the acc
   assert.equal((await getApiResponse("/api/account", "DELETE", null, cookieString)).status, 200);
   assert.equal(testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM decision_gap WHERE user_id = ?").get(userIdInteger).rowCount, 0);
   assert.equal(testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM decision_gap WHERE user_id = 999").get().rowCount, 1);
+});
+
+test("deleting the memory deletes the gaps, and a gap older than 30 days loses its user but stays for planning", async () => {
+  const signupResponse = await getApiResponse("/api/signup", "POST", { username: "gap_user_2", password: "correct horse battery staple" });
+  const cookieString = signupResponse.headers.get("set-cookie").split(";")[0];
+  const userIdInteger = testDatabase.prepare("SELECT id FROM users WHERE username = 'gap_user_2'").get().id;
+  const getUserGapList = () => testDatabase.prepare("SELECT decision FROM decision_gap WHERE user_id = ? ORDER BY id").all(userIdInteger).map(({ decision }) => decision);
+  await addDecisionGapRowList(getEnv("on"), { toolString: "review_code_changes", gapStringList: ["old", "new"], userIdInteger });
+  testDatabase.prepare("UPDATE decision_gap SET created_at = '2020-01-01T00:00:00.000Z' WHERE decision = 'old'").run();
+  await unlinkExpiredDecisionGaps(getEnv("on"));
+  assert.deepEqual(getUserGapList(), ["new"]);
+  assert.equal(testDatabase.prepare("SELECT user_id FROM decision_gap WHERE decision = 'old'").get().user_id, null);
+  assert.equal((await getApiResponse("/api/memory", "DELETE", null, cookieString)).status, 204);
+  assert.deepEqual(getUserGapList(), []);
 });
 
 async function getConnectedClient(graphWalkString, sessionDict) {

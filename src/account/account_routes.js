@@ -169,6 +169,7 @@ async function deleteMemoryResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
+  await deleteDecisionGapsByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
 }
 
