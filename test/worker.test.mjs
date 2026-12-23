@@ -69,6 +69,13 @@ test("bad or missing query is a 400; OPTIONS preflight is a 204", async () => {
   assert.match(preflightResponse.headers.get("access-control-allow-methods"), /POST/);
 });
 
+test("/claude-md-ignored is HTML with a Markdown twin in the Link header", async () => {
+  const response = await worker.fetch(`${SITE_URL_STRING}/claude-md-ignored`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+  assert.match(response.headers.get("link"), /<\/claude-md-ignored\.md>; rel="alternate"/);
+});
+
 test("/graph is HTML with a Markdown twin in the Link header", async () => {
   const response = await worker.fetch(`${SITE_URL_STRING}/graph`);
   assert.equal(response.status, 200);
