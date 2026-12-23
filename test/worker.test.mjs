@@ -136,11 +136,11 @@ test("the /graph page's default query gives every block its text as rdfs:comment
 test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one principle", async () => {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
-  assert.match(mcpClient.getInstructions(), /At the start of every session, before your first reply .* call get_the_torah.*When your user gives no task/);
+  assert.match(mcpClient.getInstructions(), /^theboringcode\.dev serves the Torah.*get_the_torah returns the rules/);
+  assert.doesNotMatch(mcpClient.getInstructions(), /every session|before your first reply|right away|before you report back/i);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
-  assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once: if the change is for a story, also send its `issueKey`; /);
-  assert.match(mcpClient.getInstructions(), /When you work from their tracker, start a recurring board check right away .* until your user says stop; start a new ticket assigned to you, or created by your user and left unassigned, as new work\./);
-  assert.match((await mcpClient.callTool({ name: "list_principles", arguments: {} })).content[0].text, /^- Educate yourself\n[\s\S]*\n\nTitles only: call get_the_torah for the rules before you act\.$/);
+  assert.match(mcpClient.getInstructions(), /If the change is for a Jira story, also send its `issueKey`\. /);
+  assert.match((await mcpClient.callTool({ name: "list_principles", arguments: {} })).content[0].text, /^- Educate yourself\n[\s\S]*\n\nTitles only: get_the_torah returns the rules\.$/);
   assert.match(mcpClient.getInstructions(), /and the whole current content of every file it changes; if the review asks for other files, call again with them/);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a.py", contentString: "is_paid = False\n" }] } })).content[0].text, /^Clean/);
   assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a\"><x", contentString: "" }] } })).isError, true);
