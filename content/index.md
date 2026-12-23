@@ -14,8 +14,6 @@ A set of simple rules wrapped in an open-source framework to improve your softwa
 
 If code should be only one thing, then it should be boring.
 
-Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Open source.
-
 ## Getting started
 
 ![Getting started: in Claude Code, add https://theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
