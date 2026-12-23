@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Boring Code Dev</title>
-<meta name="description" content="If code should be only one thing, then it should be boring.">
+<title>The Boring Code Dev: coding rules and code review for AI agents</title>
+<meta name="description" content="Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Open source.">
 <link rel="canonical" href="https://theboringcode.dev/">
 <meta name="theme-color" content="#111111">
 <meta name="color-scheme" content="dark">
@@ -19,8 +19,8 @@
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The Boring Code Dev">
-<meta property="og:title" content="The Boring Code Dev">
-<meta property="og:description" content="If code should be only one thing, then it should be boring.">
+<meta property="og:title" content="The Boring Code Dev: coding rules and code review for AI agents">
+<meta property="og:description" content="Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Open source.">
 <meta property="og:url" content="https://theboringcode.dev/">
 <meta property="og:image" content="https://theboringcode.dev/img/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -37,6 +37,7 @@
 <main class="term">
   <header class="hero">
     <img class="logo" src="/img/logo-hdr.png" width="160" height="160" alt="THE BORING CODE >DEV">
+    <p class="tagline">A set of simple rules wrapped in an open-source framework to improve your software development process. Proven.</p>
   </header>
 
   <section>
@@ -45,13 +46,25 @@
   </section>
 
   <section>
+    <p class="cmd"><span class="p">&gt;</span> open getting_started/</p>
+    <div data-slides>
+      <div class="slide"><p class="big">Install our MCP to improve your code<br>using theboringcode.dev in Claude Code</p><p class="dim">No Anthropic key needed</p></div>
+      <div class="slide" hidden><p class="big">To connect, in Claude Code type:</p><pre class="cli"><code>! claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp/<wbr>account</code></pre></div>
+      <div class="slide" hidden><p class="big">Then type:</p><pre class="cli"><code>/mcp</code></pre><p>→ theboringcode → Authenticate</p></div>
+      <div class="slide" hidden><p class="big">Sign in with Google and approve connection</p><img class="shot" src="/img/getting_started/account.png" width="768" height="359" alt="theboringcode.dev/account with the continue with Google button" loading="lazy"><p class="ok">No Anthropic key needed — free trial included</p></div>
+      <div class="slide" hidden><p class="big">Ask your agent:</p><p class="ok">"review my changes with theboringcode"</p></div>
+      <p class="slide-nav"><button type="button" data-step="-1" aria-label="Previous step">←</button> <span data-count aria-live="polite">1 / 5</span> <button type="button" data-step="1" aria-label="Next step">→</button></p>
+    </div>
+  </section>
+
+  <section>
     <p class="cmd"><span class="p">&gt;</span> cat README.md</p>
     <p>Point your agent to <a href="/llms.txt">theboringcode.dev</a></p>
-    <p class="gap">Best, signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:</p>
+    <p class="gap">Best option, sign in with Google: use a free trial of our agent:</p>
     <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp/<wbr>account</code></pre>
-    <p>Then, in Claude Code, type <code>/mcp</code>, pick theboringcode and choose Authenticate.</p>
-    <p class="gap">Or without signing in, in your terminal:</p>
+    <p class="gap">Or without signing in, just getting the basic rules, in your terminal:</p>
     <pre class="cli"><code>claude mcp add --transport http theboringcode https://theboringcode.dev/<wbr>mcp</code></pre>
+    <p>Then, in Claude Code, type <code>/mcp</code>, pick theboringcode and choose Authenticate.</p>
   </section>
 
   <section>
@@ -77,15 +90,17 @@
 </main>
 <footer>© <span id="y">2026-2027</span> theboringcode.dev · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> · uses <a href="https://policies.google.com/technologies/partner-sites">Google Analytics</a> · <a href="/privacy">privacy</a> · last updated <time id="updated" datetime="<!-- build_time -->"><!-- build_time --></time></footer>
 <script>
-  // Every terminal command gets a copy button.
+  // Every terminal command gets a copy button: a copy icon that turns into a ✓ for 1.5 seconds after a click.
+  const copyIconHtmlString = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
   for (const cliElement of document.querySelectorAll("pre.cli")) {
     const copyButton = document.createElement("button");
     copyButton.className = "copy";
-    copyButton.textContent = "copy";
+    copyButton.setAttribute("aria-label", "Copy command");
+    copyButton.innerHTML = copyIconHtmlString;
     copyButton.addEventListener("click", async () => {
       await navigator.clipboard.writeText(cliElement.querySelector("code").textContent);
-      copyButton.textContent = "copied";
-      setTimeout(() => { copyButton.textContent = "copy"; }, 1500);
+      copyButton.textContent = "✓";
+      setTimeout(() => { copyButton.innerHTML = copyIconHtmlString; }, 1500);
     });
     cliElement.append(copyButton);
   }
@@ -93,5 +108,6 @@
 <script>document.getElementById('y').textContent = new Date().getFullYear()</script>
 <script>const updatedElement = document.getElementById('updated'); updatedElement.textContent = new Date(updatedElement.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })</script>
 <script src="/account_link.js"></script>
+<script src="/slides.js"></script>
 </body>
 </html>

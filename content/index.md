@@ -1,6 +1,6 @@
 ---
 title: The Boring Code Dev
-description: If code should be only one thing, then it should be boring.
+description: Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Open source.
 url: https://theboringcode.dev/
 ---
 
@@ -8,27 +8,33 @@ url: https://theboringcode.dev/
 
 > If code should be only one thing, then it should be boring.
 
+A set of simple rules wrapped in an open-source framework to improve your software development process. Proven.
+
 ## Philosophy
 
 If code should be only one thing, then it should be boring.
+
+## Getting started
+
+![Getting started: in Claude Code, add https://theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
 
 ## README
 
 Point your agent to theboringcode.dev
 
-Best, signed in: a free trial of our agent (about $1.50) on a new account, then your own Anthropic key:
+Best option, sign in with Google: use a free trial of our agent:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
 ```
 
-Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
-
-Or without signing in, in your terminal:
+Or without signing in, just getting the basic rules, in your terminal:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 ```
+
+Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
 ## Talk to our agent
 
