@@ -45,7 +45,7 @@ button { font: inherit; color: var(--bg); background: var(--fg); border: 0; bord
 #signed-in button, #delete-key { color: var(--fg); background: none; border: 1px solid var(--dim); }
 .hint, #message, #status { color: var(--dim); font-size: .85em; margin-bottom: .6rem; }
 .gap { margin-top: 1.4rem; }
-.slide { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 30.5rem; padding: 2rem; border: 1px solid #262626; border-radius: 8px; margin: 12px 0; }
+.slide { display: flex; flex-direction: column; justify-content: center; min-height: 30.5rem; padding: 2rem; border: 1px solid #262626; border-radius: 8px; margin: 12px 0; }
 .slide[hidden] { display: none; }
 .slide p { margin: 0 0 .8rem; }
 .slide .big { font-size: 1.5rem; font-weight: 700; }

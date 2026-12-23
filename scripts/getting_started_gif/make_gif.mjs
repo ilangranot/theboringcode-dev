@@ -9,6 +9,7 @@ const { GIFEncoder, quantize, applyPalette } = gifenc;
 const ACCOUNT_URL_STRING = "https://theboringcode.dev/account";
 const OUTPUT_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started.gif", import.meta.url));
 const ACCOUNT_SHOT_DIRECTORY_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started/", import.meta.url));
+const ACCOUNT_SHOT_PADDING_INTEGER = 24;
 const WIDTH_INTEGER = 1200;
 const HEIGHT_INTEGER = 675;
 const STEP_COUNT_INTEGER = 5;
@@ -62,12 +63,14 @@ async function getAccountScreenshotBuffer(page) {
 }
 
 async function getSignInCropBuffer(page) {
-  const signInBox = await (await page.$("#signed-out")).boundingBox();
-  const cdLineBox = await (await page.$("main > .cmd")).boundingBox();
-  const { x, y, width } = { ...signInBox, y: cdLineBox.y };
-  const height = signInBox.y + signInBox.height - y;
-  const paddingInteger = 24;
-  const clip = { x: x - paddingInteger, y: y - paddingInteger, width: width + 2 * paddingInteger, height: height + 2 * paddingInteger };
+  const signInBoundingBox = await (await page.$("#signed-out")).boundingBox();
+  const commandLineBoundingBox = await (await page.$("main > .cmd")).boundingBox();
+  const clip = {
+    x: signInBoundingBox.x - ACCOUNT_SHOT_PADDING_INTEGER,
+    y: commandLineBoundingBox.y - ACCOUNT_SHOT_PADDING_INTEGER,
+    width: signInBoundingBox.width + 2 * ACCOUNT_SHOT_PADDING_INTEGER,
+    height: signInBoundingBox.y + signInBoundingBox.height - commandLineBoundingBox.y + 2 * ACCOUNT_SHOT_PADDING_INTEGER,
+  };
   return Buffer.from(await page.screenshot({ type: "png", clip }));
 }
 
