@@ -47,7 +47,7 @@ As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/gr
 
 ## Studies & tests
 
-**TL;DR:** connect your agent to theboringcode.dev once and it follows the naming rules without being told: 14 of the last 14 connected runs, against 0 of 10 runs without it. Its code is shorter too: 51 lines on average, against 90. Docs are not there yet: every public function was documented in 8 of those 14.
+**TL;DR:** connect your agent to theboringcode.dev once and it follows the naming rules without being told: 14 of 14 connected runs (five batches, 2026-12-16 to 2026-12-19), against 0 of 10 runs that were told nothing about the site. Its code is shorter too: 51 lines on average in those runs, against 90. Docs are not there yet: every public function was documented in 8 of those 14.
 
 **What we test:** does an agent actually learn from theboringcode.dev? Fresh agents get the same small task, a CLI that lists a customer's unpaid invoices. Four groups:
 - **Connected (MCP):** the site is connected as an MCP server, and nothing in the prompt mentions it.
