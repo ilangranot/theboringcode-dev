@@ -28,8 +28,8 @@ const CARD_STYLE_STRING = `
 `;
 
 /**
- * Renders the animated getting-started GIF to public/img/getting_started.gif and also writes the raw /account screenshot to
- * public/img/getting_started/account.png (slide 4 of the home page slideshow).
+ * Renders the animated getting-started GIF to public/img/getting_started.gif and also writes the /account screenshot to
+ * public/img/getting_started/account.png, cropped to the sign-in area (slide 4 of the home page slideshow).
  *
  * @throws Error if Chrome cannot be launched or the account page cannot be loaded
  */
@@ -40,7 +40,7 @@ export async function makeGettingStartedGifAndAccountShot() {
     await page.setViewport({ width: WIDTH_INTEGER, height: HEIGHT_INTEGER });
     const accountScreenshotBuffer = await getAccountScreenshotBuffer(page);
     mkdirSync(ACCOUNT_SHOT_DIRECTORY_PATH_STRING, { recursive: true });
-    writeFileSync(`${ACCOUNT_SHOT_DIRECTORY_PATH_STRING}account.png`, accountScreenshotBuffer);
+    writeFileSync(`${ACCOUNT_SHOT_DIRECTORY_PATH_STRING}account.png`, await getSignInCropBuffer(page));
     const gifEncoder = GIFEncoder();
     for (const frameHtmlString of getFrameHtmlStringList(accountScreenshotBuffer.toString("base64"))) {
       await page.setContent(frameHtmlString, { waitUntil: "load" });
@@ -61,9 +61,19 @@ async function getAccountScreenshotBuffer(page) {
   return Buffer.from(await page.screenshot({ type: "png" }));
 }
 
+async function getSignInCropBuffer(page) {
+  const signInBox = await (await page.$("#signed-out")).boundingBox();
+  const cdLineBox = await (await page.$("main > .cmd")).boundingBox();
+  const { x, y, width } = { ...signInBox, y: cdLineBox.y };
+  const height = signInBox.y + signInBox.height - y;
+  const paddingInteger = 24;
+  const clip = { x: x - paddingInteger, y: y - paddingInteger, width: width + 2 * paddingInteger, height: height + 2 * paddingInteger };
+  return Buffer.from(await page.screenshot({ type: "png", clip }));
+}
+
 function getFrameHtmlStringList(accountScreenshotBase64String) {
   return [
-    getCardHtmlString(1, `<p class="big" style="font-size: 44px">Install our MCP to improve your code using theboringcode.dev<br>in Claude Code</p><p class="dim">No Anthropic key needed</p>`),
+    getCardHtmlString(1, `<p class="big" style="font-size: 44px">Install our MCP to improve your code<br>using theboringcode.dev<br>in Claude Code</p><p class="dim">No Anthropic key needed</p>`),
     getCardHtmlString(2, `<p class="big">In Claude Code, type:</p><p><code style="display: block; font-size: 30px; padding: 14px 20px">! claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account</code></p>`),
     getCardHtmlString(3, `<p class="big">Then type:</p><p><code>/mcp</code> <span class="ok">→</span> theboringcode <span class="ok">→</span> Authenticate</p>`),
     getCardHtmlString(4, `<img src="data:image/png;base64,${accountScreenshotBase64String}" style="position:absolute;inset:0;width:100%;height:100%"><div class="band"><span class="ok">4/${STEP_COUNT_INTEGER}</span> Sign in with Google and approve</div>`, true),

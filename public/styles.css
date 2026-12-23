@@ -45,14 +45,14 @@ button { font: inherit; color: var(--bg); background: var(--fg); border: 0; bord
 #signed-in button, #delete-key { color: var(--fg); background: none; border: 1px solid var(--dim); }
 .hint, #message, #status { color: var(--dim); font-size: .85em; margin-bottom: .6rem; }
 .gap { margin-top: 1.4rem; }
-.slide { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 25rem; padding: 2rem; border: 1px solid #262626; border-radius: 8px; margin: 12px 0; }
+.slide { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 30.5rem; padding: 2rem; border: 1px solid #262626; border-radius: 8px; margin: 12px 0; }
 .slide[hidden] { display: none; }
 .slide p { margin: 0 0 .8rem; }
 .slide .big { font-size: 1.5rem; font-weight: 700; }
 .slide .dim { color: var(--dim); }
 .slide pre.cli { margin: 0 0 .8rem; padding: .8rem 1rem; background: #2a2a2a; border-color: #3a3a3a; border-radius: 6px; font-size: .9em; }
 .slide pre.cli code::before { content: none; }
-.shot { display: block; max-width: 100%; height: auto; max-height: 12rem; object-fit: contain; align-self: flex-start; margin-bottom: .8rem; border: 1px solid #262626; border-radius: 8px; }
+.shot { display: block; max-width: 100%; height: auto; margin-bottom: .8rem; border: 1px solid #262626; border-radius: 8px; }
 .slide-nav { display: flex; align-items: center; gap: 1rem; margin: 0 0 .6rem; }
 .slide-nav button { color: var(--fg); background: #262626; border: 1px solid #333; }
 .slide-nav button:hover { border-color: var(--dim); }
