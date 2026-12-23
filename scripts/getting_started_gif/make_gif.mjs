@@ -33,7 +33,7 @@ const CARD_STYLE_STRING = `
  *
  * @throws Error if Chrome cannot be launched or the account page cannot be loaded
  */
-export async function makeGettingStartedGif() {
+export async function makeGettingStartedGifAndFrames() {
   const browser = await puppeteer.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage();
@@ -54,7 +54,7 @@ export async function makeGettingStartedGif() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await makeGettingStartedGif();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await makeGettingStartedGifAndFrames();
 
 async function getAccountScreenshotBase64String(page) {
   await page.goto(ACCOUNT_URL_STRING, { waitUntil: "networkidle2" });

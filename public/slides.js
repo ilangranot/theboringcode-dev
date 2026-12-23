@@ -6,19 +6,14 @@ let currentSlideIndexInteger = 0;
 
 slidesElement.addEventListener("click", (event) => {
   const stepButtonElement = event.target.closest("[data-step]");
-  if (stepButtonElement) showSlide(currentSlideIndexInteger + Number(stepButtonElement.dataset.step));
+  if (stepButtonElement) setCurrentSlideByIndex(currentSlideIndexInteger + Number(stepButtonElement.dataset.step));
 });
 slidesElement.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowLeft") showSlide(currentSlideIndexInteger - 1);
-  if (event.key === "ArrowRight") showSlide(currentSlideIndexInteger + 1);
+  if (event.key === "ArrowLeft") setCurrentSlideByIndex(currentSlideIndexInteger - 1);
+  if (event.key === "ArrowRight") setCurrentSlideByIndex(currentSlideIndexInteger + 1);
 });
 
-/**
- * Shows one frame, hides the others and updates the "N / total" count.
- *
- * @param {number} slideIndexInteger the frame to show; wraps past either end
- */
-function showSlide(slideIndexInteger) {
+function setCurrentSlideByIndex(slideIndexInteger) {
   currentSlideIndexInteger = (slideIndexInteger + slideElementList.length) % slideElementList.length;
   slideElementList.forEach((slideElement, indexInteger) => { slideElement.hidden = indexInteger !== currentSlideIndexInteger; });
   countElement.textContent = `${currentSlideIndexInteger + 1} / ${slideElementList.length}`;
