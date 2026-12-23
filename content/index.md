@@ -14,9 +14,9 @@ If code should be only one thing, then it should be boring.
 
 ## Getting started
 
-In Claude (claude.ai or the desktop app), as a custom connector, no sign-up and no Anthropic key needed:
+In Claude Code, signed in, no Anthropic key needed (free trial included):
 
-![Getting started: add https://theboringcode.dev/mcp as a custom connector in Claude; no sign-up, no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
+![Getting started: in Claude Code, add https://theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
 
 ## README
 
