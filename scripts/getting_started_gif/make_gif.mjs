@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 import gifenc from "gifenc";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,6 +8,7 @@ const { GIFEncoder, quantize, applyPalette } = gifenc;
 
 const ACCOUNT_URL_STRING = "https://theboringcode.dev/account";
 const OUTPUT_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started.gif", import.meta.url));
+const FRAMES_DIRECTORY_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started/", import.meta.url));
 const WIDTH_INTEGER = 1200;
 const HEIGHT_INTEGER = 675;
 const STEP_COUNT_INTEGER = 6;
@@ -27,7 +28,8 @@ const CARD_STYLE_STRING = `
 `;
 
 /**
- * Renders the animated getting-started GIF and writes it to public/img/getting_started.gif.
+ * Renders the animated getting-started GIF to public/img/getting_started.gif and also writes each frame as
+ * public/img/getting_started/1.png to 6.png (the home page slideshow).
  *
  * @throws Error if Chrome cannot be launched or the account page cannot be loaded
  */
@@ -38,9 +40,12 @@ export async function makeGettingStartedGif() {
     await page.setViewport({ width: WIDTH_INTEGER, height: HEIGHT_INTEGER });
     const accountScreenshotBase64String = await getAccountScreenshotBase64String(page);
     const gifEncoder = GIFEncoder();
-    for (const frameHtmlString of getFrameHtmlStringList(accountScreenshotBase64String)) {
+    mkdirSync(FRAMES_DIRECTORY_PATH_STRING, { recursive: true });
+    for (const [frameIndexInteger, frameHtmlString] of getFrameHtmlStringList(accountScreenshotBase64String).entries()) {
       await page.setContent(frameHtmlString, { waitUntil: "load" });
-      addFrameToGifEncoder(gifEncoder, PNG.sync.read(Buffer.from(await page.screenshot({ type: "png" }))));
+      const frameBuffer = Buffer.from(await page.screenshot({ type: "png" }));
+      writeFileSync(`${FRAMES_DIRECTORY_PATH_STRING}${frameIndexInteger + 1}.png`, frameBuffer);
+      addFrameToGifEncoder(gifEncoder, PNG.sync.read(frameBuffer));
     }
     gifEncoder.finish();
     writeFileSync(OUTPUT_PATH_STRING, gifEncoder.bytes());

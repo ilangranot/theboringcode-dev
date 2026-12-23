@@ -46,6 +46,10 @@ button { font: inherit; color: var(--bg); background: var(--fg); border: 0; bord
 .hint, #message, #status { color: var(--dim); font-size: .85em; margin-bottom: .6rem; }
 .gap { margin-top: 1.4rem; }
 .demo { display: block; max-width: 100%; height: auto; border: 1px solid #262626; border-radius: 8px; margin: 12px 0; }
+.slide-nav { display: flex; align-items: center; gap: 1rem; margin: 0 0 .6rem; }
+.slide-nav button { color: var(--fg); background: #262626; border: 1px solid #333; }
+.slide-nav button:hover { border-color: var(--dim); }
+.demo[hidden] { display: none; }
 .chat { white-space: pre-wrap; margin-bottom: 1rem; }
 .chat.user::before { content: "> "; color: var(--dim); }
 .chat.assistant { padding-left: 2ch; border-left: 1px solid #262626; }
