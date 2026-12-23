@@ -69,6 +69,13 @@ test("bad or missing query is a 400; OPTIONS preflight is a 204", async () => {
   assert.match(preflightResponse.headers.get("access-control-allow-methods"), /POST/);
 });
 
+test("/claude-md-ignored is HTML with a Markdown twin in the Link header", async () => {
+  const response = await worker.fetch(`${SITE_URL_STRING}/claude-md-ignored`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+  assert.match(response.headers.get("link"), /<\/claude-md-ignored\.md>; rel="alternate"/);
+});
+
 test("/graph is HTML with a Markdown twin in the Link header", async () => {
   const response = await worker.fetch(`${SITE_URL_STRING}/graph`);
   assert.equal(response.status, 200);
@@ -77,8 +84,8 @@ test("/graph is HTML with a Markdown twin in the Link header", async () => {
   assert.match(await response.text(), /yasgui/);
 });
 
-test("Accept: text/markdown gets the Markdown twin of / and /graph", async () => {
-  for (const [pathString, headingString] of [["/", "# The Boring Code Dev"], ["/graph", "# The Torah as a graph"]]) {
+test("Accept: text/markdown gets the Markdown twin of /, /graph and /claude-md-ignored", async () => {
+  for (const [pathString, headingString] of [["/", "# The Boring Code Dev"], ["/graph", "# The Torah as a graph"], ["/claude-md-ignored", "# Why Claude Code ignores your CLAUDE.md, and how to fix it"]]) {
     const response = await worker.fetch(`${SITE_URL_STRING}${pathString}`, { headers: { Accept: "text/markdown" } });
     assert.match(response.headers.get("content-type"), /^text\/markdown/);
     assert.match(await response.text(), new RegExp(`^${headingString}$`, "m"));

@@ -32,7 +32,9 @@ a:hover { text-decoration-color: var(--fg); }
 .ls a { text-decoration: none; }
 .ls a:hover { text-decoration: underline; }
 .torah section { scroll-margin-top: 1rem; }
+.torah h1 { font-size: 1.25em; line-height: 1.4; margin: .6rem 0 .8rem; }
 .torah h2 { font-size: 1em; margin: .6rem 0 .4rem; color: var(--dim); }
+.torah h3 { font-size: 1em; margin: .6rem 0 .3rem; }
 .torah p, .torah ul { margin: 0 0 .7rem; }
 .torah ul { padding-left: 2ch; margin-top: 0; }
 .torah li::marker { content: "- "; color: var(--dim); }

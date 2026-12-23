@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Claude Code ignores your CLAUDE.md, and how to fix it</title>
+<meta name="description" content="CLAUDE.md is context, not enforcement. Five fixes in order, from checking that the file loads to a hook that reviews every change.">
+<link rel="canonical" href="https://theboringcode.dev/claude-md-ignored">
+<link rel="alternate" type="text/markdown" href="/claude-md-ignored.md" title="Markdown">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Why Claude Code ignores your CLAUDE.md, and how to fix it">
+<meta property="og:description" content="CLAUDE.md is context, not enforcement. Five fixes in order, from checking that the file loads to a hook that reviews every change.">
+<meta property="og:url" content="https://theboringcode.dev/claude-md-ignored">
+<meta property="og:image" content="https://theboringcode.dev/img/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="term torah">
+  <p class="cmd"><span class="p">&gt;</span> <a href="/">cd ~</a></p>
+  <section>
+    <p class="cmd"><span class="p">&gt;</span> cat claude-md-ignored.md</p>
+    <h1>Why Claude Code ignores your CLAUDE.md, and how to fix it</h1>
+    <p><strong>TL;DR:</strong> Claude Code reads CLAUDE.md as context, not as enforced configuration. Check that the file loads, make each rule short and checkable, and move the rules that must always hold into a linter or a hook.</p>
+    <h2>Why it happens</h2>
+    <p>Anthropic's docs say it directly: CLAUDE.md files shape what Claude does, but they <a href="https://code.claude.com/docs/en/memory">aren't a hard enforcement layer</a>. Specific, concise instructions are followed more consistently, and long files are followed less.</p>
+    <h2>Five fixes, in order</h2>
+    <h3>1. Check that the file loads</h3>
+    <p>Start a new session, run <code>/context all</code> and look under <strong>Memory files</strong>. If your CLAUDE.md isn't listed, Claude never saw it.</p>
+    <h3>2. Keep it under 200 lines</h3>
+    <p>That is the size the docs recommend. Rules for one part of the codebase can move to <code>.claude/rules/</code> with a <code>paths</code> field, so they load only when Claude works on matching files.</p>
+    <h3>3. Write rules you could check</h3>
+    <p>"Write clean code" can't be checked. These can:</p>
+    <ul>
+      <li>A list is named after what it holds: <code>unpaidInvoiceList</code>, not <code>data</code>.</li>
+      <li>Booleans start with <code>is</code>.</li>
+      <li>Public functions come first, private ones last.</li>
+    </ul>
+    <h3>4. Give formatting to a formatter</h3>
+    <p>If Prettier, ESLint or Ruff can enforce a rule, let it. A <code>PostToolUse</code> hook on <code>Edit|Write</code> runs it after every edit, whatever Claude decides. The <a href="https://code.claude.com/docs/en/hooks-guide">hooks guide</a> has a ready example.</p>
+    <h3>5. Review what a linter can't judge</h3>
+    <p>Whether a name says what it holds, or a change does more than it needs to, takes a reviewer. Ask for a review of the diff before the agent reports back, or run one from a <code>Stop</code> hook, so that findings go back to the agent while it still has the context.</p>
+    <h2>Where The Boring Code fits</h2>
+    <p>We make step 5. The Boring Code is an open-source MCP server with <a href="/the_torah.md">one set of rules</a> (naming, minimal lines, structure, docs) and a review of each change. To try it without signing in:</p>
+    <pre><code>claude mcp add --transport http theboringcode https://theboringcode.dev/mcp</code></pre>
+    <ul>
+      <li><strong>What we measured:</strong> in our last 14 test runs with the server connected, all 14 agents followed the naming rules. Only 8 of the 14 documented every public function. It's one small task on one model, and the <a href="https://github.com/ilangranot/theboringcode-dev#studies--tests">method and results</a> are public.</li>
+      <li><strong>What it won't do:</strong> a clean review means the code follows the rules, not that it works. Run your tests too.</li>
+      <li><strong>What it sees:</strong> the changes your agent sends for review go to our server and to Anthropic, which writes the answer. See <a href="/privacy">privacy</a>.</li>
+      <li><strong>When you don't need it:</strong> if your rules are already written and a linter covers them, steps 1 to 4 are enough.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
