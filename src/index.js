@@ -18,7 +18,7 @@ import { deleteExpiredMemory } from "./agent/tbc_memory.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
-const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md" };
+const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md", "/claude-md-ignored": "/claude-md-ignored.md", "/claude-md-ignored.html": "/claude-md-ignored.md" };
 const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
 const TRACKING_COOKIE_DICT = {

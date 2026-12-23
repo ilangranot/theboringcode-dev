@@ -12,6 +12,7 @@ writeFileSync("public/index.html", getIndexHtmlString());
 copyFileSync("content/index.md", "public/index.md");
 copyFileSync("plugin/scripts/torah_review.sh", "public/hooks/torah_review.sh");
 copyFileSync("content/graph.md", "public/graph.md");
+copyFileSync("content/claude-md-ignored.md", "public/claude-md-ignored.md");
 copyFileSync("content/llms.txt", "public/llms.txt");
 writeFileSync("public/llms-full.txt", getLlmsFullString());
 console.log(`built index.html, index.md, the_torah.md (${principleMarkdownList.length} files, from the ontology), llms.txt, llms-full.txt`);
@@ -29,7 +30,7 @@ function getIndexHtmlString() {
 }
 
 function getLlmsFullString() {
-  const pageMarkdownList = ["index.md", "the_torah.md", "graph.md"].map((fileNameString) => readFileSync(`public/${fileNameString}`, "utf8"));
+  const pageMarkdownList = ["index.md", "the_torah.md", "graph.md", "claude-md-ignored.md"].map((fileNameString) => readFileSync(`public/${fileNameString}`, "utf8"));
   return pageMarkdownList.map(getPageWithIndexPointerString).join("\n");
 }
 
