@@ -45,9 +45,17 @@
   </section>
 
   <section>
-    <p class="cmd"><span class="p">&gt;</span> open getting_started.gif</p>
+    <p class="cmd"><span class="p">&gt;</span> open getting_started/</p>
     <p>In Claude Code, signed in, no Anthropic key needed (free trial included):</p>
-    <img class="demo" src="/img/getting_started.gif" width="1200" height="675" alt="Getting started: in Claude Code, add https://theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed">
+    <div data-slides>
+      <img class="demo" src="/img/getting_started/1.png" width="1200" height="675" alt="Step 1 of 6: theboringcode.dev in Claude Code, 1 minute, no Anthropic key">
+      <img class="demo" src="/img/getting_started/2.png" width="1200" height="675" alt="Step 2 of 6: in Claude Code, type ! claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account" loading="lazy" hidden>
+      <img class="demo" src="/img/getting_started/3.png" width="1200" height="675" alt="Step 3 of 6: then type /mcp, pick theboringcode, choose Authenticate" loading="lazy" hidden>
+      <img class="demo" src="/img/getting_started/4.png" width="1200" height="675" alt="Step 4 of 6: sign in with Google on theboringcode.dev/account" loading="lazy" hidden>
+      <img class="demo" src="/img/getting_started/5.png" width="1200" height="675" alt="Step 5 of 6: approve; no Anthropic key needed, free trial included" loading="lazy" hidden>
+      <img class="demo" src="/img/getting_started/6.png" width="1200" height="675" alt="Step 6 of 6: ask your agent: review my changes with theboringcode" loading="lazy" hidden>
+      <p class="slide-nav"><button type="button" data-step="-1" aria-label="Previous step">←</button> <span data-count aria-live="polite">1 / 6</span> <button type="button" data-step="1" aria-label="Next step">→</button></p>
+    </div>
   </section>
 
   <section>
@@ -99,5 +107,6 @@
 <script>document.getElementById('y').textContent = new Date().getFullYear()</script>
 <script>const updatedElement = document.getElementById('updated'); updatedElement.textContent = new Date(updatedElement.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })</script>
 <script src="/account_link.js"></script>
+<script src="/slides.js"></script>
 </body>
 </html>
