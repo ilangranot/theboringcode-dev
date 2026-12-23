@@ -10,6 +10,7 @@ body {
 .term { width: 100%; max-width: 720px; margin: 0 auto; padding: 12vh 0 6vh; flex: 1; }
 .hero { margin-bottom: 3.5rem; }
 .logo { display: block; width: 160px; height: 160px; border-radius: 26px; }
+.tagline { margin-top: 1.5rem; }
 section { margin-bottom: 2.2rem; }
 p { margin: 0; }
 .cmd { font-weight: 700; margin-bottom: .35rem; }
