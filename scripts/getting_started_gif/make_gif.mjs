@@ -24,7 +24,7 @@ const CARD_STYLE_STRING = `
   .dim { color: #8a8a8a; }
   .ok { color: #3ddc84; }
   code { background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 6px; padding: 2px 12px; font-size: 34px; overflow-wrap: anywhere; }
-  .band { position: absolute; left: 0; right: 0; bottom: 0; background: #111111; border-top: 2px solid #3ddc84; padding: 26px 90px; font-weight: 700; font-size: 44px; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; background: #111111; border-top: 2px solid #3ddc84; padding: 26px 90px; font-weight: 700; font-size: 36px; }
 `;
 
 /**
@@ -73,10 +73,10 @@ async function getSignInCropBuffer(page) {
 
 function getFrameHtmlStringList(accountScreenshotBase64String) {
   return [
-    getCardHtmlString(1, `<p class="big" style="font-size: 44px">Install our MCP to improve your code<br>using theboringcode.dev<br>in Claude Code</p><p class="dim">No Anthropic key needed</p>`),
-    getCardHtmlString(2, `<p class="big">In Claude Code, type:</p><p><code style="display: block; font-size: 30px; padding: 14px 20px">! claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account</code></p>`),
+    getCardHtmlString(1, `<p class="big" style="font-size: 44px">Install our MCP to improve your code<br>using theboringcode.dev in Claude Code</p><p class="dim">No Anthropic key needed</p>`),
+    getCardHtmlString(2, `<p class="big">To connect, in Claude Code type:</p><p><code style="display: block; font-size: 30px; padding: 14px 20px">! claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account</code></p>`),
     getCardHtmlString(3, `<p class="big">Then type:</p><p><code>/mcp</code> <span class="ok">→</span> theboringcode <span class="ok">→</span> Authenticate</p>`),
-    getCardHtmlString(4, `<img src="data:image/png;base64,${accountScreenshotBase64String}" style="position:absolute;inset:0;width:100%;height:100%"><div class="band"><span class="ok">4/${STEP_COUNT_INTEGER}</span> Sign in with Google and approve</div>`, true),
+    getCardHtmlString(4, `<img src="data:image/png;base64,${accountScreenshotBase64String}" style="position:absolute;inset:0;width:100%;height:100%"><div class="band"><span class="ok">4/${STEP_COUNT_INTEGER}</span> Sign in with Google and approve connection</div>`, true),
     getCardHtmlString(5, `<p class="big">Ask your agent:</p><p class="ok">"review my changes with theboringcode"</p><p class="dim">theboringcode.dev</p>`),
   ];
 }
