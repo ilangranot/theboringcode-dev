@@ -3,9 +3,9 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 // The agent (and its graph, which needs the built site) is not used here.
-mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
+mock.module("theboringcode-mcp/src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
-const { getSchemaReadyPromise } = await import("../src/session_log/session_log.js");
+const { getSchemaReadyPromise } = await import("theboringcode-mcp/src/session_log/session_log.js");
 
 const TOKEN_STRING = "grafana-secret-token";
 const MINUTE_MILLISECOND_INTEGER = 60 * 1000;

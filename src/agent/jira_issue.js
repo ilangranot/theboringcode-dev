@@ -1,7 +1,7 @@
 // Reads one Jira story for the agent as plain text, with the token and sites of the connection a user made on /account (the way github_pull_request.js reads a pull request).
+import { ISSUE_KEY_REGEX } from "theboringcode-mcp/src/agent/issue_key.js";
 import { getAccessTokenString } from "../account/jira_oauth.js";
 
-export const ISSUE_KEY_REGEX = /^[A-Z][A-Z0-9_]+-\d+$/;
 const DESCRIPTION_LENGTH_INTEGER = 6000;
 const COMMENT_LENGTH_INTEGER = 1000;
 const COMMENT_COUNT_INTEGER = 5;

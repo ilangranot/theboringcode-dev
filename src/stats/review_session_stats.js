@@ -1,6 +1,6 @@
 // GET /api/stats/review-sessions: a private read for Grafana, with review sessions per day; 404 until STATS_API_TOKEN is set.
 import { getJsonResponse } from "../account/http_response.js";
-import { getSchemaReadyPromise } from "../session_log/session_log.js";
+import { getSchemaReadyPromise } from "theboringcode-mcp/src/session_log/session_log.js";
 
 const DEFAULT_DAY_INTEGER = 30;
 const MAX_DAY_INTEGER = 365;

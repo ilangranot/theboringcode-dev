@@ -2,35 +2,34 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { unstable_startWorker } from "wrangler";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { getStartedWorkerPair } from "./worker_pair.mjs";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 const REDIRECT_URL_STRING = "http://localhost:33418/callback";
+let workerPair;
 let worker;
 
 before(async () => {
-  worker = await unstable_startWorker({
-    config: "wrangler.jsonc",
-    bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") } },
-    dev: { server: { port: 0 }, inspector: false, origin: { hostname: "theboringcode.dev", secure: true } },
-  });
-  await worker.ready;
+  workerPair = await getStartedWorkerPair({ KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") } });
+  worker = workerPair.siteWorker;
 });
-after(() => worker?.dispose());
+after(() => workerPair?.dispose());
 
-test("without a token, /mcp/account answers 401 pointing at its metadata, and the metadata names our sign-in server", async () => {
-  const response = await worker.fetch(`${SITE_URL_STRING}/mcp/account`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-  assert.equal(response.status, 401);
-  assert.match(response.headers.get("www-authenticate"), /resource_metadata="https:\/\/theboringcode\.dev\/\.well-known\/oauth-protected-resource\/mcp\/account"/);
-  const resourceDict = await (await worker.fetch(`${SITE_URL_STRING}/.well-known/oauth-protected-resource/mcp/account`)).json();
-  assert.deepEqual([resourceDict.resource, resourceDict.authorization_servers], [`${SITE_URL_STRING}/mcp/account`, [SITE_URL_STRING]]);
+test("the old MCP addresses reach the MCP Worker with their URL, method and body, and nothing else does", async () => {
+  for (const pathString of ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-protected-resource/mcp/account"]) {
+    const forwardedDict = await (await worker.fetch(`${SITE_URL_STRING}${pathString}`, { method: "POST", body: "the body" })).json();
+    assert.deepEqual(forwardedDict, { urlString: `${SITE_URL_STRING}${pathString}`, methodString: "POST", bodyString: "the body", usernameString: null });
+  }
+  assert.match((await (await worker.fetch(`${SITE_URL_STRING}/mcp/.well-known/glama.json`)).json()).claim, /^glama_claim_/);
+});
+
+test("the sign-in server names its endpoints and both addresses of the MCP server", async () => {
   const serverDict = await (await worker.fetch(`${SITE_URL_STRING}/.well-known/oauth-authorization-server`)).json();
   assert.deepEqual([serverDict.authorization_endpoint, serverDict.code_challenge_methods_supported], [`${SITE_URL_STRING}/authorize`, ["S256"]]);
   assert.deepEqual(serverDict.protected_resources, [`${SITE_URL_STRING}/mcp/account`, "https://mcp.theboringcode.dev/mcp/account"]);
 });
 
-test("an agent registers, its user signs in and allows it, and MCP then runs as that account", async () => {
+test("an agent registers, its user signs in and allows it, and the MCP Worker then sees that account", async () => {
   const { client_id: clientIdString } = await (await worker.fetch(`${SITE_URL_STRING}/oauth/register`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_name: "Test agent", redirect_uris: [REDIRECT_URL_STRING], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }),
@@ -70,11 +69,6 @@ test("an agent registers, its user signs in and allows it, and MCP then runs as 
   })).json();
   assert.ok(tokenDict.access_token);
 
-  const mcpClient = new Client({ name: "test", version: "1.0.0" });
-  await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp/account`), {
-    fetch: (url, init) => worker.fetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), Authorization: `Bearer ${tokenDict.access_token}` } }),
-  }));
-  const reviewString = (await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text;
-  assert.match(reviewString, new RegExp(`${usernameString} has no Anthropic key saved`));
-  await mcpClient.close();
+  const response = await worker.fetch(`${SITE_URL_STRING}/mcp/account`, { method: "POST", headers: { Authorization: `Bearer ${tokenDict.access_token}` }, body: "{}" });
+  assert.equal((await response.json()).usernameString, usernameString);
 });

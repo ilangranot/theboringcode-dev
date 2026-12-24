@@ -16,7 +16,7 @@ If code should be only one thing, then it should be boring.
 
 ## Getting started
 
-![Getting started: in Claude Code, add https://theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
+![Getting started: in Claude Code, add https://mcp.theboringcode.dev/mcp/account with claude mcp add, then /mcp to sign in with Google; no Anthropic key needed](https://theboringcode.dev/img/getting_started.gif)
 
 ## README
 
@@ -25,13 +25,13 @@ Point your agent to theboringcode.dev
 Best option, sign in with Google: use a free trial of our agent:
 
 ```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
+claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp/account
 ```
 
 Or without signing in, just getting the basic rules, in your terminal:
 
 ```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp
 ```
 
 Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
