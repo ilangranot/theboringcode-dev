@@ -10,6 +10,7 @@ import { getUsageDict } from "./usage.js";
 import { deleteDecisionGapsByUserId } from "../decisions/decision_gap.js";
 import { getDecisionResultDict } from "../decisions/decision_results.js";
 import { getDecidedReplyDict } from "../decisions/graph_agent.js";
+import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "../session_log/received_prompt.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
@@ -172,6 +173,7 @@ async function deleteMemoryResponse(request, env) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
   await deleteDecisionGapsByUserId(env, userRow.id);
+  await deleteReceivedPromptsByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
 }
 
@@ -200,13 +202,15 @@ async function postChatResponse(request, env, sessionDict) {
   const historyMessageList = messageList.slice(-20).filter((message) => ["user", "assistant"].includes(message.role) && typeof message.content === "string");
   const lastMessage = historyMessageList.pop();
   if (lastMessage?.role !== "user" || !lastMessage.content.trim()) return getJsonResponse({ errorString: "Send a message." }, 400);
+  sessionDict.promptString = getReceivedPromptString(lastMessage.content);
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
     const { replyString, usage, coverageString } = await getDecidedReplyDict(env, "talk_to_theboringcode",
       { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(env, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
-    addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage, coverageString });
+    addInteractionDataPoint(env, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage, coverageString });
     const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
+    if (!replyString) return getJsonResponse({ errorString: "No answer this time. Send it again." }, 502);
     return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
   } catch (error) {
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: "fallback_error" });
@@ -219,6 +223,7 @@ async function deleteAccountResponse(request, env) {
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
   await deleteDecisionGapsByUserId(env, userRow.id);
+  await deleteReceivedPromptsByUserId(env, userRow.id);
   await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }

@@ -1,7 +1,7 @@
 // The numbers behind the /decisions dashboard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getAnswerCountDict, getDayCountList, getLeafCountList, getWalkList } from "../public/decision_stats.mjs";
+import { getSessionList, getStepCountDict, getWalkList } from "../public/decision_stats.mjs";
 
 const NAMING_PATH_STRING = "naming_tree: are_names_added=yes > which_name=list > list_name";
 const CALL_ROW_LIST = [
@@ -16,12 +16,13 @@ test("a saved path splits into walks, and a call without a path has none", () =>
   assert.deepEqual(getWalkList(""), []);
 });
 
-test("days without calls are there, with zeros", () => {
-  assert.deepEqual(getDayCountList(CALL_ROW_LIST, 3, new Date("2026-12-24T23:00:00Z")), [
-    { dayString: "2026-12-22", coveredInteger: 0, gapInteger: 1 }, { dayString: "2026-12-23", coveredInteger: 0, gapInteger: 0 }, { dayString: "2026-12-24", coveredInteger: 1, gapInteger: 0 }]);
+test("a step counts every walk that took it, the tree's own first step included", () => {
+  assert.deepEqual(getStepCountDict(CALL_ROW_LIST), { naming_tree: 2, "are_names_added=yes": 2, "which_name=list": 2, docs_tree: 1, "is_doc_wrong=no": 1 });
 });
 
-test("a rule counts once per call and nothing_to_fix doesn't count; answers count every walk", () => {
-  assert.deepEqual(getLeafCountList(CALL_ROW_LIST), [{ leafIdString: "list_name", callInteger: 1 }]);
-  assert.deepEqual(getAnswerCountDict(CALL_ROW_LIST, "naming_tree"), { "are_names_added=yes": 2, "which_name=list": 2 });
+test("a session is one visitor's calls from one client, at most 30 minutes apart", () => {
+  const getCallRow = (timeString, visitorKeyString, clientNameString = "claude-code") => ({ createdAtString: `2026-12-24T${timeString}:00.000Z`, visitorKeyString, clientNameString });
+  const sessionList = getSessionList([getCallRow("12:00", "user:1"), getCallRow("11:45", "anon:a"), getCallRow("11:30", "user:1"), getCallRow("11:20", "user:1", "cursor"), getCallRow("10:59", "user:1")]);
+  assert.deepEqual(sessionList.map(({ visitorKeyString, clientNameString, callRowList }) => [visitorKeyString, clientNameString, callRowList.length]),
+    [["user:1", "claude-code", 2], ["anon:a", "claude-code", 1], ["user:1", "cursor", 1], ["user:1", "claude-code", 1]]);
 });

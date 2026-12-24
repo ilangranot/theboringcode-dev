@@ -12,9 +12,9 @@
     "run_worker_first": true
   },
   "workers_dev": true,
-  // GRAPH_WALK "on": MCP answers walk the decision graph (docs/decision_graph.md); "off" until npm run eval:graph says it is at least as good
+  // GRAPH_WALK "on": every review, answer and chat walks the decision graph (docs/decision_graph.md); "off" answers from the whole Torah instead
   // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
-  "vars": { "GRAPH_WALK": "off", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://theboringcode.dev", "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+  "vars": { "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://theboringcode.dev", "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
   // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), TRIAL_ANTHROPIC_API_KEY (each account's ~$1.50 free trial; set a spend limit on it),
   // KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // VISITOR_HASH_SECRET (keys the hash of IP and user agent in session_log's visitor_key; without it anonymous rows have none),
