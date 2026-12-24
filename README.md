@@ -203,4 +203,8 @@ Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samp
 
 ## License
 
-Licensed under [AGPL-3.0](LICENSE) (`AGPL-3.0-only`): use it and change it; if you run a changed version for others, including over a network, share your source under the same license.
+The Boring Code is licensed under the [MIT License](LICENSE).
+
+The [/decisions](https://theboringcode.dev/decisions) dashboard uses the CSS of [Tabler](https://github.com/tabler/tabler), which is licensed under the [MIT License](https://github.com/tabler/tabler/blob/dev/LICENSE) ([our copy](public/Tabler-MIT.txt)).
+
+Third-party libraries shipped in Tabler's `dist/libs` keep their own licenses, and we ship none of them. One deserves a closer look before you add it: ApexCharts hasn't been MIT since version 5. It's dual-licensed now. Organizations under $2M in annual revenue can use it for free under the Community license, and anyone above that threshold pays. Redistribution needs a separate OEM license. See the [ApexCharts license options](https://apexcharts.com/license/).
