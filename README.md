@@ -203,7 +203,15 @@ Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samp
 
 ## License
 
-The Boring Code is licensed under the [MIT License](LICENSE).
+The Boring Code is source available under the [Business Source License 1.1](LICENSE) (`BUSL-1.1`), which is not an open source license. In short (the license is what counts):
+
+- **Under $2M in annual revenue:** free for your organization's own internal use, production included.
+- **$2M or more:** free to read, change and test. Running it yourself in production needs a commercial license: [ask us](https://github.com/ilangranot/theboringcode-dev/issues).
+- **Any size:** you can use the plugin, the review hook and the GitHub Action with the service we host.
+- **No competing products:** nobody may use it in production to offer others a product or service that does the same.
+- **Later:** each version becomes MIT four years after it is published.
+
+Versions published before under another license keep that license.
 
 The [/decisions](https://theboringcode.dev/decisions) dashboard uses the CSS of [Tabler](https://github.com/tabler/tabler), which is licensed under the [MIT License](https://github.com/tabler/tabler/blob/dev/LICENSE) ([our copy](public/Tabler-MIT.txt)).
 
