@@ -5,17 +5,17 @@ import { getButtonElement, getElement } from "./page_element.mjs";
 /**
  * Explains in sentences what the view shows and what it can't.
  *
- * @param {{isOwner: boolean, factDict: object}} resultDict the answer of /api/decisions
+ * @param {{isAdmin: boolean, factDict: object}} resultDict the answer of /api/decisions
  * @param {{isEveryone: boolean, isTestsShown: boolean}} filterDict what the filters are set to
  * @returns {string[]} one sentence or two per fact
  */
-export function getViewFactList({ isOwner, factDict }, { isEveryone, isTestsShown }) {
+export function getViewFactList({ isAdmin, factDict }, { isEveryone, isTestsShown }) {
   const { graphStartString, myCallInteger, myLastCallString, myCallSinceGraphInteger, testCallInteger } = factDict;
   return [
     graphStartString ? `The decision graph went live on ${getTimeString(graphStartString)}. Older calls have no path, and their prompt texts weren't kept.` : "The decision graph hasn't decided anything yet.",
     myCallInteger ? `Your last signed-in prompt was on ${getTimeString(myLastCallString)}. You sent ${getCountString(myCallInteger, "prompt")} in all, ${myCallSinceGraphInteger} of them since the graph went live.` : "You haven't sent a prompt while signed in yet.",
     "Only prompts sent through your account count as yours. An agent that isn't signed in shows up as a visitor.",
-    isOwner && testCallInteger && !(isEveryone && isTestsShown) && `${getCountString(testCallInteger, "test call")} of ours in this period ${testCallInteger === 1 ? "is" : "are"} hidden, because our scripts don't sign in. To see them, pick "Everyone's prompts" and tick "Our own tests".`,
+    isAdmin && testCallInteger && !(isEveryone && isTestsShown) && `${getCountString(testCallInteger, "test call")} of ours in this period ${testCallInteger === 1 ? "is" : "are"} hidden, because our scripts don't sign in. To see them, pick "Everyone's prompts" and tick "Our own tests".`,
   ].filter(Boolean);
 }
 

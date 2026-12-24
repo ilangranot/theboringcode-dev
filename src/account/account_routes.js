@@ -10,11 +10,13 @@ import { getUsageDict } from "./usage.js";
 import { deleteDecisionGapsByUserId } from "theboringcode-mcp/src/decisions/decision_gap.js";
 import { getDecidedReplyDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
 import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theboringcode-mcp/src/session_log/received_prompt.js";
+import { ADMIN_ROUTE_HANDLER_DICT } from "./admin_routes.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
 import { DECISION_ROUTE_HANDLER_DICT } from "../decisions/decision_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
+import { isAdminRow, isOwnerRow } from "./user_role.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
 const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
@@ -26,6 +28,7 @@ const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS deleted_user (id INTEGER PRIMARY KEY)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS github_app (id INTEGER PRIMARY KEY CHECK (id = 1), app_id INTEGER NOT NULL, slug TEXT NOT NULL, client_id TEXT NOT NULL, client_secret_ciphertext TEXT NOT NULL, pem_ciphertext TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS github_connection (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, installation_id INTEGER NOT NULL, github_login TEXT NOT NULL, created_at TEXT NOT NULL, access_token_ciphertext TEXT, refresh_token_ciphertext TEXT, expires_at TEXT)",
@@ -40,8 +43,11 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
   "ALTER TABLE github_connection ADD COLUMN access_token_ciphertext TEXT",
   "ALTER TABLE github_connection ADD COLUMN refresh_token_ciphertext TEXT",
   "ALTER TABLE github_connection ADD COLUMN expires_at TEXT",
+  "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
 ];
-const OTHER_ROUTE_HANDLER_DICT = { ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT };
+// A new account's id: one more than any account ever had. SQLite would hand a deleted account's id out again, and with it the owner's role and the agents still connected to that id.
+const NEW_USER_ID_STRING = "(SELECT MAX(id) + 1 FROM (SELECT id FROM users UNION ALL SELECT id FROM deleted_user))";
+const OTHER_ROUTE_HANDLER_DICT = { ...ADMIN_ROUTE_HANDLER_DICT, ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT };
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
   "POST /api/login": postLoginResponse,
@@ -116,7 +122,7 @@ async function postSignupResponse(request, env) {
   if (!USERNAME_REGEX.test(usernameString)) return getJsonResponse({ errorString: "Username: 3 to 32 of a-z, 0-9, _ or -." }, 400);
   if (passwordString.length < MIN_PASSWORD_LENGTH_INTEGER || passwordString.length > 128) return getJsonResponse({ errorString: `Password: ${MIN_PASSWORD_LENGTH_INTEGER} to 128 characters. A few random words work well.` }, 400);
   const { hashString, saltString } = await getPasswordHashDict(passwordString);
-  const insertResult = await env.DB.prepare("INSERT INTO users (username, password_hash, password_salt, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING")
+  const insertResult = await env.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, created_at) VALUES (${NEW_USER_ID_STRING}, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING`)
     .bind(usernameString, hashString, saltString, new Date().toISOString()).run();
   if (!insertResult.meta.changes) return getJsonResponse({ errorString: "That username is taken." }, 409);
   return getSessionResponse(env, insertResult.meta.last_row_id, getMeDict(env, { username: usernameString }), 201);
@@ -209,7 +215,8 @@ async function deleteAccountResponse(request, env) {
   await deleteMemoryByUserId(env, userRow.id);
   await deleteDecisionGapsByUserId(env, userRow.id);
   await deleteReceivedPromptsByUserId(env, userRow.id);
-  await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id),
+    env.DB.prepare("INSERT OR IGNORE INTO deleted_user (id) VALUES (?)").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
 
@@ -240,7 +247,7 @@ async function getNewGoogleUserRow(env, identityDict) {
   const baseUsernameString = (identityDict.emailString || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24).padEnd(3, "_");
   for (let tryInteger = 0; tryInteger < 5; tryInteger++) {
     const usernameString = tryInteger ? `${baseUsernameString}-${crypto.getRandomValues(new Uint16Array(1))[0]}` : baseUsernameString;
-    const insertResult = await env.DB.prepare("INSERT INTO users (username, password_hash, password_salt, google_sub, email, created_at) VALUES (?, '', '', ?, ?, ?) ON CONFLICT DO NOTHING")
+    const insertResult = await env.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, google_sub, email, created_at) VALUES (${NEW_USER_ID_STRING}, ?, '', '', ?, ?, ?) ON CONFLICT DO NOTHING`)
       .bind(usernameString, identityDict.googleSubString, identityDict.emailString, new Date().toISOString()).run();
     if (insertResult.meta.changes) return env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(insertResult.meta.last_row_id).first();
   }
@@ -296,6 +303,6 @@ async function isAnthropicKeyWorking(apiKeyString, env) {
 
 function getMeDict(env, userRow) {
   const trialLeftCentInteger = env.TRIAL_ANTHROPIC_API_KEY ? Math.floor(getTrialLeftMicrodollarInteger(userRow) / 10000) : 0;
-  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger };
+  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger, isAdmin: isAdminRow(env, userRow), isOwner: isOwnerRow(env, userRow) };
 }
 

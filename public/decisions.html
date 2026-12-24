@@ -32,6 +32,31 @@
     </div>
     <div class="page-body">
       <div class="container-xl">
+        <div class="nav nav-tabs mb-3" id="tabs" role="tablist" hidden>
+          <button class="nav-link" type="button" role="tab" data-tab="decisions">Decisions</button>
+          <button class="nav-link" type="button" role="tab" data-tab="history">History</button>
+          <button class="nav-link" type="button" role="tab" data-tab="admins" hidden>Admins</button>
+        </div>
+        <section id="history-panel" role="tabpanel" aria-label="History" hidden>
+          <div class="card">
+            <div class="card-header flex-wrap gap-3"><div><h2 class="card-title">What was said, in order</h2><div class="text-secondary">Kept for 30 days. A diff shows as its size only.</div></div>
+              <form class="ms-auto d-flex flex-wrap gap-3 align-items-center" id="history-filters">
+                <select class="form-select w-auto" name="from" aria-label="Who wrote to TBC"><option value="all">Customers and agents</option><option value="customer">Customers only</option><option value="agent">Agents only</option></select>
+                <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" name="mcp" checked><span class="form-check-label">Show MCP</span></label>
+              </form>
+            </div>
+            <div class="text-center pt-3"><button class="btn btn-sm" type="button" id="show-older" hidden>Show older</button></div>
+            <div class="log" id="history-log" tabindex="0"></div>
+          </div>
+        </section>
+        <section id="admins-panel" role="tabpanel" aria-label="Admins" hidden>
+          <div class="card">
+            <div class="card-header"><div><h2 class="card-title">Who sees everyone's data</h2><div class="text-secondary">Admins read everyone's messages, answers and visits. Everybody else sees only their own. Only you can change this. Lists up to 200 accounts, admins first, then the newest.</div></div></div>
+            <div class="card-body text-danger" id="admin-message" role="alert" hidden></div>
+            <div class="table-responsive"><table class="table card-table table-vcenter"><thead><tr><th>Account</th><th>Username</th><th>Signed up</th><th>Role</th><th></th></tr></thead><tbody id="account-rows"></tbody></table></div>
+          </div>
+        </section>
+        <section id="decisions-panel" role="tabpanel" aria-label="Decisions">
         <div class="card mb-3" id="about" hidden>
           <div class="card-header"><h2 class="card-title">About this view</h2></div>
           <div class="card-body"><ul class="mb-3 ps-3" id="fact-list"></ul><div class="btn-list" id="kind-list" role="group" aria-label="What became of the prompts"></div></div>
@@ -69,6 +94,7 @@
             </div>
           </div>
         </div>
+        </section>
       </div>
     </div>
   </main>
