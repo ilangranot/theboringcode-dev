@@ -27,6 +27,7 @@ test("without a token, /mcp/account answers 401 pointing at its metadata, and th
   assert.deepEqual([resourceDict.resource, resourceDict.authorization_servers], [`${SITE_URL_STRING}/mcp/account`, [SITE_URL_STRING]]);
   const serverDict = await (await worker.fetch(`${SITE_URL_STRING}/.well-known/oauth-authorization-server`)).json();
   assert.deepEqual([serverDict.authorization_endpoint, serverDict.code_challenge_methods_supported], [`${SITE_URL_STRING}/authorize`, ["S256"]]);
+  assert.deepEqual(serverDict.protected_resources, [`${SITE_URL_STRING}/mcp/account`, "https://mcp.theboringcode.dev/mcp/account"]);
 });
 
 test("an agent registers, its user signs in and allows it, and MCP then runs as that account", async () => {

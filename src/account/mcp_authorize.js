@@ -10,17 +10,18 @@ const SCOPE_STRING = "mcp";
  * Answers GET and POST /authorize.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with OAUTH_PROVIDER (from OAuthProvider), DB and ASSETS
+ * @param {object} env Worker env with DB and ASSETS
+ * @param {object} oauthApi the authorization server's helpers, which parse and complete the client's request
  * @returns {Promise<Response>} the consent page, a redirect, or an error page
  */
-export async function getAuthorizeResponse(request, env) {
+export async function getAuthorizeResponse(request, env, oauthApi) {
   try {
     const userRow = await getSignedInUserRow(request, env);
     if (!userRow) {
       const authorizeUrl = new URL(request.url);
       return Response.redirect(`${authorizeUrl.origin}/account?next=${encodeURIComponent(authorizeUrl.pathname + authorizeUrl.search)}`, 302);
     }
-    return request.method === "POST" ? await getDecisionResponse(request, env, userRow) : await getConsentPageResponse(request, env, userRow);
+    return request.method === "POST" ? await getDecisionResponse(request, oauthApi, userRow) : await getConsentPageResponse(request, env, oauthApi, userRow);
   } catch (error) {
     if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
     if (error instanceof AuthorizationError || error instanceof CimdFetchError) {
@@ -31,8 +32,7 @@ export async function getAuthorizeResponse(request, env) {
   }
 }
 
-async function getConsentPageResponse(request, env, userRow) {
-  const oauthApi = env.OAUTH_PROVIDER;
+async function getConsentPageResponse(request, env, oauthApi, userRow) {
   const authRequest = await oauthApi.parseAuthRequest(request);
   const consentDict = await oauthApi.describeConsent(authRequest);
   const consent = await oauthApi.beginConsent(authRequest);
@@ -58,8 +58,7 @@ async function getConsentPageResponse(request, env, userRow) {
   return response;
 }
 
-async function getDecisionResponse(request, env, userRow) {
-  const oauthApi = env.OAUTH_PROVIDER;
+async function getDecisionResponse(request, oauthApi, userRow) {
   const formData = await request.formData();
   const handleString = String(formData.get("handle"));
   if (formData.get("decision") !== "approve") {

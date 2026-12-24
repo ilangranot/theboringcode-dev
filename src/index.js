@@ -17,7 +17,10 @@ import { isNotrackRequest } from "./tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
 import { deleteExpiredMemory } from "./agent/tbc_memory.js";
 import { unlinkExpiredDecisionGaps } from "./decisions/decision_gap.js";
-import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { getAuthorizationServer } from "./account/authorization_server.js";
+import { OAuthResourceServer } from "@cloudflare/workers-oauth-provider";
+
+export { AccountService } from "./account/account_service.js";
 
 const APEX = "theboringcode.dev";
 const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md", "/claude-md-ignored": "/claude-md-ignored.md", "/claude-md-ignored.html": "/claude-md-ignored.md" };
@@ -28,12 +31,13 @@ const TRACKING_COOKIE_DICT = {
   "?track": "tbc_notrack=; Max-Age=0; Path=/; Secure; SameSite=Lax",
 };
 
-const oauthProviderDict = {};
+const AUTHORIZATION_SERVER_PATH_LIST = ["/oauth/token", "/oauth/register", "/.well-known/oauth-authorization-server"];
+const ACCOUNT_MCP_PATH_REGEX = /^(\/\.well-known\/oauth-protected-resource)?\/mcp\/account$/;
+const accountMcpServerDict = {};
 
 export default {
   async fetch(request, env, ctx) {
-    oauthProviderDict[env.SITE_ORIGIN] ??= getOAuthProvider(env.SITE_ORIGIN);
-    const response = await getLoggedResponse(request, env, ctx, () => oauthProviderDict[env.SITE_ORIGIN].fetch(request, env, ctx));
+    const response = await getLoggedResponse(request, env, ctx, () => getRoutedResponse(request, env, ctx));
     const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
     if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
     const changedResponse = new Response(response.body, response);
@@ -49,19 +53,13 @@ export default {
   },
 };
 
-// Sign-in for MCP clients (MCP authorization 2026-07-28): /mcp/account needs a token; everything else is the site.
-function getOAuthProvider(siteOriginString) {
-  return new OAuthProvider({
-    apiRoute: "/mcp/account",
-    apiHandler: { fetch: getAccountMcpResponse },
-    defaultHandler: { fetch: getRoutedResponse },
-    authorizeEndpoint: "/authorize",
-    tokenEndpoint: "/oauth/token",
-    clientRegistrationEndpoint: "/oauth/register",
-    clientIdMetadataDocumentEnabled: true,
-    scopesSupported: ["mcp"],
+// /mcp/account, for signed-in agents: checks the token, then answers as that account.
+function getAccountMcpServer(env) {
+  return accountMcpServerDict[env.SITE_ORIGIN] ??= new OAuthResourceServer({
+    resourceMetadata: { resource: `${env.SITE_ORIGIN}/mcp/account`, authorization_servers: [env.SITE_ORIGIN] },
     requiredScopes: ["mcp"],
-    resourceMetadata: { resource: `${siteOriginString}/mcp/account`, authorization_servers: [siteOriginString] },
+    validateToken: (currentEnv) => (resourceString, tokenString) => getAuthorizationServer(currentEnv).validateToken(resourceString, tokenString, currentEnv),
+    handler: { fetch: getAccountMcpResponse },
   });
 }
 
@@ -86,7 +84,9 @@ async function getRoutedResponse(request, env, ctx) {
     "/review": () => getReviewResponse(request, env, ctx.sessionDict),
   };
   if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
-  if (url.pathname === "/authorize") return getAuthorizeResponse(request, env);
+  if (url.pathname === "/authorize") return getAuthorizeResponse(request, env, getAuthorizationServer(env).getOAuthApi(env));
+  if (AUTHORIZATION_SERVER_PATH_LIST.includes(url.pathname)) return getAuthorizationServer(env).fetch(request, env, ctx);
+  if (ACCOUNT_MCP_PATH_REGEX.test(url.pathname)) return getAccountMcpServer(env).fetch(request, env, ctx);
   if (url.pathname === "/chat") return Response.redirect(`${url.origin}/account#chat`, 301);
   if (url.pathname === "/ontology") return Response.redirect(`${url.origin}/ontology/ontology.ttl`, 303);
   if (agentEndpointDict[url.pathname]) {
