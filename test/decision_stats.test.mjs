@@ -1,7 +1,7 @@
 // The numbers behind the /decisions dashboard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getSessionList, getStepCountDict, getWalkList } from "../public/decision_stats.mjs";
+import { getCallTotalDict, getSessionList, getStepCountDict, getVisitorList, getWalkList } from "../public/decision_stats.mjs";
 
 const NAMING_PATH_STRING = "naming_tree: are_names_added=yes > which_name=list > list_name";
 const CALL_ROW_LIST = [
@@ -25,4 +25,16 @@ test("a session is one visitor's calls from one client, at most 30 minutes apart
   const sessionList = getSessionList([getCallRow("12:00", "user:1"), getCallRow("11:45", "anon:a"), getCallRow("11:30", "user:1"), getCallRow("11:20", "user:1", "cursor"), getCallRow("10:59", "user:1")]);
   assert.deepEqual(sessionList.map(({ visitorKeyString, clientNameString, callRowList }) => [visitorKeyString, clientNameString, callRowList.length]),
     [["user:1", "claude-code", 2], ["anon:a", "claude-code", 1], ["user:1", "cursor", 1], ["user:1", "claude-code", 1]]);
+});
+
+test("a visitor has all their sessions, whatever the client; the visitor with the newest call comes first", () => {
+  const getCallRow = (timeString, visitorKeyString, clientNameString) => ({ createdAtString: `2026-12-24T${timeString}:00.000Z`, visitorKeyString, clientNameString });
+  const visitorList = getVisitorList([getCallRow("12:00", "user:1", "claude-code"), getCallRow("11:45", "anon:a", ""), getCallRow("09:00", "user:1", "cursor")]);
+  assert.deepEqual(visitorList.map(({ visitorKeyString, callRowList, sessionList }) => [visitorKeyString, callRowList.length, sessionList.length]), [["user:1", 2, 2], ["anon:a", 1, 1]]);
+});
+
+test("a session lasts until its last answer, and its tokens add up", () => {
+  const callRowList = [{ createdAtString: "2026-12-24T10:10:00.000Z", durationMillisecondInteger: 30000, inputTokenInteger: 5 }, { createdAtString: "2026-12-24T10:00:00.000Z", durationMillisecondInteger: 10000, inputTokenInteger: null }];
+  const { startString, endString, spanMillisecondInteger, workMillisecondInteger, inputTokenInteger } = getCallTotalDict(callRowList);
+  assert.deepEqual([startString, endString, spanMillisecondInteger, workMillisecondInteger, inputTokenInteger], ["2026-12-24T10:00:00.000Z", "2026-12-24T10:10:30.000Z", 630000, 40000, 5]);
 });

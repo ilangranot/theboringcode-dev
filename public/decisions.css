@@ -7,18 +7,41 @@
 .line.picked { background: var(--picked); }
 .line.quiet { opacity: 0.35; }
 .line.taken { background: var(--taken); }
-.session { border-bottom: 1px solid var(--tblr-border-color); }
-.session summary { padding: 12px 16px; cursor: pointer; }
-.session summary:hover, .prompt:hover { background: var(--tblr-active-bg); }
-.prompt { display: block; width: 100%; padding: 10px 16px 10px 28px; text-align: left; color: inherit; background: none; border: 0; border-left: 3px solid transparent; }
-.prompt.active { border-left-color: var(--picked); background: var(--tblr-active-bg); }
-.prompt-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.visitor { border-bottom: 1px solid var(--tblr-border-color); }
+.entry-row { display: flex; align-items: stretch; }
+.session > .entry-row { padding-left: 16px; }
+.fold { flex: none; width: 36px; font-size: 20px; color: var(--tblr-secondary); background: none; border: 0; }
+.entry { display: block; flex: 1; min-width: 0; width: 100%; padding: 10px 16px 10px 4px; text-align: left; color: inherit; background: none; border: 0; border-left: 3px solid transparent; }
+.entry > span { display: block; }
+.entry.prompt { padding-left: 56px; }
+.entry:hover, .fold:hover, .pane-link:hover { background: var(--tblr-active-bg); }
+.entry.active { border-left-color: var(--picked); background: var(--tblr-active-bg); }
+.entry > .prompt-text, .prompt-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .picked-prompt { max-height: 240px; overflow: auto; margin: 0 0 16px; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--picked); background: var(--tblr-active-bg); }
 .walk { margin-bottom: 12px; }
 .walk .arrow { margin: 0 6px; color: var(--picked); }
+.pane { width: min(560px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; color: var(--tblr-body-color); background: var(--tblr-bg-surface); border: 0; border-left: 1px solid var(--tblr-border-color); }
+.pane::backdrop { background: rgb(0 0 0 / 45%); }
+.pane-frame { display: flex; flex-direction: column; height: 100%; }
+.pane-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--tblr-border-color); }
+.pane-header h2 { margin: 0; }
+.pane-body { flex: 1; overflow: auto; padding: 20px; }
+.pane-section { margin-bottom: 24px; }
+.pane-link { display: block; width: 100%; padding: 10px 12px; margin-bottom: 8px; text-align: left; color: inherit; background: none; border: 1px solid var(--tblr-border-color); border-radius: 6px; }
+.facts { display: grid; grid-template-columns: 130px 1fr; gap: 6px 16px; margin: 0; }
+.facts dt { font-weight: inherit; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.path-step { position: relative; margin-left: 6px; padding: 0 0 14px 20px; border-left: 2px solid var(--picked); }
+.path-step::before { content: ""; position: absolute; top: 5px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--picked); }
+.path-step:last-child { padding-bottom: 0; }
+.path-text { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.path-walk { margin-left: 6px; padding: 4px 0 14px 20px; border-left: 2px solid var(--picked); }
+.path-pass { margin-left: 6px; padding: 0 0 14px 20px; border-left: 2px solid var(--picked); }
+.path-pass summary { cursor: pointer; }
+.path-pass .path-walk { margin-top: 12px; }
 .chart-tooltip { position: fixed; z-index: 10; max-width: 320px; padding: 6px 10px; font-size: 13px; white-space: pre-line; pointer-events: none; color: var(--tblr-body-color); background: var(--tblr-bg-surface-tertiary, #1f2937); border: 1px solid var(--tblr-border-color); border-radius: 6px; }
 @media (max-width: 991px) {
   .panel { height: auto; }
-  #session-list { max-height: 360px; }
+  #visitor-list { max-height: 360px; }
   .graph { flex: none; height: 440px; }
 }

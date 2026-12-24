@@ -11,21 +11,20 @@ const { getSchemaReadyPromise } = await import("theboringcode-mcp/src/session_lo
 const { addDecisionGapRowList } = await import("theboringcode-mcp/src/decisions/decision_gap.js");
 const { addReceivedPromptRow } = await import("theboringcode-mcp/src/session_log/received_prompt.js");
 
+const PASSWORD_STRING = "correct horse battery staple";
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const { testDatabase, DB } = getSqliteD1Dict();
 const env = { DB, GRAPH_WALK: "on", OWNER_USER_ID: "1", KEY_ENCRYPTION_SECRET: "x".repeat(44) };
 const getApiResponse = (pathString, methodString, bodyDict, cookieString = "") => getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}${pathString}`, {
   method: methodString, headers: { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), env, {});
+// The first account is the owner's.
+const { cookieString: ownerCookieString, userIdInteger: ownerUserIdInteger } = await getSignedUpDict("gap_owner");
 
 test("a user sees only their own calls and gaps, even with a reused id; only the owner sees everyone's; deleting the account deletes the gaps", async () => {
   const getDecisionsResponse = (queryString, cookieString) => getApiResponse(`/api/decisions${queryString}`, "GET", null, cookieString);
   assert.equal((await getDecisionsResponse("")).status, 401);
-  const getSignedUpCookieString = async (usernameString) => (await getApiResponse("/api/signup", "POST", { username: usernameString, password: "correct horse battery staple" })).headers.get("set-cookie").split(";")[0];
-  const ownerCookieString = await getSignedUpCookieString("gap_owner");
-  const cookieString = await getSignedUpCookieString("gap_user");
-  const getUserIdInteger = (usernameString) => testDatabase.prepare("SELECT id FROM users WHERE username = ?").get(usernameString).id;
-  const userIdInteger = getUserIdInteger("gap_user");
-  assert.equal(String(getUserIdInteger("gap_owner")), env.OWNER_USER_ID);
+  const { cookieString, userIdInteger } = await getSignedUpDict("gap_user");
+  assert.equal(String(ownerUserIdInteger), env.OWNER_USER_ID);
   await addDecisionGapRowList(env, { toolString: "review_code_changes", gapStringList: ["rare", "often", "often"], userIdInteger });
   await addDecisionGapRowList(env, { toolString: "review_code_changes", gapStringList: ["someone else's"], userIdInteger: 999 });
   await getSchemaReadyPromise(env);
@@ -61,3 +60,52 @@ test("deleting the memory deletes the gaps", async () => {
   assert.equal((await getApiResponse("/api/memory", "DELETE", null, cookieString)).status, 204);
   assert.deepEqual(getUserGapList(), []);
 });
+
+test("calls without a path are listed too, and the facts say when the graph went live and what is hidden from whom", async () => {
+  const insertRow = getRowInserter();
+  const { cookieString, userIdInteger } = await getSignedUpDict("fact_user");
+  insertRow({ user_id: userIdInteger, mcp_tool: "talk_to_theboringcode", outcome: "fallback_error", graph_coverage: "no_decision", decision_path: null });
+  insertRow({ user_id: userIdInteger, path: "/review", http_method: "GET", status: 405 });
+  insertRow({ user_id: userIdInteger, mcp_tool: "get_the_torah" });
+  const resultDict = await (await getApiResponse("/api/decisions", "GET", null, cookieString)).json();
+  assert.deepEqual(resultDict.callRowList.map(({ toolString, coverageString, outcomeString }) => [toolString, coverageString, outcomeString]), [["talk_to_theboringcode", "no_decision", "fallback_error"]]);
+  assert.deepEqual([resultDict.factDict.myCallInteger, resultDict.factDict.myCallSinceGraphInteger, "testCallInteger" in resultDict.factDict], [1, 1, false]);
+  assert.ok(resultDict.factDict.graphStartString <= resultDict.factDict.myLastCallString);
+});
+
+test("a visitor's details never hold an IP address; a user sees their own, only the owner sees others'", async () => {
+  const insertRow = getRowInserter();
+  const { cookieString, userIdInteger } = await getSignedUpDict("visitor_user");
+  const visitorKeyString = "anon:0123456789abcdef";
+  insertRow({ visitor_key: visitorKeyString, session_type: "page_view", path: "/graph", referer: "https://news.example/item", ip: "203.0.113.9", city: "Haifa", created_at: "2026-12-01T10:00:00.000Z" });
+  insertRow({ visitor_key: visitorKeyString, session_type: "page_view", path: "/", referer: `${SITE_ORIGIN_STRING}/graph`, ip: "203.0.113.9", city: "Haifa", created_at: "2026-12-02T10:00:00.000Z" });
+  insertRow({ visitor_key: visitorKeyString, mcp_tool: "review_code_changes", review_finding_count: 0, is_clean_review: 1, input_tokens: 7, ip: "203.0.113.9", city: "Haifa", as_organization: "Example Net", created_at: "2026-12-02T10:05:00.000Z" });
+  const getVisitorResponse = (keyString, callerCookieString, queryString = "") => getApiResponse(`/api/decisions/visitor?key=${keyString}${queryString}`, "GET", null, callerCookieString);
+  const detailsString = await (await getVisitorResponse(visitorKeyString, ownerCookieString)).text();
+  const { totalDict, originDict, refererString, pageRowList, activityRowList, accountDict } = JSON.parse(detailsString);
+  assert.ok(!detailsString.includes("203.0.113.9"));
+  assert.deepEqual([totalDict.requestInteger, totalDict.dayInteger, totalDict.reviewInteger, totalDict.cleanReviewInteger, totalDict.inputTokenInteger], [3, 2, 1, 1, 7]);
+  assert.deepEqual([originDict.organizationString, refererString, pageRowList.length, activityRowList.length, accountDict], ["Example Net", "https://news.example/item", 2, 3, null]);
+  const periodDetailsDict = await (await getVisitorResponse(visitorKeyString, ownerCookieString, "&from=2026-12-02T00:00:00.000Z&to=2026-12-02T10:01:00.000Z")).json();
+  assert.deepEqual(periodDetailsDict.activityRowList.map(({ pathString }) => pathString), ["/"]);
+  insertRow({ visitor_key: `user:${userIdInteger}`, user_id: userIdInteger, created_at: "2026-01-01T00:00:00.000Z" });
+  insertRow({ visitor_key: `user:${userIdInteger}`, user_id: userIdInteger });
+  const mineDict = await (await getVisitorResponse(`user:${userIdInteger}`, cookieString)).json();
+  assert.deepEqual([mineDict.totalDict.requestInteger, mineDict.accountDict.isOwnKeyInteger, mineDict.accountDict.isGithubInteger], [1, 0, 0]);
+  assert.equal((await getVisitorResponse(visitorKeyString, cookieString)).status, 403);
+  assert.equal((await getVisitorResponse("anon:x", ownerCookieString)).status, 400);
+  assert.equal((await getVisitorResponse("anon:ffffffffffffffff", ownerCookieString)).status, 404);
+  assert.equal((await getVisitorResponse(visitorKeyString)).status, 401);
+});
+
+function getRowInserter() {
+  return (columnDict) => {
+    const rowDict = { created_at: new Date().toISOString(), session_type: "mcp", http_method: "POST", path: "/mcp", status: 200, duration_ms: 5, is_notrack: 0, ...columnDict };
+    testDatabase.prepare(`INSERT INTO session_log (${Object.keys(rowDict).join(", ")}) VALUES (${Object.keys(rowDict).map(() => "?").join(", ")})`).run(...Object.values(rowDict));
+  };
+}
+
+async function getSignedUpDict(usernameString) {
+  const signUpResponse = await getApiResponse("/api/signup", "POST", { username: usernameString, password: PASSWORD_STRING });
+  return { cookieString: signUpResponse.headers.get("set-cookie").split(";")[0], userIdInteger: testDatabase.prepare("SELECT id FROM users WHERE username = ?").get(usernameString).id };
+}

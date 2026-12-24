@@ -43,6 +43,32 @@ export function getSessionList(callRowList) {
 }
 
 /**
+ * Groups calls by visitor, each with their sessions.
+ *
+ * @param {Array<{createdAtString: string, visitorKeyString: string, clientNameString: string}>} callRowList the calls, newest first
+ * @returns {Array<{visitorKeyString: string, callRowList: object[], sessionList: object[]}>} the visitors, the one with the newest call first; sessions as getSessionList returns them
+ */
+export function getVisitorList(callRowList) {
+  const callRowListByVisitorMap = Map.groupBy(callRowList, ({ visitorKeyString }) => visitorKeyString);
+  return [...callRowListByVisitorMap].map(([visitorKeyString, visitorCallRowList]) => ({ visitorKeyString, callRowList: visitorCallRowList, sessionList: getSessionList(visitorCallRowList) }));
+}
+
+/**
+ * Adds up the numbers of several calls.
+ *
+ * @param {object[]} callRowList the calls, newest first
+ * @returns {{startString: string, endString: string, spanMillisecondInteger: number, workMillisecondInteger: number, inputTokenInteger: number, outputTokenInteger: number, cacheReadTokenInteger: number, cacheWriteTokenInteger: number}}
+ *   when they started and ended, the time from first to last, the time TBC worked, and their tokens
+ */
+export function getCallTotalDict(callRowList) {
+  const getSumInteger = (keyString) => callRowList.reduce((sumInteger, callRow) => sumInteger + (callRow[keyString] ?? 0), 0);
+  const startString = callRowList.at(-1).createdAtString;
+  const endMillisecondInteger = Date.parse(callRowList[0].createdAtString) + callRowList[0].durationMillisecondInteger;
+  return { startString, endString: new Date(endMillisecondInteger).toISOString(), spanMillisecondInteger: endMillisecondInteger - Date.parse(startString), workMillisecondInteger: getSumInteger("durationMillisecondInteger"),
+    inputTokenInteger: getSumInteger("inputTokenInteger"), outputTokenInteger: getSumInteger("outputTokenInteger"), cacheReadTokenInteger: getSumInteger("cacheReadTokenInteger"), cacheWriteTokenInteger: getSumInteger("cacheWriteTokenInteger") };
+}
+
+/**
  * Counts how many walks took each step of the graph.
  *
  * @param {Array<{decisionPathString: string}>} callRowList the calls

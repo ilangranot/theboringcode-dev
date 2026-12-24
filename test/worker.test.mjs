@@ -110,7 +110,7 @@ test("www and http redirect to https://theboringcode.dev", async () => {
 });
 
 async function getStartedWorkerByOrigin(hostnameString, isSecure) {
-  const startedWorker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false, origin: { hostname: hostnameString, secure: isSecure } } });
+  const startedWorker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: hostnameString, secure: isSecure } } });
   await startedWorker.ready;
   return startedWorker;
 }
