@@ -40,7 +40,7 @@ Whether a name says what it holds, or a change does more than it needs to, takes
 
 ## Where The Boring Code fits
 
-We make step 5. The Boring Code is an open-source MCP server with [one set of rules](https://theboringcode.dev/the_torah.md) (naming, minimal lines, structure, docs) and a review of each change. To try it without signing in:
+We make step 5. The Boring Code is a source-available MCP server with [one set of rules](https://theboringcode.dev/the_torah.md) (naming, minimal lines, structure, docs) and a review of each change. To try it without signing in:
 
 ```sh
 claude mcp add --transport http theboringcode https://theboringcode.dev/mcp

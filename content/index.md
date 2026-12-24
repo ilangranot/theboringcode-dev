@@ -1,6 +1,6 @@
 ---
 title: The Boring Code Dev
-description: Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Open source.
+description: Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Source available.
 url: https://theboringcode.dev/
 ---
 
@@ -8,7 +8,7 @@ url: https://theboringcode.dev/
 
 > If code should be only one thing, then it should be boring.
 
-A set of simple rules wrapped in an open-source framework to improve your software development process. Proven.
+A set of simple rules wrapped in a source-available framework to improve your software development process. Proven.
 
 ## Philosophy
 
