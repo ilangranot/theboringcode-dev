@@ -2,7 +2,7 @@
 // Not signed in → /account, then back here. Signed in → a consent page; Allow issues the client a token for /mcp/account.
 import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 import { getSignedInUserRow } from "./account_routes.js";
-import { getTrialApiKeyString } from "./free_trial.js";
+import { getTrialApiKeyString } from "theboringcode-mcp/src/trial/free_trial.js";
 
 const SCOPE_STRING = "mcp";
 

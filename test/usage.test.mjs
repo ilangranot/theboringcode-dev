@@ -1,11 +1,11 @@
 // The account's usage numbers: cost at the price ceiling (cache tokens counted), the trial, the largest call and the project count, over a real SQLite.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { addMemoryRow } from "../src/agent/tbc_memory.js";
-import { getSchemaReadyPromise } from "../src/session_log/session_log.js";
+import { addMemoryRow } from "theboringcode-mcp/src/agent/tbc_memory.js";
+import { getSchemaReadyPromise } from "theboringcode-mcp/src/session_log/session_log.js";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
-mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000 } });
+mock.module("theboringcode-mcp/src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000 } });
 const { getUsageDict } = await import("../src/account/usage.js");
 
 const { testDatabase, DB } = getSqliteD1Dict();

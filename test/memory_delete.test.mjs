@@ -3,9 +3,9 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
-mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
+mock.module("theboringcode-mcp/src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
-const { addMemoryRow } = await import("../src/agent/tbc_memory.js");
+const { addMemoryRow } = await import("theboringcode-mcp/src/agent/tbc_memory.js");
 
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const { testDatabase, DB } = getSqliteD1Dict();

@@ -2,15 +2,15 @@
 // theboringcode.dev's agent on that key, and see their usage. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
 import Anthropic from "@anthropic-ai/sdk";
 import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
-import { addInteractionDataPoint } from "../agent/agent_analytics.js";
-import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
+import { addInteractionDataPoint } from "theboringcode-mcp/src/agent/agent_analytics.js";
+import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "theboringcode-mcp/src/trial/free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
-import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
+import { deleteMemoryByUserId, getSignedInMemoryString } from "theboringcode-mcp/src/agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
-import { deleteDecisionGapsByUserId } from "../decisions/decision_gap.js";
-import { getDecisionResultDict } from "../decisions/decision_results.js";
-import { getDecidedReplyDict } from "../decisions/graph_agent.js";
-import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "../session_log/received_prompt.js";
+import { deleteDecisionGapsByUserId } from "theboringcode-mcp/src/decisions/decision_gap.js";
+import { getDecisionResultDict } from "theboringcode-mcp/src/decisions/decision_results.js";
+import { getDecidedReplyDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
+import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theboringcode-mcp/src/session_log/received_prompt.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
