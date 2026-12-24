@@ -112,14 +112,14 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 
 theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days, per project, with the project's repo or directory name (deletable at /account); anonymous calls are not remembered, and nothing else is stored.
 
-People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; the text of chats isn't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
 
 Two modes, chosen per call:
 - **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
 - **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
-  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind a review, a step at a time)
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind reviews and answers, a step at a time)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
   - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
@@ -173,7 +173,7 @@ npm run deploy   # build + deploy by hand; normally not needed: after the tests 
 npm run logos    # regenerate the brand assets
 ```
 
-- Edit the Torah in `content/ontology/torah.ttl`, and the decisions behind a review in `content/ontology/decisions.ttl` ([how it works](docs/decision_graph.md)). The Markdown is generated: never edit it.
+- Edit the Torah in `content/ontology/torah.ttl`, and the decisions behind reviews and answers in `content/ontology/decisions.ttl` ([how it works](docs/decision_graph.md)). The Markdown is generated: never edit it.
 - Run `npm test` before every push. GitHub runs it on every PR.
 
 ## Usage dashboard

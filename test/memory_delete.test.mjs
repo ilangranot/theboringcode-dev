@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
-mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000, getAgentReplyDict: async () => null } });
+mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { addMemoryRow } = await import("../src/agent/tbc_memory.js");
 

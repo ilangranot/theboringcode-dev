@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 // The agent (and its graph, which needs the built site) is not used here.
-mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000, getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
+mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { getSchemaReadyPromise } = await import("../src/session_log/session_log.js");
 

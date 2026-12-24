@@ -12,6 +12,7 @@
     "build": "node scripts/build.mjs",
     "eval": "python3 evals/agent_learns/run_eval.py",
     "eval:graph": "node --experimental-test-module-mocks evals/graph_walk/run_eval.mjs",
+    "eval:questions": "node --experimental-test-module-mocks evals/graph_walk/run_question_eval.mjs",
     "gif:getting-started": "node scripts/getting_started_gif/make_gif.mjs"
   },
   "keywords": [],
