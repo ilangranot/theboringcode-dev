@@ -149,6 +149,16 @@ export function getToolLabelString(toolString) {
 }
 
 /**
+ * Tells who wrote a prompt.
+ *
+ * @param {string} toolString the tool's name in the log
+ * @returns {string} "Customer" for the chat on our site, "Agent" for calls over MCP or from the review hook
+ */
+export function getSenderLabelString(toolString) {
+  return toolString === "chat" ? "Customer" : "Agent";
+}
+
+/**
  * Tells whose AI key paid for a call.
  *
  * @param {string} callerString the caller kind in the log

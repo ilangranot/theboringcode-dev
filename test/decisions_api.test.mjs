@@ -37,7 +37,7 @@ test("a user sees only their own calls and gaps, even with a reused id; only the
   const getPathList = ({ callRowList }) => callRowList.map(({ decisionPathString }) => decisionPathString);
   const mineDict = await (await getDecisionsResponse("", cookieString)).json();
   assert.deepEqual(mineDict.gapRowList.map(({ decisionString, callInteger }) => [decisionString, callInteger]), [["often", 2], ["rare", 1]]);
-  assert.deepEqual([getPathList(mineDict), mineDict.isOwner], [["mine"], false]);
+  assert.deepEqual([getPathList(mineDict), mineDict.isAdmin], [["mine"], false]);
   assert.equal(mineDict.callRowList[0].promptString, "my prompt");
   assert.ok(mineDict.treeDictList.length && mineDict.nodeDictList.some(({ idString }) => idString === "list_name"));
   assert.equal((await getDecisionsResponse("?scope=everyone", cookieString)).status, 403);
@@ -63,6 +63,59 @@ test("a user reads the answers to their own prompts only; the owner reads everyo
   assert.equal(await getAnswer("9002", ownerCookieString), "an anonymous caller's answer");
   assert.equal((await getApiResponse("/api/memory", "DELETE", null, cookieString)).status, 204);
   assert.equal(await getAnswer("9001", ownerCookieString), null);
+});
+
+test("only the owner appoints admins; an admin sees everyone's calls but appoints nobody; taking it back works at once", async () => {
+  const { cookieString: adminCookieString, userIdInteger: adminUserIdInteger } = await getSignedUpDict("new_admin");
+  const { cookieString: userCookieString, userIdInteger } = await getSignedUpDict("plain_user");
+  const getStatus = async (pathString, cookieString, methodString = "GET", bodyDict = null) => (await getApiResponse(pathString, methodString, bodyDict, cookieString)).status;
+  const setAdmin = (cookieString, bodyDict) => getStatus("/api/admin", cookieString, "PUT", bodyDict);
+  const getEveryoneStatusList = (cookieString) => Promise.all(["/api/decisions?scope=everyone", "/api/decisions/history?scope=everyone", "/api/decisions/visitor?key=anon:ffffffffffffffff"].map((pathString) => getStatus(pathString, cookieString)));
+  const getRoleDict = async (cookieString) => { const { isAdmin, isOwner } = await (await getApiResponse("/api/me", "GET", null, cookieString)).json(); return { isAdmin, isOwner }; };
+  assert.deepEqual([await setAdmin("", { userIdInteger, isAdmin: true }), await setAdmin(userCookieString, { userIdInteger, isAdmin: true })], [401, 403]);
+  assert.deepEqual([await getEveryoneStatusList(adminCookieString), await getRoleDict(adminCookieString)], [[403, 403, 403], { isAdmin: false, isOwner: false }]);
+  assert.equal(await setAdmin(ownerCookieString, { userIdInteger: adminUserIdInteger, isAdmin: true }), 204);
+  assert.deepEqual([await getEveryoneStatusList(adminCookieString), await getRoleDict(adminCookieString)], [[200, 200, 404], { isAdmin: true, isOwner: false }]);
+  assert.deepEqual([await setAdmin(adminCookieString, { userIdInteger, isAdmin: true }), await getStatus("/api/accounts", adminCookieString), await getStatus("/api/accounts")], [403, 403, 401]);
+  const { accountList } = await (await getApiResponse("/api/accounts", "GET", null, ownerCookieString)).json();
+  assert.deepEqual(accountList.slice(0, 2).map(({ usernameString, isOwner, isAdmin }) => [usernameString, isOwner, isAdmin]), [["gap_owner", true, true], ["new_admin", false, true]]);
+  assert.equal(await setAdmin(ownerCookieString, { userIdInteger: adminUserIdInteger, isAdmin: false }), 204);
+  assert.deepEqual([await getEveryoneStatusList(adminCookieString), await getEveryoneStatusList(userCookieString)], [[403, 403, 403], [403, 403, 403]]);
+  assert.deepEqual([await setAdmin(ownerCookieString, { userIdInteger: ownerUserIdInteger, isAdmin: false }), await setAdmin(ownerCookieString, { userIdInteger: 9999, isAdmin: true }), await setAdmin(ownerCookieString, { userIdInteger: "2", isAdmin: true })], [400, 404, 400]);
+});
+
+test("a deleted account's id never goes to a new account", async () => {
+  const { cookieString, userIdInteger } = await getSignedUpDict("leaving_user");
+  assert.equal(testDatabase.prepare("SELECT MAX(id) AS maxIdInteger FROM users").get().maxIdInteger, userIdInteger);
+  assert.equal((await getApiResponse("/api/account", "DELETE", null, cookieString)).status, 200);
+  assert.equal((await getSignedUpDict("next_user")).userIdInteger, userIdInteger + 1);
+});
+
+test("the history has a user's own messages and answers only, a page at a time; an admin gets everyone's", async () => {
+  const insertRow = getRowInserter();
+  const { cookieString, userIdInteger } = await getSignedUpDict("history_user");
+  const addExchange = async (exchangeUserIdInteger, promptString, columnDict = {}) => {
+    insertRow({ mcp_tool: "talk_to_theboringcode", user_id: exchangeUserIdInteger, ...columnDict });
+    const { idInteger, createdAtString } = testDatabase.prepare("SELECT id AS idInteger, created_at AS createdAtString FROM session_log ORDER BY id DESC LIMIT 1").get();
+    await addReceivedPromptRow(env, { sessionLogIdInteger: idInteger, createdAtString, userIdInteger: exchangeUserIdInteger, promptString, answerString: `answer to ${promptString}` });
+  };
+  const getHistoryDict = async (queryString, historyCookieString = cookieString) => (await getApiResponse(`/api/decisions/history${queryString}`, "GET", null, historyCookieString)).json();
+  await addExchange(userIdInteger, "before the sign-up", { created_at: new Date(Date.now() - 86400000).toISOString() });
+  await addExchange(null, "an anonymous message");
+  await addExchange(null, "our own test", { is_notrack: 1 });
+  for (let messageInteger = 0; messageInteger < 51; messageInteger++) await addExchange(userIdInteger, `message ${messageInteger}`);
+  const newestDict = await getHistoryDict("");
+  assert.deepEqual([newestDict.exchangeRowList.length, newestDict.isMoreLeft, newestDict.exchangeRowList[0].promptString, newestDict.exchangeRowList[0].answerString], [50, true, "message 50", "answer to message 50"]);
+  const oldestDict = await getHistoryDict(`?before=${newestDict.exchangeRowList.at(-1).idInteger}`);
+  assert.deepEqual([oldestDict.exchangeRowList.map(({ promptString }) => promptString), oldestDict.isMoreLeft], [["message 0"], false]);
+  const getEveryonePromptList = async (queryString) => (await getHistoryDict(`?scope=everyone&before=${oldestDict.exchangeRowList[0].idInteger}${queryString}`, ownerCookieString)).exchangeRowList.slice(0, 2).map(({ promptString }) => promptString);
+  assert.deepEqual([await getEveryonePromptList(""), await getEveryonePromptList("&tests=1")], [["an anonymous message", "before the sign-up"], ["our own test", "an anonymous message"]]);
+  await addExchange(userIdInteger, "a chat", { session_type: "account_api", path: "/api/chat", mcp_tool: null });
+  await addExchange(userIdInteger, "a hook's review", { session_type: "review", path: "/review", mcp_tool: null });
+  const getNewestPromptList = async (queryString) => (await getHistoryDict(queryString)).exchangeRowList.slice(0, 2).map(({ promptString }) => promptString);
+  assert.deepEqual(await Promise.all(["?from=customer", "?from=agent", "?mcp=0", "?from=agent&mcp=0"].map(getNewestPromptList)), [["a chat"], ["a hook's review", "message 50"], ["a hook's review", "a chat"], ["a hook's review"]]);
+  const getStatus = async (queryString, historyCookieString = cookieString) => (await getApiResponse(`/api/decisions/history${queryString}`, "GET", null, historyCookieString)).status;
+  assert.deepEqual([await getStatus("", ""), await getStatus("?scope=everyone"), await getStatus("?before=x"), await getStatus("?days=1"), await getStatus("?from=x")], [401, 403, 400, 400, 400]);
 });
 
 test("deleting the memory deletes the gaps", async () => {

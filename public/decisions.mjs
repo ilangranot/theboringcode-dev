@@ -1,38 +1,81 @@
 // The /decisions dashboard: the prompts TBC got, by visitor and session, and the path each one took on the decision graph (public/decision_graph.mjs).
+// Its other tabs: the history of messages (history_log.mjs) and, for the owner, the admins (admin_list.mjs).
+import { showAdminList } from "./admin_list.mjs";
 import { DecisionGraph } from "./decision_graph.mjs";
 import { getCallDetailString, getCallKindString, getPromptLabelString, getTimeString, getToolLabelString } from "./decision_labels.mjs";
 import { DecisionPath } from "./decision_path.mjs";
 import { getStepCountDict, getStepKeyList, getVisitorList, getWalkList } from "./decision_stats.mjs";
 import { DetailsPane } from "./details_pane.mjs";
+import { GraphHover } from "./graph_hover.mjs";
+import { HistoryLog } from "./history_log.mjs";
 import { getElement } from "./page_element.mjs";
+import { startTabs } from "./page_tabs.mjs";
 import { getViewFactList, showViewFacts } from "./view_facts.mjs";
 import { markPicked, showVisitorList } from "./visitor_list.mjs";
 
 const DECIDED_KIND_LIST = ["path", "rules", "gap"];
 const filterForm = document.getElementById("filters");
+const historyFilterForm = document.getElementById("history-filters");
 const visitorListElement = document.getElementById("visitor-list");
 const detailsPane = new DetailsPane(document.getElementById("details"), { onShowInGraph: showInGraph });
+const graphHover = new GraphHover(document.getElementById("tooltip"), document.getElementById("graph"), (hoverDict) => detailsPane.showStep(hoverDict));
+const historyLog = new HistoryLog(document.getElementById("history-log"), document.getElementById("show-older"));
+const TAB_LOADER_DICT = {
+  decisions: showDashboard,
+  history: () => historyLog.show({ queryString: `${getFilterQueryString()}${getHistoryFilterString()}`, isEveryone: isEveryoneShown() }),
+  admins: () => showAdminList(document.getElementById("account-rows"), document.getElementById("admin-message")),
+};
+let openTabString;
+let shownQueryString;
 let resultDict;
 let decisionPath;
 let decisionGraph;
 let pickedKindString = "";
 let pickedCallRowList = [];
 
-filterForm.addEventListener("change", showDashboard);
+filterForm.addEventListener("change", () => { showFilters(); TAB_LOADER_DICT[openTabString](); });
+historyFilterForm.addEventListener("change", TAB_LOADER_DICT.history);
 document.getElementById("show-whole").addEventListener("click", () => decisionGraph.showWhole());
 document.getElementById("show-picked").addEventListener("click", showPickedPath);
 document.getElementById("zoom-in").addEventListener("click", () => decisionGraph.setZoom(true));
 document.getElementById("zoom-out").addEventListener("click", () => decisionGraph.setZoom(false));
-showDashboard();
+startPage();
+
+async function startPage() {
+  const response = await fetch("/api/me");
+  if (!response.ok) return showNotice(getSignInNodeList());
+  const { isAdmin, isOwner } = await response.json();
+  filterForm.scope.hidden = !isAdmin;
+  document.querySelector("[data-tab=admins]").hidden = !isOwner;
+  document.getElementById("tabs").hidden = false;
+  startTabs(document.getElementById("tabs"), (tabString) => { openTabString = tabString; showFilters(); TAB_LOADER_DICT[tabString](); });
+}
+
+function showFilters() {
+  filterForm.hidden = openTabString === "admins";
+  document.getElementById("tests-filter").hidden = !isEveryoneShown();
+}
+
+function getFilterQueryString() {
+  return `days=${filterForm.days.value}&scope=${filterForm.scope.value}${filterForm.tests.checked ? "&tests=1" : ""}`;
+}
+
+function getHistoryFilterString() {
+  return `&from=${historyFilterForm.from.value}${historyFilterForm.mcp.checked ? "" : "&mcp=0"}`;
+}
 
 async function showDashboard() {
-  document.getElementById("tests-filter").hidden = !isEveryoneShown();
-  const response = await fetch(`/api/decisions?days=${filterForm.days.value}&scope=${filterForm.scope.value}${filterForm.tests.checked ? "&tests=1" : ""}`);
+  const queryString = getFilterQueryString();
+  // Coming back to the tab keeps what was picked.
+  if (queryString === shownQueryString) return;
+  const response = await fetch(`/api/decisions?${queryString}`);
   if (!response.ok) return showNotice(response.status === 401 ? getSignInNodeList() : [(await response.json()).errorString]);
-  resultDict = await response.json();
+  const loadedResultDict = await response.json();
+  // The graph needs a visible panel to measure itself, so a load that ends on another tab, or after a filter change, is dropped.
+  if (openTabString !== "decisions" || queryString !== getFilterQueryString()) return;
+  resultDict = loadedResultDict;
+  shownQueryString = queryString;
   decisionPath = new DecisionPath(resultDict);
-  filterForm.hidden = false;
-  filterForm.scope.hidden = !resultDict.isOwner;
   document.getElementById("about").hidden = false;
   if (!resultDict.callRowList.length) {
     showAbout();
@@ -42,7 +85,9 @@ async function showDashboard() {
   document.getElementById("dashboard").hidden = false;
   showNumbers();
   showGaps();
-  decisionGraph ??= new DecisionGraph(document.getElementById("graph"), resultDict, showGraphTooltip);
+  decisionGraph ??= new DecisionGraph(document.getElementById("graph"), resultDict, {
+    onHover: (stepIdString, pointDict) => graphHover.show(stepIdString, pointDict), onLeave: () => graphHover.leave(), onClick: (stepIdString) => graphHover.openStep(stepIdString) });
+  graphHover.setContext({ decisionGraph, decisionPath, callRowList: resultDict.callRowList, isEveryone: isEveryoneShown() });
   showKind("");
 }
 
@@ -124,16 +169,6 @@ function showGaps() {
   const { gapRowList } = resultDict;
   document.getElementById("gap-rows").replaceChildren(...gapRowList.map(({ decisionString, toolString, callInteger, lastAtString }) => getRowElement([decisionString, getToolLabelString(toolString), callInteger, getTimeString(lastAtString)])),
     ...(gapRowList.length ? [] : [getRowElement(["None: the graph had a rule for everything."])]));
-}
-
-function showGraphTooltip(textString, pointDict) {
-  const tooltipElement = document.getElementById("tooltip");
-  tooltipElement.hidden = !textString;
-  if (!textString) return;
-  const { left, top } = document.getElementById("graph").getBoundingClientRect();
-  tooltipElement.textContent = textString;
-  tooltipElement.style.left = `${Math.min(left + pointDict.x + 14, window.innerWidth - tooltipElement.offsetWidth - 8)}px`;
-  tooltipElement.style.top = `${top + pointDict.y + 14}px`;
 }
 
 function getRowElement(cellValueList) {

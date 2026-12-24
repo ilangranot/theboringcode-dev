@@ -6,6 +6,7 @@ import { getButtonElement, getElement, getParentElement } from "./page_element.m
 import { getVisitorKindDict } from "./visitor_kind.mjs";
 
 const SESSION_EDGE_MILLISECOND_INTEGER = 30 * 60000;
+const MAX_STEP_CALL_INTEGER = 50;
 
 /** The details pane, over a <dialog>. */
 export class DetailsPane {
@@ -76,15 +77,39 @@ export class DetailsPane {
    * @returns {void}
    */
   showCall(callRow) {
+    this.#show(getCallTitleString(callRow), this.#getCallSectionList(callRow));
+  }
+
+  /**
+   * Opens a step of the graph: how often it was taken, everything about the newest prompt that took it, and the other prompts.
+   *
+   * @param {{titleString: string, visitList: Array<{callRow: object}>}} stepDict the step's name, and the calls through it, newest first
+   * @returns {void}
+   */
+  showStep({ titleString, visitList }) {
+    const [callRow, ...otherCallRowList] = visitList.map((visitDict) => visitDict.callRow);
+    const visitorKeySet = new Set(visitList.map((visitDict) => visitDict.callRow.visitorKeyString));
+    this.#show(getCallTitleString(callRow), [
+      getFactSectionElement("This step of the graph", [["Step", titleString], ["Taken by", `${labels.getCountString(visitList.length, "prompt")} from ${labels.getCountString(visitorKeySet.size, "visitor")}`],
+        ["First", labels.getTimeString(visitList.at(-1).callRow.createdAtString)], ["Newest", `${labels.getTimeString(callRow.createdAtString)}, shown below`]]),
+      ...this.#getCallSectionList(callRow),
+      ...(otherCallRowList.length ? [getSectionElement(otherCallRowList.length > MAX_STEP_CALL_INTEGER ? `The ${MAX_STEP_CALL_INTEGER} prompts before it that took this step` : "The other prompts that took this step",
+        otherCallRowList.slice(0, MAX_STEP_CALL_INTEGER).map((otherCallRow) => this.#getCallLinkElement(otherCallRow)))] : []),
+    ]);
+  }
+
+  #getCallSectionList(callRow) {
     const { decisionPath, visitorList } = this.contextDict;
     const sessionDict = visitorList.flatMap(({ sessionList }) => sessionList).find(({ callRowList }) => callRowList.includes(callRow));
-    this.#show(`${labels.getToolLabelString(callRow.toolString)}, ${labels.getTimeString(callRow.createdAtString)}`, [this.#getVisitorLinkElement(callRow.visitorKeyString),
+    return [this.#getVisitorLinkElement(callRow.visitorKeyString),
       ...(sessionDict ? [getSectionElement("Its session", [this.#getSessionLinkElement(sessionDict)])] : []),
       getSectionElement("The path it took", [getParentElement("div", "path", [...decisionPath.getStepElementList(callRow), getAnswerStepElement(callRow)]), ...(callRow.decisionPathString ? [this.#getGraphButton(callRow)] : [])]),
       getFactSectionElement("Numbers", [["Took", labels.getDurationString(callRow.durationMillisecondInteger)], ["AI tokens", labels.getTokenString(callRow)], ["AI paid with", labels.getCallerLabelString(callRow.callerString)],
-        ["Pull request", { 0: "no, a diff", 1: "yes" }[callRow.isPullRequestInteger]], ["App", getClientString(callRow)], ["Status", String(callRow.statusInteger)], ["Log entry", String(callRow.idInteger)]]),
+        ["Pull request", { 0: "no, a diff", 1: "yes" }[callRow.isPullRequestInteger]], ["Status", String(callRow.statusInteger)], ["Log entry", String(callRow.idInteger)]]),
+      getFactSectionElement("Who sent it", [["Written by", labels.getSenderLabelString(callRow.toolString)], ["App", getClientString(callRow)], ["Calls itself", callRow.userAgentString],
+        ["Place", [callRow.cityString, callRow.countryString].filter(Boolean).join(", ")], ["Network", callRow.organizationString], ["Our own test", callRow.isNotrackInteger ? "yes" : ""]]),
       getElement("p", "text-secondary", "The diff and files aren't kept with the prompt, but the answer can quote them."),
-    ]);
+    ];
   }
 
   #show(titleString, childList) {
@@ -113,6 +138,10 @@ export class DetailsPane {
   #getGraphButton(callRow) {
     return getButtonElement("btn btn-sm mt-3", ["Show in the graph"], () => { this.dialogElement.close(); this.onShowInGraph(callRow); });
   }
+}
+
+function getCallTitleString({ toolString, createdAtString }) {
+  return `${labels.getToolLabelString(toolString)}, ${labels.getTimeString(createdAtString)}`;
 }
 
 async function getVisitorSectionList(visitorKeyString) {
