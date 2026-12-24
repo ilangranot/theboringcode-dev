@@ -13,7 +13,7 @@ before(async () => {
     config: "wrangler.jsonc",
     bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, ANTHROPIC_KEY_CHECK: { type: "plain_text", value: "skip" },
       GOOGLE_CLIENT_ID: { type: "plain_text", value: "test-client.apps.googleusercontent.com" }, GOOGLE_CLIENT_SECRET: { type: "plain_text", value: "test-secret" } },
-    dev: { server: { port: 0 }, inspector: false, origin: { hostname: "theboringcode.dev", secure: true } },
+    dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: "theboringcode.dev", secure: true } },
   });
   await worker.ready;
 });
@@ -92,7 +92,7 @@ test("usage is for signed-in accounts and starts empty", async () => {
 });
 
 test("staging answers with noindex on every response", async () => {
-  const stagingWorker = await unstable_startWorker({ config: "wrangler.jsonc", env: "staging", dev: { server: { port: 0 }, inspector: false, origin: { hostname: "staging.theboringcode.dev", secure: true } } });
+  const stagingWorker = await unstable_startWorker({ config: "wrangler.jsonc", env: "staging", dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: "staging.theboringcode.dev", secure: true } } });
   await stagingWorker.ready;
   try {
     assert.equal((await stagingWorker.fetch("https://staging.theboringcode.dev/")).headers.get("x-robots-tag"), "noindex, nofollow");

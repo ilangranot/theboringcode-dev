@@ -11,7 +11,7 @@ import { unstable_startWorker } from "wrangler";
  * @returns {Promise<{siteWorker: object, dispose: () => Promise<void>}>} the website's Worker, on https://theboringcode.dev, and what stops both
  */
 export async function getStartedWorkerPair(bindingDict = {}) {
-  const devDict = { server: { port: 0 }, inspector: false, registry: mkdtempSync(join(tmpdir(), "worker-registry-")) };
+  const devDict = { persist: false, server: { port: 0 }, inspector: false, registry: mkdtempSync(join(tmpdir(), "worker-registry-")) };
   const siteWorker = await unstable_startWorker({ config: "wrangler.jsonc", bindings: bindingDict, dev: { ...devDict, origin: { hostname: "theboringcode.dev", secure: true } } });
   await siteWorker.ready;
   const mcpWorker = await unstable_startWorker({ config: "test/mcp_worker_stub/wrangler.jsonc", dev: devDict });

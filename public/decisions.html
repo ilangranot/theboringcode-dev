@@ -32,6 +32,10 @@
     </div>
     <div class="page-body">
       <div class="container-xl">
+        <div class="card mb-3" id="about" hidden>
+          <div class="card-header"><h2 class="card-title">About this view</h2></div>
+          <div class="card-body"><ul class="mb-3 ps-3" id="fact-list"></ul><div class="btn-list" id="kind-list" role="group" aria-label="What became of the prompts"></div></div>
+        </div>
         <div class="card" id="notice" role="status"><div class="card-body text-center py-6" id="notice-text">Loading…</div></div>
         <div class="row row-cards" id="dashboard" hidden>
           <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Prompts</div><div class="h1 mb-0" id="call-count"></div><div class="text-secondary" id="call-detail"></div></div></div></div>
@@ -40,8 +44,8 @@
           <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Missing topics</div><div class="h1 mb-0" id="gap-count"></div><div class="text-secondary">no rule in the graph yet</div></div></div></div>
           <div class="col-lg-4">
             <div class="card panel">
-              <div class="card-header"><h2 class="card-title">Prompts by session</h2></div>
-              <div class="overflow-auto" id="session-list"></div>
+              <div class="card-header"><h2 class="card-title">Visitors, sessions and prompts</h2></div>
+              <div class="overflow-auto" id="visitor-list"></div>
             </div>
           </div>
           <div class="col-lg-8">
@@ -69,6 +73,12 @@
     </div>
   </main>
 </div>
+<dialog class="pane" id="details" aria-labelledby="details-title">
+  <div class="pane-frame">
+    <header class="pane-header"><h2 class="card-title" id="details-title" data-pane="title"></h2><button class="btn-close" type="button" data-pane="close" aria-label="Close"></button></header>
+    <div class="pane-body" data-pane="body"></div>
+  </div>
+</dialog>
 <div class="chart-tooltip" id="tooltip" hidden></div>
 <script type="module" src="/decisions.mjs"></script>
 </body>

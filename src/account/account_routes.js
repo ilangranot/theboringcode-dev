@@ -8,12 +8,12 @@ import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js"
 import { deleteMemoryByUserId, getSignedInMemoryString } from "theboringcode-mcp/src/agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
 import { deleteDecisionGapsByUserId } from "theboringcode-mcp/src/decisions/decision_gap.js";
-import { getDecisionResultDict } from "theboringcode-mcp/src/decisions/decision_results.js";
 import { getDecidedReplyDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
 import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theboringcode-mcp/src/session_log/received_prompt.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
+import { DECISION_ROUTE_HANDLER_DICT } from "../decisions/decision_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 
 const SESSION_COOKIE_STRING = "tbc_session";
@@ -23,7 +23,6 @@ const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
-const DECISION_DAY_LIST = [7, 30, 90];
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
@@ -42,6 +41,7 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
   "ALTER TABLE github_connection ADD COLUMN refresh_token_ciphertext TEXT",
   "ALTER TABLE github_connection ADD COLUMN expires_at TEXT",
 ];
+const OTHER_ROUTE_HANDLER_DICT = { ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT };
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
   "POST /api/login": postLoginResponse,
@@ -51,7 +51,6 @@ const ROUTE_HANDLER_DICT = {
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "DELETE /api/memory": deleteMemoryResponse,
-  "GET /api/decisions": getDecisionsResponse,
   "POST /api/chat": postChatResponse,
   "DELETE /api/account": deleteAccountResponse,
   "GET /api/auth/providers": getProvidersResponse,
@@ -71,7 +70,7 @@ let schemaPromise;
 export async function getAccountApiResponse(request, env, sessionDict) {
   const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
   const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
-  const otherRouteHandler = GITHUB_ROUTE_HANDLER_DICT[routeKeyString] || JIRA_ROUTE_HANDLER_DICT[routeKeyString] || STATS_ROUTE_HANDLER_DICT[routeKeyString];
+  const otherRouteHandler = OTHER_ROUTE_HANDLER_DICT[routeKeyString];
   if (!accountRouteHandler && !otherRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
   schemaPromise ??= getSchemaReadyPromise(env);
@@ -175,21 +174,6 @@ async function deleteMemoryResponse(request, env) {
   await deleteDecisionGapsByUserId(env, userRow.id);
   await deleteReceivedPromptsByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
-}
-
-async function getDecisionsResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
-  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  const queryParams = new URL(request.url).searchParams;
-  const dayInteger = Number(queryParams.get("days") ?? 30);
-  if (!DECISION_DAY_LIST.includes(dayInteger)) return getJsonResponse({ errorString: `days: ${DECISION_DAY_LIST.join(", ")}.` }, 400);
-  const isOwner = String(userRow.id) === env.OWNER_USER_ID;
-  const isEveryone = queryParams.get("scope") === "everyone";
-  if (isEveryone && !isOwner) return getJsonResponse({ errorString: "Only the owner sees everyone's calls." }, 403);
-  const windowStartString = new Date(Date.now() - dayInteger * 86400000).toISOString();
-  // The log outlives a deleted account and D1 can give its id to a new one, so a user sees nothing from before they signed up.
-  const startString = isEveryone || windowStartString > userRow.created_at ? windowStartString : userRow.created_at;
-  return getJsonResponse({ ...await getDecisionResultDict(env, { userIdInteger: isEveryone ? null : userRow.id, startString, isNotrackIncluded: !isEveryone || queryParams.get("tests") === "1" }), isOwner });
 }
 
 async function postChatResponse(request, env, sessionDict) {
