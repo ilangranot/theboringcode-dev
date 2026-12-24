@@ -50,6 +50,21 @@ test("a user sees only their own calls and gaps, even with a reused id; only the
   assert.equal(testDatabase.prepare("SELECT COUNT(*) AS rowCount FROM received_prompt").get().rowCount, 0);
 });
 
+test("a user reads the answers to their own prompts only; the owner reads everyone's; deleting the memory deletes them", async () => {
+  const getAnswerResponse = (idString, cookieString) => getApiResponse(`/api/decisions/answer?id=${idString}`, "GET", null, cookieString);
+  const getAnswer = async (idString, cookieString) => (await (await getAnswerResponse(idString, cookieString)).json()).answerString;
+  const { cookieString, userIdInteger } = await getSignedUpDict("answer_user");
+  const addAnswer = (sessionLogIdInteger, promptUserIdInteger, answerString) => addReceivedPromptRow(env, { sessionLogIdInteger, createdAtString: new Date().toISOString(), userIdInteger: promptUserIdInteger, promptString: "a prompt", answerString });
+  await addAnswer(9001, userIdInteger, "my answer");
+  await addAnswer(9002, null, "an anonymous caller's answer");
+  await addAnswer(9003, userIdInteger, "");
+  assert.deepEqual([(await getAnswerResponse("9001")).status, (await getAnswerResponse("1 OR 1", cookieString)).status], [401, 400]);
+  assert.deepEqual(await Promise.all(["9001", "9002", "9003", "9999"].map((idString) => getAnswer(idString, cookieString))), ["my answer", null, "", null]);
+  assert.equal(await getAnswer("9002", ownerCookieString), "an anonymous caller's answer");
+  assert.equal((await getApiResponse("/api/memory", "DELETE", null, cookieString)).status, 204);
+  assert.equal(await getAnswer("9001", ownerCookieString), null);
+});
+
 test("deleting the memory deletes the gaps", async () => {
   const signupResponse = await getApiResponse("/api/signup", "POST", { username: "gap_user_2", password: "correct horse battery staple" });
   const cookieString = signupResponse.headers.get("set-cookie").split(";")[0];
