@@ -1,0 +1,37 @@
+/* What /decisions adds to Tabler. The two series colors pass the color-blind check on this dark surface. */
+:root { --covered: #338ced; --gap: #e76624; }
+[hidden] { display: none !important; }
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.swatch.covered, .day-bar .covered { background: var(--covered); }
+.swatch.gap-mark, .day-bar .gap-mark { background: var(--gap); }
+.day-chart { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 180px; margin: 18px 0 22px; border-bottom: 1px solid var(--tblr-border-color); }
+.day-chart .max-line { position: absolute; inset: 0 0 auto; border-top: 1px solid var(--tblr-border-color); color: var(--tblr-secondary); font-size: 12px; }
+.day-chart .max-line span { position: absolute; top: -18px; }
+.day-bar { position: relative; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.day-bar:hover { background: var(--tblr-active-bg); }
+.day-bar i { width: 100%; max-width: 28px; }
+.day-bar i:first-child { border-radius: 4px 4px 0 0; }
+.day-bar span { position: absolute; top: calc(100% + 4px); color: var(--tblr-secondary); font-size: 12px; white-space: nowrap; }
+.leaf-bar { margin-bottom: 12px; }
+.leaf-bar .bar { height: 8px; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--covered); }
+.panel { height: 540px; }
+#walk-list { flex: none; }
+.path-columns { display: flex; gap: 28px; overflow: auto; }
+.path-column { position: relative; flex: 1 0 212px; max-width: 300px; }
+.path-column:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 0; color: var(--tblr-secondary); }
+.answer { position: relative; display: flex; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 6px; padding: 7px 10px; text-align: left; color: inherit; background: none; border: 1px solid var(--tblr-border-color); border-radius: 6px; }
+.answer:hover { border-color: var(--covered); }
+.answer.active { border-color: var(--covered); background: color-mix(in oklab, var(--covered) 20%, transparent); }
+.leaf { padding: 14px; border: 1px solid var(--covered); border-radius: 8px; overflow-wrap: anywhere; }
+.chart-tooltip { position: fixed; z-index: 10; padding: 6px 10px; font-size: 13px; white-space: pre; pointer-events: none; color: var(--tblr-body-color); background: var(--tblr-bg-surface-tertiary, #1f2937); border: 1px solid var(--tblr-border-color); border-radius: 6px; }
+@media (max-width: 991px) {
+  .panel { height: auto; max-height: 640px; }
+  #call-list { max-height: 320px; }
+}
+@media (max-width: 575px) {
+  .panel { max-height: none; }
+  .path-columns { flex-direction: column; }
+  .path-column { flex: none; max-width: none; }
+  #walk-list .btn { white-space: normal; text-align: left; }
+  .path-column:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: calc(100% + 2px); }
+}

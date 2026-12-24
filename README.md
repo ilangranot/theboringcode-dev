@@ -119,7 +119,7 @@ Two modes, chosen per call:
 - **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
-  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind reviews and answers, a step at a time)
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind reviews and answers, a step at a time); see the path each of your calls took at [/decisions](https://theboringcode.dev/decisions)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
   - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why

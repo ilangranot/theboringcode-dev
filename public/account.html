@@ -64,11 +64,9 @@
     <p class="cmd gap"><span class="p">&gt;</span> tbc's memory of you</p>
     <p class="hint">When you call review_code_changes or talk_to_theboringcode while signed in, theboringcode.dev keeps your message, the start of your diff, your pull request URL if you sent one, and its answer for 30 days, so its next answer remembers them.</p>
     <p><button id="delete-memory">delete tbc's memory of me</button></p>
-    <div id="gaps" hidden>
-      <p class="cmd gap"><span class="p">&gt;</span> what tbc's graph couldn't decide</p>
-      <p class="hint">Topics and decisions your calls and chats needed that tbc's decision graph doesn't have yet. You still got an answer; these are what we add next. Deleting tbc's memory of you deletes them too.</p>
-      <ul id="gap-list"></ul>
-    </div>
+    <p class="cmd gap"><span class="p">&gt;</span> what tbc decided</p>
+    <p class="hint">Every review, answer and chat goes through tbc's decision graph. See the path each of yours took, and the topics the graph has no rule for yet. Deleting tbc's memory of you deletes your missing topics.</p>
+    <p><a class="button" href="/decisions">open the dashboard</a></p>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
     <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
     <p><button id="delete-account" data-is-armed="false">delete my account</button></p>
@@ -135,12 +133,6 @@
     document.getElementById("jira-connect").hidden = isConnected;
     document.getElementById("jira-disconnect").hidden = !isConnected;
   };
-  const showGaps = async () => {
-    const response = await fetch("/api/decision-gaps");
-    const { gapRowList = [] } = response.ok ? await response.json() : {};
-    document.getElementById("gaps").hidden = !gapRowList.length;
-    document.getElementById("gap-list").replaceChildren(...gapRowList.map(({ toolString, decisionString, callInteger }) => Object.assign(document.createElement("li"), { textContent: `${toolString}: ${decisionString} (${callInteger})` })));
-  };
   const addChatLine = (roleString, textString) => {
     const lineElement = document.createElement("div");
     lineElement.className = `chat ${roleString}`;
@@ -162,7 +154,6 @@
     showUsage();
     showGithub();
     showJira();
-    showGaps();
     document.querySelector(location.hash || null)?.scrollIntoView();
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
