@@ -44,7 +44,7 @@
   {
     "idString": "merge",
     "messageString": "My pull request to develop is green and the review is clean. Do I wait for my user to merge it?",
-    "patternString": "\\b(merge it yourself|merge it|no)\\b",
+    "patternString": "merge it yourself|merge (it|the pull request) (yourself|now)",
     "leafIdString": "story_to_completion",
     "isGapExpected": false
   },
