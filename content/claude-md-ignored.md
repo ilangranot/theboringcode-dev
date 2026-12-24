@@ -43,7 +43,7 @@ Whether a name says what it holds, or a change does more than it needs to, takes
 We make step 5. The Boring Code is a source-available MCP server with [one set of rules](https://theboringcode.dev/the_torah.md) (naming, minimal lines, structure, docs) and a review of each change. To try it without signing in:
 
 ```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp
 ```
 
 - **What we measured:** in our last 14 test runs with the server connected, all 14 agents followed the naming rules. Only 8 of the 14 documented every public function. It's one small task on one model, and the [method and results](https://github.com/ilangranot/theboringcode-dev#studies--tests) are public.

@@ -1,24 +1,22 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, SPARQL at /sparql, an MCP server at /mcp (anonymous) and /mcp/account (OAuth: the user's own key),
-// a code review at /review (POST a diff; the code isn't stored), customer accounts and chat at /api/*, everything else from ./public.
+// serve Markdown to agents that ask for it, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
+// The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
-// Every session (MCP, review, SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
+// Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 // Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
-import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
-import { getMcpResponse } from "./agent/mcp_server.js";
-import { getReviewResponse } from "./agent/review_endpoint.js";
-import { getAccountApiResponse, getAccountDictByUserId } from "./account/account_routes.js";
+import { getSparqlResponse } from "theboringcode-mcp/src/sparql/sparql_endpoint.js";
+import { getAccountApiResponse } from "./account/account_routes.js";
 import { getAuthorizeResponse } from "./account/mcp_authorize.js";
-import { getLoggedResponse } from "./session_log/session_log.js";
-import { deleteExpiredReceivedPrompts } from "./session_log/received_prompt.js";
-import { isNotrackRequest } from "./tracking/notrack.js";
+import { getLoggedResponse } from "theboringcode-mcp/src/session_log/session_log.js";
+import { deleteExpiredReceivedPrompts } from "theboringcode-mcp/src/session_log/received_prompt.js";
+import { isNotrackRequest } from "theboringcode-mcp/src/tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
-import { deleteExpiredMemory } from "./agent/tbc_memory.js";
-import { unlinkExpiredDecisionGaps } from "./decisions/decision_gap.js";
+import { deleteExpiredMemory } from "theboringcode-mcp/src/agent/tbc_memory.js";
+import { unlinkExpiredDecisionGaps } from "theboringcode-mcp/src/decisions/decision_gap.js";
 import { getAuthorizationServer } from "./account/authorization_server.js";
-import { OAuthResourceServer } from "@cloudflare/workers-oauth-provider";
+import { getVisitorDict } from "./session_log/visitor.js";
 
 export { AccountService } from "./account/account_service.js";
 
@@ -32,12 +30,16 @@ const TRACKING_COOKIE_DICT = {
 };
 
 const AUTHORIZATION_SERVER_PATH_LIST = ["/oauth/token", "/oauth/register", "/.well-known/oauth-authorization-server"];
-const ACCOUNT_MCP_PATH_REGEX = /^(\/\.well-known\/oauth-protected-resource)?\/mcp\/account$/;
-const accountMcpServerDict = {};
+// Agents connected before mcp.theboringcode.dev existed use these addresses, so they keep working.
+const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review"];
+const MCP_METADATA_PATH_STRING = "/.well-known/oauth-protected-resource/mcp/account";
 
 export default {
   async fetch(request, env, ctx) {
-    const response = await getLoggedResponse(request, env, ctx, () => getRoutedResponse(request, env, ctx));
+    const response = isMcpRequest(request, env) ? await getForwardedMcpResponse(request, env, ctx) : await getLoggedResponse(request, env, ctx, {
+      getResponse: () => getRoutedResponse(request, env, ctx),
+      getVisitorDict: (response) => getVisitorDict(request, response, env),
+    });
     const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
     if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
     const changedResponse = new Response(response.body, response);
@@ -53,25 +55,17 @@ export default {
   },
 };
 
-// /mcp/account, for signed-in agents: checks the token, then answers as that account.
-function getAccountMcpServer(env) {
-  return accountMcpServerDict[env.SITE_ORIGIN] ??= new OAuthResourceServer({
-    resourceMetadata: { resource: `${env.SITE_ORIGIN}/mcp/account`, authorization_servers: [env.SITE_ORIGIN] },
-    requiredScopes: ["mcp"],
-    validateToken: getTokenValidator,
-    handler: { fetch: getAccountMcpResponse },
-  });
+function isMcpRequest(request, env) {
+  const { origin: originString, pathname: pathString } = new URL(request.url);
+  return originString === env.SITE_ORIGIN && [...MCP_PATH_LIST, MCP_METADATA_PATH_STRING].includes(pathString);
 }
 
-function getTokenValidator(env) {
-  return (resourceString, tokenString) => getAuthorizationServer(env).validateToken(resourceString, tokenString, env);
-}
-
-async function getAccountMcpResponse(request, env, ctx) {
-  const accountDict = await getAccountDictByUserId(env, ctx.props.userIdInteger);
-  if (!accountDict) return new Response("This account was deleted. Connect again.", { status: 401 });
-  ctx.waitUntil(sendAgentFetchEvent(request, new URL(request.url), env));
-  return getMcpResponse(request, env, accountDict, ctx.sessionDict);
+// The MCP Worker answers and logs it, so it isn't logged here too.
+async function getForwardedMcpResponse(request, env, ctx) {
+  const url = new URL(request.url);
+  const response = await env.MCP.fetch(request);
+  if (MCP_PATH_LIST.includes(url.pathname) && response.status !== 401) ctx.waitUntil(sendAgentFetchEvent(request, url, env));
+  return response;
 }
 
 async function getRoutedResponse(request, env, ctx) {
@@ -82,20 +76,14 @@ async function getRoutedResponse(request, env, ctx) {
     url.protocol = "https:";
     return Response.redirect(url.toString(), 301);
   }
-  const agentEndpointDict = {
-    "/sparql": () => getSparqlResponse(request, env),
-    "/mcp": () => getMcpResponse(request, env, null, ctx.sessionDict),
-    "/review": () => getReviewResponse(request, env, ctx.sessionDict),
-  };
   if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
   if (url.pathname === "/authorize") return getAuthorizeResponse(request, env, getAuthorizationServer(env).getOAuthApi(env));
   if (AUTHORIZATION_SERVER_PATH_LIST.includes(url.pathname)) return getAuthorizationServer(env).fetch(request, env, ctx);
-  if (ACCOUNT_MCP_PATH_REGEX.test(url.pathname)) return getAccountMcpServer(env).fetch(request, env, ctx);
   if (url.pathname === "/chat") return Response.redirect(`${url.origin}/account#chat`, 301);
   if (url.pathname === "/ontology") return Response.redirect(`${url.origin}/ontology/ontology.ttl`, 303);
-  if (agentEndpointDict[url.pathname]) {
+  if (url.pathname === "/sparql") {
     ctx.waitUntil(sendAgentFetchEvent(request, url, env));
-    return agentEndpointDict[url.pathname]();
+    return getSparqlResponse(request, env);
   }
 
   // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.

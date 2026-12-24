@@ -44,7 +44,7 @@
     <p>Whether a name says what it holds, or a change does more than it needs to, takes a reviewer. Ask for a review of the diff before the agent reports back, or run one from a <code>Stop</code> hook, so that findings go back to the agent while it still has the context.</p>
     <h2>Where The Boring Code fits</h2>
     <p>We make step 5. The Boring Code is a source-available MCP server with <a href="/the_torah.md">one set of rules</a> (naming, minimal lines, structure, docs) and a review of each change. To try it without signing in:</p>
-    <pre><code>claude mcp add --transport http theboringcode https://theboringcode.dev/mcp</code></pre>
+    <pre><code>claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp</code></pre>
     <ul>
       <li><strong>What we measured:</strong> in our last 14 test runs with the server connected, all 14 agents followed the naming rules. Only 8 of the 14 documented every public function. It's one small task on one model, and the <a href="https://github.com/ilangranot/theboringcode-dev#studies--tests">method and results</a> are public.</li>
       <li><strong>What it won't do:</strong> a clean review means the code follows the rules, not that it works. Run your tests too.</li>

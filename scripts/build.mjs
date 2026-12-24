@@ -1,13 +1,8 @@
-// Builds ./public from ./content: index.html (with the_torah), *.md twins, llms.txt, llms-full.txt, the ontology.
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync } from "node:fs";
-import { getValidTorahStore, getPrincipleMarkdownList } from "./ontology/torah_graph.mjs";
+// Builds ./public from ./content and the theboringcode-mcp package, which has the Torah: index.html (with the_torah), *.md twins, llms.txt, llms-full.txt, the ontology.
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
+import { writeTorahFiles } from "theboringcode-mcp/scripts/ontology/torah_files.mjs";
 
-const principleMarkdownList = getPrincipleMarkdownList(await getValidTorahStore());
-
-mkdirSync("public/the_torah", { recursive: true });
-principleMarkdownList.forEach(({ fileNameString, markdownString }) => writeFileSync(`public/the_torah/${fileNameString}`, markdownString));
-writeFileSync("public/the_torah.md", getTorahMarkdownString());
-cpSync("content/ontology", "public/ontology", { recursive: true });
+const principleMarkdownList = await writeTorahFiles("public");
 writeFileSync("public/index.html", getIndexHtmlString());
 mkdirSync("public/vendor", { recursive: true });
 copyFileSync("node_modules/@tabler/core/dist/css/tabler.min.css", "public/vendor/tabler.min.css");
@@ -20,11 +15,6 @@ copyFileSync("content/claude-md-ignored.md", "public/claude-md-ignored.md");
 copyFileSync("content/llms.txt", "public/llms.txt");
 writeFileSync("public/llms-full.txt", getLlmsFullString());
 console.log(`built index.html, index.md, the_torah.md (${principleMarkdownList.length} files, from the ontology), claude-md-ignored.md, llms.txt, llms-full.txt`);
-
-function getTorahMarkdownString() {
-  const torahBodyString = principleMarkdownList.map(({ markdownString }) => markdownString).join("\n");
-  return `---\ntitle: The Torah\ndescription: The principles of writing boring code.\nurl: https://theboringcode.dev/the_torah.md\n---\n\n# The Torah\n\n> This is the Torah. This is a major part of writing boring code.\n\n${torahBodyString}`;
-}
 
 function getIndexHtmlString() {
   const torahLsHtmlString = principleMarkdownList.map(({ fileNameString }) => `<a href="/the_torah/${fileNameString}">${fileNameString}</a>`).join("");

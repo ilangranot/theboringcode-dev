@@ -20,7 +20,7 @@ Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/ll
 Best, signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
 
 ```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp/account
+claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp/account
 ```
 
 Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a browser tab opens, you sign in (password or Google) and click **allow**. Standard MCP sign-in (OAuth 2.1 with PKCE), so Cursor and other MCP clients work the same way.
@@ -28,7 +28,7 @@ Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a br
 Or without signing in, and it gets the Torah by itself in every session:
 
 ```sh
-claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
+claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp
 ```
 
 ## The Torah
@@ -119,8 +119,8 @@ Two modes, chosen per call:
 - **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
 - **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
-- **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
-  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind reviews and answers, a step at a time); see the path each of your calls took at [/decisions](https://theboringcode.dev/decisions)
+- **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://mcp.theboringcode.dev/mcp`:
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](https://github.com/ilangranot/theboringcode-mcp/blob/main/docs/decision_graph.md) behind reviews and answers, a step at a time); see the path each of your calls took at [/decisions](https://theboringcode.dev/decisions)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
   - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
@@ -168,18 +168,19 @@ Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's S
 npm install
 npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
 npm test         # build + tests with coverage: the graph's rules and every Worker route
-npm run build    # content/ontology/*.ttl → public/; fails if the graph breaks shapes.ttl
+npm run build    # content/ and the Torah from theboringcode-mcp → public/
 npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
 npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
 npm run logos    # regenerate the brand assets
 ```
 
-- Edit the Torah in `content/ontology/torah.ttl`, and the decisions behind reviews and answers in `content/ontology/decisions.ttl` ([how it works](docs/decision_graph.md)). The Markdown is generated: never edit it.
+- The MCP server, `/review`, the Torah and the decision graph are in their own repo, [theboringcode-mcp](https://github.com/ilangranot/theboringcode-mcp); this one uses it as a package, pinned to a commit in `package.json`. Move the pin to publish a Torah change on this site. `theboringcode.dev/mcp`, `/mcp/account` and `/review` still work: they are passed on to `mcp.theboringcode.dev`.
+- Edit the Torah in `content/ontology/torah.ttl` there, and the decisions behind reviews and answers in `content/ontology/decisions.ttl` ([how it works](https://github.com/ilangranot/theboringcode-mcp/blob/main/docs/decision_graph.md)). The Markdown is generated: never edit it.
 - Run `npm test` before every push. GitHub runs it on every PR.
 
 ## Usage dashboard
 
-Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js`). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every request the session log records (page views, agent reads of Markdown and text, MCP, `/review`, SPARQL, OAuth, account API) also adds one data point there (`src/stats/request_stats.js`): its type, path, referrer host, country, ours or not, person or bot (from the user agent), the MCP method, tool and client, and the status. Every row of `session_log` has a `visitor_key`: `user:<id>` when signed in, else `anon:` and 16 hex characters of an HMAC-SHA256 of IP and user agent keyed with the secret `VISITOR_HASH_SECRET` (null without the secret; also blob10 above). A review row adds its outcome only, never its text: `review_finding_count`, `is_clean_review`, `is_pull_request_review`. The view `visitor_session` groups a tracked visitor's rows into sessions (a gap of over 30 minutes starts a new one) with `request_count`, `mcp_tool_list`, `review_round_count` and `is_last_review_clean`. Rounds until clean, per session: `SELECT visitor_key, session_number, review_round_count FROM visitor_session WHERE is_last_review_clean = 1 ORDER BY review_round_count DESC`. The dashboard counts only `tracked` data points and leaves 404s out of page views (they are scanners). `GET /api/stats/review-sessions?days=30` (a private read for Grafana's Infinity data source) answers `{ "rows": [...] }`, one row per UTC day with `day`, `session_count`, `clean_session_count` and `average_round_count` of sessions with review rounds, and no visitor keys. It needs the header `Authorization: Bearer <token>` and the secret `STATS_API_TOKEN`: a wrong or missing token is 401, and until the secret is set the route is 404. Grafana's copy of the dashboard is `theboringcode-agent-with-user-stats`; `analytics/grafana_dashboard.json` is its source.
+Every interaction with the agent and its tools (MCP tool calls, `/review`, chat) adds one data point to Cloudflare Workers Analytics Engine (`src/agent/agent_analytics.js` in theboringcode-mcp). A data point holds no content and no personal data: only the surface, the tool, the caller type, the outcome, the token counts and the duration. Production writes to the dataset `theboringcode_agent`, staging to `theboringcode_agent_staging`. Cloudflare keeps the data for three months. Our own calls (a `?notrack` URL or the `tbc_notrack=1` cookie) are marked `notrack` in blob5, and the dashboard leaves them out. Every hour a cron job also writes the number of registered users to `theboringcode_agent_stats` (staging: `theboringcode_agent_staging_stats`). Every request the session log records (page views, agent reads of Markdown and text, MCP, `/review`, SPARQL, OAuth, account API) also adds one data point there (`src/stats/request_stats.js` in theboringcode-mcp): its type, path, referrer host, country, ours or not, person or bot (from the user agent), the MCP method, tool and client, and the status. Every row of `session_log` has a `visitor_key`: `user:<id>` when signed in, else `anon:` and 16 hex characters of an HMAC-SHA256 of IP and user agent keyed with the secret `VISITOR_HASH_SECRET` (null without the secret; also blob10 above). A review row adds its outcome only, never its text: `review_finding_count`, `is_clean_review`, `is_pull_request_review`. The view `visitor_session` groups a tracked visitor's rows into sessions (a gap of over 30 minutes starts a new one) with `request_count`, `mcp_tool_list`, `review_round_count` and `is_last_review_clean`. Rounds until clean, per session: `SELECT visitor_key, session_number, review_round_count FROM visitor_session WHERE is_last_review_clean = 1 ORDER BY review_round_count DESC`. The dashboard counts only `tracked` data points and leaves 404s out of page views (they are scanners). `GET /api/stats/review-sessions?days=30` (a private read for Grafana's Infinity data source) answers `{ "rows": [...] }`, one row per UTC day with `day`, `session_count`, `clean_session_count` and `average_round_count` of sessions with review rounds, and no visitor keys. It needs the header `Authorization: Bearer <token>` and the secret `STATS_API_TOKEN`: a wrong or missing token is 401, and until the secret is set the route is 404. Grafana's copy of the dashboard is `theboringcode-agent-with-user-stats`; `analytics/grafana_dashboard.json` is its source.
 
 To see it in Grafana Cloud (the free plan):
 

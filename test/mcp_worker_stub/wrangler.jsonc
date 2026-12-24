@@ -1,0 +1,2 @@
+// Stands in for theboringcode-mcp, so the tests cross a real Service Binding in both directions.
+{ "name": "theboringcode-mcp", "main": "index.js", "compatibility_date": "2026-12-01", "services": [{ "binding": "ACCOUNT", "service": "theboringcode-dev", "entrypoint": "AccountService" }] }

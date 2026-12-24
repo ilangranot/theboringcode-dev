@@ -1,8 +1,8 @@
 // What an account used of our agent, and what it cost.
-import { CONTEXT_WINDOW_TOKEN_INTEGER } from "../agent/torah_agent.js";
-import { getCostMicrodollarInteger, getTrialLeftMicrodollarInteger } from "./free_trial.js";
-import { getProjectCountByUserId } from "../agent/tbc_memory.js";
-import { getUsageRowListByUserId } from "../session_log/session_log.js";
+import { CONTEXT_WINDOW_TOKEN_INTEGER } from "theboringcode-mcp/src/agent/torah_agent.js";
+import { getCostMicrodollarInteger, getTrialLeftMicrodollarInteger } from "theboringcode-mcp/src/trial/free_trial.js";
+import { getProjectCountByUserId } from "theboringcode-mcp/src/agent/tbc_memory.js";
+import { getUsageRowListByUserId } from "theboringcode-mcp/src/session_log/session_log.js";
 
 const USAGE_DAY_INTEGER = 30;
 

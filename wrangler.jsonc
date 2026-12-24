@@ -12,7 +12,7 @@
     "run_worker_first": true
   },
   "workers_dev": true,
-  // GRAPH_WALK "on": every review, answer and chat walks the decision graph (docs/decision_graph.md); "off" answers from the whole Torah instead
+  // GRAPH_WALK "on": every review, answer and chat walks the decision graph (docs/decision_graph.md in theboringcode-mcp); "off" answers from the whole Torah instead
   // GA4; the Measurement Protocol secret is `wrangler secret put GA_API_SECRET`
   "vars": { "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://theboringcode.dev", "MCP_ORIGIN": "https://mcp.theboringcode.dev", "GA_MEASUREMENT_ID": "G-N7DZVYNWDN", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
   // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), TRIAL_ANTHROPIC_API_KEY (each account's ~$1.50 free trial; set a spend limit on it),
@@ -21,7 +21,9 @@
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set),
   // GITHUB_APP_SETUP_TOKEN (opens /api/github/app-setup?token=… once per environment, to create the GitHub App for private pull requests),
   // STATS_API_TOKEN (Bearer token for GET /api/stats/review-sessions, which Grafana reads; without it the route is 404)
-  // Agent interactions, counted (src/agent/agent_analytics.js); query with the Analytics Engine SQL API.
+  // Agent interactions, counted (src/agent/agent_analytics.js in theboringcode-mcp); query with the Analytics Engine SQL API.
+  // The MCP server and /review (github.com/ilangranot/theboringcode-mcp), behind their old addresses here
+  "services": [{ "binding": "MCP", "service": "theboringcode-mcp" }],
   "analytics_engine_datasets": [
     { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent" },
     { "binding": "STATS_ANALYTICS", "dataset": "theboringcode_agent_stats" }
@@ -29,8 +31,6 @@
   // Hourly: the number of registered users goes to STATS_ANALYTICS (src/stats/registered_users.js)
   "triggers": { "crons": ["0 * * * *"] },
   "ratelimits": [
-    // theboringcode.dev's agent on our key: 20 calls per minute per IP
-    { "name": "AGENT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     // sign up / log in: 10 tries per minute per IP
     { "name": "AUTH_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
   ],
@@ -46,13 +46,13 @@
     // staging.theboringcode.dev: every merge to develop lands here first. Its own database and secrets; no analytics; not indexed.
     "staging": {
       "vars": { "ENVIRONMENT_NAME": "staging", "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://staging.theboringcode.dev", "MCP_ORIGIN": "https://mcp-staging.theboringcode.dev", "GA_MEASUREMENT_ID": "", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+      "services": [{ "binding": "MCP", "service": "theboringcode-mcp-staging" }],
       "analytics_engine_datasets": [
         { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent_staging" },
         { "binding": "STATS_ANALYTICS", "dataset": "theboringcode_agent_staging_stats" }
       ],
       "triggers": { "crons": ["0 * * * *"] },
       "ratelimits": [
-        { "name": "AGENT_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 20, "period": 60 } },
         { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } }
       ],
       "d1_databases": [{ "binding": "DB", "database_name": "theboringcode-dev-staging", "database_id": "19d414b6-1fee-44bf-b9f0-501316d54492" }],

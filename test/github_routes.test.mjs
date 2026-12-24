@@ -5,9 +5,9 @@ import { generateKeyPairSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { getDecryptedKeyString, getEncryptedKeyString } from "../src/account/account_crypto.js";
 import { getUserAccessTokenString } from "../src/account/github_app.js";
-import { getPullRequestDict } from "../src/agent/github_pull_request.js";
+import { getPullRequestDict } from "theboringcode-mcp/src/agent/github_pull_request.js";
 // The agent (and its graph, which needs the built site) is not used here.
-mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
+mock.module("theboringcode-mcp/src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 
 // Workers has this; Node does not.
