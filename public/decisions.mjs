@@ -52,7 +52,7 @@ function showNumbers() {
   setText("covered-detail", `${coveredInteger} of ${callRowList.length} calls`);
   setText("clean-share", getShareString(cleanInteger, reviewRowList.length));
   setText("clean-detail", `${cleanInteger} of ${reviewRowList.length} reviews`);
-  setText("gap-count", gapRowList.length);
+  setText("gap-count", String(gapRowList.length));
 }
 
 function showDays() {
@@ -155,10 +155,10 @@ function showPath(walkDict) {
 
 function showWalkButtons() {
   const walkList = getWalkList(selectedCallRow.decisionPathString);
-  const isSelected = (walkDict) => JSON.stringify([walkDict.treeIdString, walkDict.stepList]) === JSON.stringify([selectedWalkDict.treeIdString, selectedWalkDict.stepList]);
+  const isWalkSelected = (walkDict) => JSON.stringify([walkDict.treeIdString, walkDict.stepList]) === JSON.stringify([selectedWalkDict.treeIdString, selectedWalkDict.stepList]);
   document.getElementById("walk-list").replaceChildren(...walkList.map((walkDict) => {
     const treeLabelString = resultDict.treeDictList.find(({ idString }) => idString === walkDict.treeIdString)?.labelString ?? walkDict.treeIdString;
-    const buttonElement = getElement("button", `btn btn-sm me-1 mb-1 ${isSelected(walkDict) ? "btn-primary" : walkDict.isPass ? "btn-ghost-secondary" : ""}`, walkDict.isPass ? `✓ ${treeLabelString}` : `${treeLabelString} → ${getNodeDict(walkDict.leafIdString).labelString}`);
+    const buttonElement = getElement("button", `btn btn-sm me-1 mb-1 ${isWalkSelected(walkDict) ? "btn-primary" : walkDict.isPass ? "btn-ghost-secondary" : ""}`, walkDict.isPass ? `✓ ${treeLabelString}` : `${treeLabelString} → ${getNodeDict(walkDict.leafIdString).labelString}`);
     buttonElement.addEventListener("click", () => showPath(walkDict));
     return buttonElement;
   }), ...(walkList.length ? [] : [getElement("span", "text-secondary", "This call was answered from the whole Torah, so it has no path. The graph is here to explore.")]));
@@ -189,9 +189,9 @@ function getNodeDict(nodeIdString) {
   return resultDict.nodeDictList.find(({ idString }) => idString === nodeIdString) ?? { idString: nodeIdString, labelString: nodeIdString ?? "No longer in the graph" };
 }
 
-function getRowElement(cellTextList) {
+function getRowElement(cellValueList) {
   const rowElement = document.createElement("tr");
-  cellTextList.forEach((cellText) => { rowElement.insertCell().textContent = cellText; });
+  cellValueList.forEach((cellValue) => { rowElement.insertCell().textContent = cellValue; });
   return rowElement;
 }
 
@@ -210,8 +210,8 @@ function addTooltip(element, textString) {
   element.addEventListener("pointerleave", () => { tooltipElement.hidden = true; });
 }
 
-function setText(idString, value) {
-  document.getElementById(idString).textContent = value;
+function setText(idString, textString) {
+  document.getElementById(idString).textContent = textString;
 }
 
 function getShareString(partInteger, wholeInteger) {
