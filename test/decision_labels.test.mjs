@@ -49,12 +49,12 @@ test("a visitor's kind comes from what its request says about itself", () => {
 
 test("the view says why prompts are missing; only the owner hears about our tests, and only while they are hidden", () => {
   const factDict = { graphStartString: "2026-12-24T02:35:00.000Z", myCallInteger: 134, myLastCallString: "2026-12-23T23:15:20.000Z", myCallSinceGraphInteger: 0, testCallInteger: 24 };
-  const getFactString = (isOwner, filterDict) => getViewFactList({ isOwner, factDict }, filterDict).join(" ");
+  const getFactString = (isAdmin, filterDict) => getViewFactList({ isAdmin, factDict }, filterDict).join(" ");
   const hiddenDict = { isEveryone: false, isTestsShown: false };
   assert.match(getFactString(true, hiddenDict), /134 prompts in all, 0 of them since the graph went live.*24 test calls of ours in this period are hidden/);
   assert.doesNotMatch(getFactString(false, hiddenDict), /test call/);
   assert.doesNotMatch(getFactString(true, { isEveryone: true, isTestsShown: true }), /hidden/);
-  assert.match(getViewFactList({ isOwner: false, factDict: { graphStartString: null, myCallInteger: 0 } }, hiddenDict).join(" "), /hasn't decided anything.*haven't sent a prompt/);
+  assert.match(getViewFactList({ isAdmin: false, factDict: { graphStartString: null, myCallInteger: 0 } }, hiddenDict).join(" "), /hasn't decided anything.*haven't sent a prompt/);
 });
 
 test("activity, durations and tokens read as words", () => {
