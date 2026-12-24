@@ -45,10 +45,10 @@ export function getDayCountList(callRowList, dayInteger, nowDate = new Date()) {
  * @returns {Array<{leafIdString: string, callInteger: number}>} every leaf reached
  */
 export function getLeafCountList(callRowList) {
-  const countDict = {};
+  const callCountByLeafDict = {};
   callRowList.forEach(({ decisionPathString }) => new Set(getWalkList(decisionPathString).filter(({ isPass }) => !isPass).map(({ leafIdString }) => leafIdString))
-    .forEach((leafIdString) => { countDict[leafIdString] = (countDict[leafIdString] ?? 0) + 1; }));
-  return Object.entries(countDict).map(([leafIdString, callInteger]) => ({ leafIdString, callInteger })).sort((first, second) => second.callInteger - first.callInteger);
+    .forEach((leafIdString) => { callCountByLeafDict[leafIdString] = (callCountByLeafDict[leafIdString] ?? 0) + 1; }));
+  return Object.entries(callCountByLeafDict).map(([leafIdString, callInteger]) => ({ leafIdString, callInteger })).sort((firstLeafCountDict, secondLeafCountDict) => secondLeafCountDict.callInteger - firstLeafCountDict.callInteger);
 }
 
 /**
@@ -59,11 +59,11 @@ export function getLeafCountList(callRowList) {
  * @returns {Object<string, number>} the walks by "decision=answer"
  */
 export function getAnswerCountDict(callRowList, treeIdString) {
-  const countDict = {};
+  const walkCountByAnswerDict = {};
   callRowList.flatMap(({ decisionPathString }) => getWalkList(decisionPathString)).filter((walkDict) => walkDict.treeIdString === treeIdString)
     .forEach(({ stepList }) => stepList.forEach(({ decisionIdString, answerKeyString }) => {
       const answerString = `${decisionIdString}=${answerKeyString}`;
-      countDict[answerString] = (countDict[answerString] ?? 0) + 1;
+      walkCountByAnswerDict[answerString] = (walkCountByAnswerDict[answerString] ?? 0) + 1;
     }));
-  return countDict;
+  return walkCountByAnswerDict;
 }
