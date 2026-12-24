@@ -31,9 +31,9 @@ export function getSessionList(callRowList) {
   callRowList.forEach((callRow) => {
     const { visitorKeyString, clientNameString } = callRow;
     const openKeyString = `${visitorKeyString} ${clientNameString}`;
-    const openSession = openSessionByVisitorDict[openKeyString];
-    if (openSession && new Date(openSession.callRowList.at(-1).createdAtString) - new Date(callRow.createdAtString) <= SESSION_GAP_MILLISECOND_INTEGER) {
-      openSession.callRowList.push(callRow);
+    const openSessionDict = openSessionByVisitorDict[openKeyString];
+    if (openSessionDict && new Date(openSessionDict.callRowList.at(-1).createdAtString) - new Date(callRow.createdAtString) <= SESSION_GAP_MILLISECOND_INTEGER) {
+      openSessionDict.callRowList.push(callRow);
       return;
     }
     openSessionByVisitorDict[openKeyString] = { visitorKeyString, clientNameString, callRowList: [callRow] };
