@@ -1,4 +1,4 @@
-// What the decision graph decided, for the /decisions dashboard: the calls with their prompts and paths, the missing topics, and the graph itself. No code or answers.
+// What the decision graph decided, for the /decisions dashboard: the calls with their prompts and paths, the missing topics, and the graph itself. No diffs, files or answers.
 // A prompt is there for 30 days (src/session_log/received_prompt.js).
 import { getReceivedPromptSchemaReadyPromise } from "../session_log/received_prompt.js";
 import { getSchemaReadyPromise } from "../session_log/session_log.js";

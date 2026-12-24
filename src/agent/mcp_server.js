@@ -35,7 +35,7 @@ const ISSUE_KEY_SCHEMA = z.string().max(40).regex(ISSUE_KEY_REGEX).optional()
   .describe("The Jira story this change is for, e.g. IC-26; if the signed-in account connected Jira on /account, TBC reads the story and judges the change against its plan and acceptance criteria");
 
 /**
- * Answers an MCP request, anonymous or for a signed-in account. Every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account and project, even with ?notrack; the /account chat reads every project; anonymous calls aren't remembered. Every call's message, without its code, is kept 30 days for /decisions.
+ * Answers an MCP request, anonymous or for a signed-in account. Every review_code_changes and talk_to_theboringcode call of a signed-in account reads and writes TBC's memory of that account and project, even with ?notrack; the /account chat reads every project; anonymous calls aren't remembered. Every call's message, without its diff or files, is kept 30 days for /decisions.
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with the ASSETS binding, AGENT_RATE_LIMITER and ANTHROPIC_API_KEY
@@ -151,7 +151,7 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
       { userIdInteger: callerDict.memoryUserIdInteger, sessionDict: callerDict.sessionDict }).catch(() => null);
     const isTrialOver = replyDict && callerDict.trialUserIdInteger && await isTrialOverAfterUsage(env, callerDict.trialUserIdInteger, replyDict.usage);
     if (!replyDict?.replyString) {
-      addFallbackDataPoint("fallback_error", replyDict?.usage);
+      addFallbackDataPoint("fallback_error", replyDict?.usage, replyDict?.coverageString);
       return rememberAndGetAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
     }
     addDataPoint("agent", replyDict.usage, replyDict.coverageString);
@@ -160,8 +160,8 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
     clearInterval(progressIntervalId);
   }
 
-  function addFallbackDataPoint(outcomeString, usage) {
-    const { coverageString, decisionPathString } = fallbackFindingList ? getRuleCoverageDict(env, fallbackFindingList) : { coverageString: getNoDecisionCoverageString(env), decisionPathString: "" };
+  function addFallbackDataPoint(outcomeString, usage, walkCoverageString = getNoDecisionCoverageString(env)) {
+    const { coverageString, decisionPathString } = fallbackFindingList ? getRuleCoverageDict(env, fallbackFindingList) : { coverageString: walkCoverageString, decisionPathString: "" };
     if (callerDict.sessionDict) callerDict.sessionDict.decisionPathString = decisionPathString;
     addDataPoint(outcomeString, usage, coverageString);
   }

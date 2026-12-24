@@ -30,7 +30,7 @@ test("with the switch on, a question whose walk fails twice gets no answer and i
   const mcpClient = await getConnectedClient("on", sessionDict);
   const result = await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "my secret question" } });
   assert.match(result.content[0].text, /^theboringcode\.dev's agent can't talk right now/);
-  assert.equal(dataPointList.at(-1).blobs[5], "no_decision");
+  assert.equal(dataPointList.at(-1).blobs[5], "gap");
   assert.equal(sessionDict.promptString, "my secret question");
   const { tool, decision, user_id: userIdInteger } = testDatabase.prepare("SELECT * FROM decision_gap").get();
   assert.deepEqual([tool, decision, userIdInteger], ["talk_to_theboringcode", "no valid walk: the answer is not JSON.", null]);
@@ -118,9 +118,9 @@ test("deleting the memory deletes the gaps, and a gap older than 30 days loses i
   assert.deepEqual(getUserGapList(), []);
 });
 
-async function getConnectedClient(graphWalkString, sessionDict, extraEnv = {}) {
+async function getConnectedClient(graphWalkString, sessionDict, extraEnvDict = {}) {
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
-  await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_ORIGIN_STRING}/mcp`), { fetch: (url, init) => getMcpResponse(new Request(url, init), { ...getEnv(graphWalkString), ...extraEnv }, null, sessionDict) }));
+  await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_ORIGIN_STRING}/mcp`), { fetch: (url, init) => getMcpResponse(new Request(url, init), { ...getEnv(graphWalkString), ...extraEnvDict }, null, sessionDict) }));
   return mcpClient;
 }
 

@@ -1,5 +1,5 @@
 // The prompts TBC received (D1 table received_prompt), kept 30 days so /decisions can show what was asked next to the path it took: the message only,
-// never code. Of a diff, only its size. Each one belongs to a session_log row. What we promise about it: public/privacy.html.
+// never the files or the answer. Of a diff, only its size. Each one belongs to a session_log row. What we promise about it: public/privacy.html.
 const MAX_PROMPT_CHARACTER_INTEGER = 2000;
 const EXPIRY_MILLISECOND_INTEGER = 30 * 24 * 60 * 60 * 1000;
 const SCHEMA_STATEMENT_LIST = [

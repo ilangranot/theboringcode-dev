@@ -123,7 +123,7 @@ function getWalkElement({ treeIdString, stepList, leafIdString }) {
 }
 
 function getNoPathString({ coverageString }) {
-  return coverageString === "rules" ? "Only the rule checker looked at this one (no AI), and it found nothing to fix, so it took no path." : "No path through the graph held up, so TBC gave no judgment of its own.";
+  return coverageString === "rules" ? "Only the rule checker looked at this one (no AI), and it found nothing to fix, so it took no path." : "No path through the graph held up, so TBC gave no answer of its own.";
 }
 
 function getPromptLabelString({ promptString, createdAtString }) {

@@ -1,5 +1,5 @@
 // Logs every session with theboringcode.dev in D1 (table session_log), one row per request: when, what kind, who, from where, with which client,
-// what it called, tokens, time and outcome (IP, user agent and location included). Never code or answers: no request or response bodies,
+// what it called, tokens, time and outcome (IP, user agent and location included). Never the code or files sent, or answers: no request or response bodies,
 // query strings or cookie values are stored. The message a review, a question or a chat came with is kept apart, for 30 days (src/session_log/received_prompt.js).
 // From an MCP body, only the method, tool name, client info and protocol version are read. Web pages are page_view rows; static files (CSS, images, scripts) aren't logged.
 // Each row has a visitor_key (src/session_log/visitor_key.js) and, for a review, only its outcome: finding count, clean or not, pull request or not, and the path walked on the decision graph (decision ids and answer keys only). The view visitor_session groups a visitor's rows into sessions.

@@ -56,7 +56,7 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 
 ## See what it decided
 
-[/decisions](https://theboringcode.dev/decisions), signed in, is the dashboard: the prompts TBC got, grouped by session, and the graph from [/graph](https://theboringcode.dev/graph) with each line as thick as it was often taken and the picked prompt's path in amber. You see your own prompts; the account in `OWNER_USER_ID` can switch to everyone's. Prompts are kept 30 days, without code or answers. A session is one visitor's calls from one client, at most 30 minutes apart. The graph is drawn with [vis-network](https://github.com/visjs/vis-network) (MIT or Apache-2.0), the library behind /graph. The look is [Tabler](https://github.com/tabler/tabler)'s CSS (MIT), copied from npm by the build and loaded on this page only; the charts are plain HTML and CSS, no chart library.
+[/decisions](https://theboringcode.dev/decisions), signed in, is the dashboard: the prompts TBC got, grouped by session, and the graph from [/graph](https://theboringcode.dev/graph) with each line as thick as it was often taken and the picked prompt's path in amber. You see your own prompts; the account in `OWNER_USER_ID` can switch to everyone's. Prompts are kept 30 days, without the diff, files or answer. A session is one visitor's calls from one client, at most 30 minutes apart. The look is [Tabler](https://github.com/tabler/tabler)'s CSS (MIT), and the graph is [vis-network](https://github.com/visjs/vis-network) (MIT or Apache-2.0), the library behind /graph; the build copies both from npm, and only this page loads them.
 
 ## From a gap to a new branch
 
