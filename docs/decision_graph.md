@@ -56,18 +56,22 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 2. A gap that comes back gets a story: which tree, which question, which answers, which leaves.
 3. Add it to `decisions.ttl`, build, and run `npm run eval:graph` before it ships.
 
-## Eval, December 23, 2026
+## Eval
 
-`npm run eval:graph`: 10 small changes (2 of them clean, 3 written after the trees and never used to tune them), 3 runs each, same model and effort.
+### Reviews, December 24, 2026
 
-| | Today's review | Graph walk |
+`npm run eval:graph`: 11 small changes (2 of them clean, 3 written after the trees and never used to tune them, 1 with declined findings), 3 runs each, same model and effort.
+
+| | Whole Torah | Graph walk |
 |---|---|---|
-| Planted problems found | 63 of 63 | 63 of 63 |
-| Other findings per review | 2.0 | 0.2 |
-| Clean changes called clean | 2 of 6 | 6 of 6 |
-| Same lines reported across runs | 0.71 | 0.96 |
-| Cost per review (as the Claude Code CLI reports it) | $0.021 | $0.037 |
-| Seconds | 7.7 | 9.9 |
+| Planted problems found | 66 of 66 | 66 of 66 |
+| Other findings per review | 2.3 | 0.3 |
+| Clean changes called clean | 1 of 6 | 6 of 6 |
+| Same lines reported across runs | 0.69 | 0.95 |
+| Cost per review (as the Claude Code CLI reports it) | $0.025 | $0.039 |
+| Seconds | 8.6 | 11.3 |
+
+The question about declined findings was reworded after this run, because it rejected a fair decline in 2 of 3 runs. That case was then right in 6 of 6.
 
 What it doesn't show: we wrote the cases, they are small, and the grading matches text. Some of today's "other findings" are fair points the graph raised less often or not at all: `CODEOWNERS`, Dependabot, element types in type hints, a missing test. The runs went through the Claude Code CLI, not the API.
 

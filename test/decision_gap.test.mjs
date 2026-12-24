@@ -1,5 +1,5 @@
 // The gap log: what an MCP call leaves in D1 and the analytics with GRAPH_WALK on and off, and that a user sees and deletes only their own gaps.
-import { mock, test } from "node:test";
+import { afterEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { getValidTorahStore } from "../scripts/ontology/torah_graph.mjs";
@@ -20,6 +20,8 @@ const getEnv = (graphWalkString) => ({ DB, GRAPH_WALK: graphWalkString, ANTHROPI
 const getApiResponse = (pathString, methodString, bodyDict, cookieString = "") => getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}${pathString}`, {
   method: methodString, headers: { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), getEnv("on"), {});
 
+afterEach(() => mock.restoreAll());
+
 test("with the switch on, a question whose walk fails is flagged and logged as a gap, and a data tool needs no decision", async () => {
   const sessionDict = {};
   mock.method(globalThis, "fetch", async () => Response.json({ content: [{ type: "text", text: "not JSON" }], stop_reason: "end_turn", usage: {} }));
@@ -33,7 +35,6 @@ test("with the switch on, a question whose walk fails is flagged and logged as a
   await mcpClient.callTool({ name: "list_principles", arguments: {} });
   assert.equal(dataPointList.at(-1).blobs[5], "no_decision");
   await mcpClient.close();
-  mock.restoreAll();
 });
 
 test("with the switch off nothing is flagged or logged", async () => {

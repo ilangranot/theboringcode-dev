@@ -210,10 +210,10 @@ t:is_finding_declined__yes a t:Answer ; t:fromDecision t:is_finding_declined ; t
 t:is_finding_declined__no a t:Answer ; t:fromDecision t:is_finding_declined ; t:order 2 ; t:key "no" ; rdfs:label "None was" ; t:next t:nothing_to_fix .
 
 t:is_decline_reason_sound a t:Decision ;
-  t:question "Does the reason hold: the language, a framework, the user's own convention or the facts of the code really call for it?" .
+  t:question "Does the reason rest on a convention of the language, the platform, a framework or the user's team, even one nothing enforces, or on a fact of the code?" .
 
-t:is_decline_reason_sound__yes a t:Answer ; t:fromDecision t:is_decline_reason_sound ; t:order 1 ; t:key "yes" ; rdfs:label "It holds" ; t:next t:accept_decline .
-t:is_decline_reason_sound__no a t:Answer ; t:fromDecision t:is_decline_reason_sound ; t:order 2 ; t:key "no" ; rdfs:label "It does not, or none was given" ; t:next t:keep_finding .
+t:is_decline_reason_sound__yes a t:Answer ; t:fromDecision t:is_decline_reason_sound ; t:order 1 ; t:key "yes" ; rdfs:label "It does" ; t:next t:accept_decline .
+t:is_decline_reason_sound__no a t:Answer ; t:fromDecision t:is_decline_reason_sound ; t:order 2 ; t:key "no" ; rdfs:label "It is only taste or length, it is wrong, or none was given" ; t:next t:keep_finding .
 
 t:what_is_asked a t:Decision ;
   t:question "What is the question about? Take the closest topic that has a rule." .

@@ -28,7 +28,7 @@ The question:
 const REVIEW_BRIEF_STRING = `
 The review:
 - List in uncoveredDecisionList every decision the review needs that no tree has. A problem that fits an existing question is covered, and praise or advice nobody asked for is not needed.
-- Walk every other tree at least once. Walk a tree once more for each extra problem it finds: one problem, one walk.
+- Walk every review tree (all but question_tree) at least once. Walk a tree once more for each extra problem it finds: one problem, one walk.
 - A walk that finds no problem ends at nothing_to_fix; once a tree has a problem, don't also walk it to nothing_to_fix.
 - Judge the diff with the whole files in view, and only lines the change adds or alters. Names keep their language's own case (some_name_list in Python), and names a language, framework or outside API fixes are not problems.
 - The deterministic findings you are given are already verified: each one gets its walk.
@@ -153,8 +153,10 @@ function getReachableNodeDict(torahStore, treeDictList) {
 function getCheckedWalkDictList(torahStore, treeDictList, walkList) {
   const unwalkedTreeDict = treeDictList.find(({ idString }) => !walkList.some(({ treeString }) => treeString === idString));
   if (unwalkedTreeDict) throw new Error(`${unwalkedTreeDict.idString} was not walked.`);
-  return walkList.map(({ treeString, stepList, locationString, noteString }) => ({
-    ...getWalkDict(torahStore, treeDictList.find(({ idString }) => idString === treeString), stepList), toolString: treeDictList.find(({ idString }) => idString === treeString).toolString, locationString, noteString }));
+  return walkList.map(({ treeString, stepList, locationString, noteString }) => {
+    const treeDict = treeDictList.find(({ idString }) => idString === treeString);
+    return { ...getWalkDict(torahStore, treeDict, stepList), toolString: treeDict.toolString, locationString, noteString };
+  });
 }
 
 function getQuestionReplyString(answerString, walkDictList, uncoveredDecisionList) {
