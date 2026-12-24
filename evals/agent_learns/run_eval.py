@@ -134,7 +134,7 @@ if __name__ == "__main__":
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument("--runs", type=int, default=1)
     argument_parser.add_argument("--model", default="sonnet")
-    argument_parser.add_argument("--mcp-url", default="https://theboringcode.dev/mcp")
+    argument_parser.add_argument("--mcp-url", default="https://mcp.theboringcode.dev/mcp")
     argument_parser.add_argument("--conditions", default=",".join(CONDITION_PROMPT_DICT))
     namespace = argument_parser.parse_args()
     print(run_eval(namespace.runs, namespace.model, namespace.mcp_url, namespace.conditions.split(",")) / "report.md")
