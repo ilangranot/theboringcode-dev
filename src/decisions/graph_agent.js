@@ -114,8 +114,8 @@ function getGraphPromptString(treeDictList, { decisionDictList, leafDictList }) 
   const decisionString = decisionDictList.map(({ idString, questionString, answerDictList }) => [`${idString}: ${questionString}`,
     ...answerDictList.map(({ keyString, labelString, nextIdString }) => `  ${keyString} (${labelString}) -> ${nextIdString}`)].join("\n")).join("\n");
   const leafString = leafDictList.map(({ idString, textString }) => `- ${idString}: ${textString}`).join("\n");
-  const hasTreeOf = (toolString) => treeDictList.some((treeDict) => treeDict.toolString === toolString);
-  const briefString = GRAPH_BRIEF_STRING + (hasTreeOf(QUESTION_TOOL_STRING) ? QUESTION_BRIEF_STRING : "") + (hasTreeOf(REVIEW_TOOL_STRING) ? REVIEW_BRIEF_STRING : "");
+  const isTreeOfToolGiven = (toolString) => treeDictList.some((treeDict) => treeDict.toolString === toolString);
+  const briefString = GRAPH_BRIEF_STRING + (isTreeOfToolGiven(QUESTION_TOOL_STRING) ? QUESTION_BRIEF_STRING : "") + (isTreeOfToolGiven(REVIEW_TOOL_STRING) ? REVIEW_BRIEF_STRING : "");
   return `${briefString}\nTrees:\n${treeString}\n\nDecisions:\n${decisionString}\n\nLeaves:\n${leafString}\n`;
 }
 
