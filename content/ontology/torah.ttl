@@ -441,7 +441,7 @@ t:language_creators_way a t:Rule ;
   rdfs:label "The language creators' way" ;
   t:partOf t:self_explanatory ;
   t:order 5 ;
-  t:text "Write each language the way its creators recommend: their docs, style guide and standard library (PEP 8 for Python, Effective Go for Go). The most common code out there is the lowest common denominator: low quality, so don't copy it." .
+  t:text "Write each language the way its creators recommend: their docs, style guide and standard library (PEP 8 for Python, Effective Go for Go), not the most common code out there, which is low quality." .
 
 t:self_explanatory_example a t:Example ;
   rdfs:label "Self-explanatory example (Java)" ;
@@ -449,6 +449,12 @@ t:self_explanatory_example a t:Example ;
   t:order 6 ;
   t:language "java" ;
   t:code """public interface Discount {
+    /**
+     * Returns the price after this discount.
+     *
+     * @param price the full price
+     * @return the discounted price
+     */
     BigDecimal getDiscountedPriceFrom(BigDecimal price);
 }
 

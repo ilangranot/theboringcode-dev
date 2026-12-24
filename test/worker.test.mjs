@@ -155,7 +155,7 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   assert.match((await mcpClient.callTool({ name: "get_the_torah", arguments: { principle: "naming" } })).content[0].text, /^## Naming\n/);
   assert.equal((await mcpClient.callTool({ name: "get_the_torah", arguments: { principle: "nope" } })).isError, true);
   const sparqlJsonString = (await mcpClient.callTool({ name: "query_the_torah", arguments: { query: `${PREFIX_STRING}SELECT ?t WHERE { ?p a t:Principle ; t:title ?t }` } })).content[0].text;
-  assert.equal(JSON.parse(sparqlJsonString).results.bindings.length, 7);
+  assert.equal(JSON.parse(sparqlJsonString).results.bindings.length, 8);
   assert.match((await mcpClient.getPrompt({ name: "educate_yourself" })).messages[0].content.text, /teaches-claude/);
   assert.equal((await mcpClient.readResource({ uri: `${SITE_URL_STRING}/the_torah.md` })).contents[0].text, wholeTorahString);
   await mcpClient.close();

@@ -77,8 +77,6 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 
 The question about declined findings was reworded after this run, because it rejected a fair decline in 2 of 3 runs. That case was then right in 6 of 6.
 
-**December 23, 2026, after `self_explanatory_tree` was added** (12 changes, 3 runs each): the graph found 71 of 72 planted problems (whole Torah: 72 of 72) with 0.5 other findings per review (2.6), and called the clean changes clean in 6 of 6 runs (0 of 6). The one miss was a pipeline problem. Questions: 34 of 34 answered as expected, all at the right rule.
-
 What it doesn't show: we wrote the cases, they are small, and the grading matches text. Some of today's "other findings" are fair points the graph raised less often or not at all: `CODEOWNERS`, Dependabot, element types in type hints, a missing test. The runs went through the Claude Code CLI, not the API.
 
 ### Questions, December 24, 2026
@@ -94,3 +92,17 @@ What it doesn't show: we wrote the cases, they are small, and the grading matche
 | Seconds | 7.4 | 7.0 |
 
 The same limits apply: we wrote the questions, and "as expected" is a text match on the key point.
+
+### With `self_explanatory_tree`, December 24, 2026
+
+Run again after the tree was added, with one more change and two more questions.
+
+| | Whole Torah | Graph walk |
+|---|---|---|
+| Planted problems found, 12 changes, 3 runs each | 72 of 72 | 71 of 72 (the miss: a pipeline problem) |
+| Other findings per review | 2.6 | 0.5 |
+| Clean changes called clean | 0 of 6 | 6 of 6 |
+| Seconds per review | 10.1 | 12.2 |
+| Questions answered as expected, 17 questions, 2 runs each | 34 of 34 | 34 of 34, all at the right rule |
+
+One answer in `structure_tree` was reworded after this run, so it no longer overlaps the new tree. The three cases it touches were run again: every planted problem was found and the clean change was called clean.
