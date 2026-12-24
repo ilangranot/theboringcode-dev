@@ -8,7 +8,7 @@
 
 **TL;DR:** coding rules written for AI agents to read and follow, plus a way to keep teaching your own agent.
 
-- **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards. 
+- **The Torah:** rules for boring code: educate yourself, naming, minimal LOC, structure, docs, standards, work to completion, self-explanatory code. 
 - **Two halves:** the Torah is what every agent learns from here. Your `<user_name>-teaches-claude` skill is what your agent learns from you: say "educate yourself" and it researches first, then writes the lesson down so you never repeat it.
 - **Made for agents:** connect once over MCP, with every change reviewed (see [Connect your agent](#connect-your-agent)); [llms.txt](https://theboringcode.dev/llms.txt) tells them what to do, every page has a Markdown twin (add `.md`), and [llms-full.txt](https://theboringcode.dev/llms-full.txt) is the whole site in one file.
 - **Tested:** we check that agents actually learn from it (see [Studies & tests](#studies--tests)).
@@ -40,6 +40,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 - [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
 - [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
 - [06_work_to_completion.md](https://theboringcode.dev/the_torah/06_work_to_completion.md)
+- [07_self_explanatory.md](https://theboringcode.dev/the_torah/07_self_explanatory.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 
