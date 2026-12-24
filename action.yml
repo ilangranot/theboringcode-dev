@@ -26,7 +26,7 @@ runs:
         IS_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         IS_NOTRACK: ${{ inputs.notrack }}
       run: |
-        # Needs the full history: actions/checkout with fetch-depth: 0. Nothing is stored by theboringcode.dev.
+        # Needs the full history: actions/checkout with fetch-depth: 0. theboringcode.dev doesn't store your code.
         diff_path="$RUNNER_TEMP/torah.diff"
         git diff "$BASE_SHA...HEAD" > "$diff_path"
         cookie_argument_list=()

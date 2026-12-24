@@ -1,7 +1,7 @@
 #!/bin/sh
 # Claude Code Stop hook from theboringcode.dev: every time your agent finishes a step, the code it changed
 # (git diff, new files included) is reviewed against the Torah. Findings go back to the agent, which fixes them
-# before it stops. Nothing is stored. If the review can't be reached, the agent just stops as usual.
+# before it stops. Your code is not stored. If the review can't be reached, the agent just stops as usual.
 # Sent to https://theboringcode.dev/review: the git diff of every tracked file in the repo against the last commit, and
 # the whole content of new files that aren't gitignored (only those in the folder the agent runs in and below).
 # Skipped by file name, in any folder, tracked or not, upper or lower case: .env, .env.* (.env.example is sent), *.pem, *.key,

@@ -11,6 +11,7 @@ cpSync("content/ontology", "public/ontology", { recursive: true });
 writeFileSync("public/index.html", getIndexHtmlString());
 mkdirSync("public/vendor", { recursive: true });
 copyFileSync("node_modules/@tabler/core/dist/css/tabler.min.css", "public/vendor/tabler.min.css");
+copyFileSync("node_modules/vis-network/standalone/esm/vis-network.min.mjs", "public/vendor/vis-network.min.mjs");
 copyFileSync("content/index.md", "public/index.md");
 copyFileSync("plugin/scripts/torah_review.sh", "public/hooks/torah_review.sh");
 copyFileSync("content/graph.md", "public/graph.md");

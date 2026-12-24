@@ -26,8 +26,9 @@
     </ul>
     <h2>Chats and code reviews</h2>
     <ul>
-      <li>We don't store the text of your chats, or what is sent to /review.</li>
-      <li>If you're signed in, theboringcode.dev keeps the text of your calls to review_code_changes and talk_to_theboringcode (your message, the start of your diff, your pull request URL if you sent one, the project name, a repo or directory name, and its answer) for 30 days, kept per project, so its next answers remember them; delete it any time on /account. Anonymous calls are not remembered. Besides that and the log described under Analytics, nothing from these calls is kept.</li>
+      <li>We keep the message of every chat, question and review sent to theboringcode.dev's agent for 30 days, up to 2,000 characters each, whether or not you're signed in: next to it, the path it took on our decision graph. Of a diff we keep only its size there (how many files and lines), also for /review; never the code, and never our answer. Signed in, you see yours on <a href="/decisions">/decisions</a>. The people who run theboringcode.dev can read everyone's, to find what the graph gets wrong or is missing. Please don't put secrets in a message.</li>
+      <li>Deleting tbc's memory of you, or your account, deletes your messages at once. Without an account, they go after 30 days, or sooner if you email us.</li>
+      <li>If you're signed in, theboringcode.dev keeps the text of your calls to review_code_changes and talk_to_theboringcode (your message, the start of your diff, your pull request URL if you sent one, the project name, a repo or directory name, and its answer) for 30 days, kept per project, so its next answers remember them; delete it any time on /account. This memory is only for signed-in calls; an anonymous call is never read back into a later answer. Besides that, the messages above and the log described under Analytics, nothing from these calls is kept.</li>
       <li>When a call or a chat message needs a decision that theboringcode.dev's decision graph doesn't have yet, we keep a short, general description of that decision, written by our agent and told to leave out your code, names and message, with the time, the tool and your account if you're signed in. You see yours on <a href="/decisions">/decisions</a>; deleting tbc's memory of you or your account deletes them, and after 30 days they are no longer linked to your account.</li>
       <li>To answer them, theboringcode.dev's agent sends them to Anthropic: on your API key at /account, on ours over MCP. <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> applies there.</li>
     </ul>
@@ -43,7 +44,7 @@
     <ul>
       <li>Pages use Google Analytics, which sets cookies (<a href="https://policies.google.com/technologies/partner-sites">how Google uses this data</a>).</li>
       <li>When an agent fetches our Markdown, text or endpoints, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address.</li>
-      <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took, how it went and, for a review, a question or a chat message, which questions of our decision graph it went through. Never what was sent or answered (TBC's memory above is kept apart from this log). We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; apart from the memory above, the text of a review is never stored, only whether it was clean and how many findings it listed.</li>
+      <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took, how it went and, for a review, a question or a chat message, which questions of our decision graph it went through. Never code or answers; the messages described above are kept apart from this log, and so is TBC's memory. We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; apart from the memory above, the text of a review's answer is never stored, only whether it was clean and how many findings it listed.</li>
     </ul>
     <h2>Where it lives, and who else gets it</h2>
     <ul>
@@ -55,7 +56,7 @@
     </ul>
     <h2>Deleting it</h2>
     <ul>
-      <li>Delete your account any time at <a href="/account">/account</a>: your account, key and sessions go at once. Database backups keep them, encrypted, for at most 30 days.</li>
+      <li>Delete your account any time at <a href="/account">/account</a>: your account, key, sessions and messages go at once. Database backups keep them, encrypted, for at most 30 days.</li>
       <li>To ask what we keep about you, to have it deleted, or anything else about this policy, email <a href="mailto:privacy@theboringcode.dev">privacy@theboringcode.dev</a>.</li>
     </ul>
   </section>

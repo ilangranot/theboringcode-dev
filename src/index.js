@@ -1,6 +1,6 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
 // serve Markdown to agents that ask for it, SPARQL at /sparql, an MCP server at /mcp (anonymous) and /mcp/account (OAuth: the user's own key),
-// a code review at /review (POST a diff; nothing stored), customer accounts and chat at /api/*, everything else from ./public.
+// a code review at /review (POST a diff; the code isn't stored), customer accounts and chat at /api/*, everything else from ./public.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
@@ -12,6 +12,7 @@ import { getReviewResponse } from "./agent/review_endpoint.js";
 import { getAccountApiResponse, getAccountDictByUserId } from "./account/account_routes.js";
 import { getAuthorizeResponse } from "./account/mcp_authorize.js";
 import { getLoggedResponse } from "./session_log/session_log.js";
+import { deleteExpiredReceivedPrompts } from "./session_log/received_prompt.js";
 import { isNotrackRequest } from "./tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
 import { deleteExpiredMemory } from "./agent/tbc_memory.js";
@@ -43,6 +44,7 @@ export default {
   async scheduled(scheduledController, env, ctx) {
     ctx.waitUntil(addRegisteredUserCountDataPoint(env));
     ctx.waitUntil(deleteExpiredMemory(env).catch(() => {}));
+    ctx.waitUntil(deleteExpiredReceivedPrompts(env).catch(() => {}));
     ctx.waitUntil(unlinkExpiredDecisionGaps(env).catch(() => {}));
   },
 };

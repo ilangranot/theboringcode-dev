@@ -1,13 +1,18 @@
 # Decisions on the graph
 
-**TL;DR:** every judgment TBC makes, in a review, an answer or a chat, is a step through a decision tree in the Torah graph. You can see which question led to which finding or answer, and what the graph has no rule for is logged by its topic instead of hidden. It's behind the `GRAPH_WALK` switch: on in staging, off in production until it's released.
+**TL;DR:** every judgment TBC makes, in a review, an answer or a chat, is a step through a decision tree in the Torah graph. You can see which question led to which finding or answer, and what the graph has no rule for is logged by its topic instead of hidden. The `GRAPH_WALK` switch turns it on. While it is on, nothing is answered from outside the graph.
 
 ## How a review works
 
 1. **Coverage first.** Claude gets the trees instead of the whole Torah, and lists any decision the review needs that no tree has.
 2. **Covered:** Claude walks every tree, and a tree once more for each extra problem. It returns all its walks in one structured answer.
 3. **The server checks every step** against the graph, then writes the review from the leaves and cites each path. Claude can't cite a rule the path doesn't reach.
-4. **Not covered, or a walk that leaves the graph:** the gap is logged, and the caller gets the whole-Torah answer with a "not covered by the decision graph yet" line.
+4. **A decision no tree has** is logged as a gap, and the review says it wasn't judged. The rest of the review keeps its paths.
+5. **A walk that leaves the graph** is refused, and Claude gets one more try with the reason. If that fails too, the caller gets the rule checker's review.
+
+## The rule checker
+
+`/review` (the plugin's hook and the GitHub Action), and any review Claude can't answer (rate limit, no key, an error), come from plain rules without AI: [torah_review.js](../src/agent/torah_review.js). Each finding has a fixed path on the graph, and a test walks every one. These reviews are logged as `rules`. A clean one has no path: the rules look only for a few problems, so they can't say a tree was walked to its end.
 
 ## How a question or a chat message works
 
@@ -51,7 +56,7 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 
 ## See what it decided
 
-[/decisions](https://theboringcode.dev/decisions), signed in, is the dashboard: calls per day, the rules that came up most, the topics with no rule, and the path of each call drawn on the graph. You see your own calls; the account in `OWNER_USER_ID` can switch to everyone's. It never holds messages, code or answers. The look is [Tabler](https://github.com/tabler/tabler)'s CSS (MIT), copied from npm by the build and loaded on this page only; the charts are plain HTML and CSS, no chart library.
+[/decisions](https://theboringcode.dev/decisions), signed in, is the dashboard: the prompts TBC got, grouped by session, and the graph from [/graph](https://theboringcode.dev/graph) with each line as thick as it was often taken and the picked prompt's path in amber. You see your own prompts; the account in `OWNER_USER_ID` can switch to everyone's. Prompts are kept 30 days, without code or answers. A session is one visitor's calls from one client, at most 30 minutes apart. The graph is drawn with [vis-network](https://github.com/visjs/vis-network) (MIT or Apache-2.0), the library behind /graph. The look is [Tabler](https://github.com/tabler/tabler)'s CSS (MIT), copied from npm by the build and loaded on this page only; the charts are plain HTML and CSS, no chart library.
 
 ## From a gap to a new branch
 
