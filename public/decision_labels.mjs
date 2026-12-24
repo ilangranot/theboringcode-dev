@@ -35,6 +35,18 @@ export function getCallKindString({ statusInteger, coverageString, outcomeString
 }
 
 /**
+ * Counts what became of several calls.
+ *
+ * @param {object[]} callRowList the calls
+ * @returns {Array<{kindString: string, labelString: string, callInteger: number}>} one entry per kind that occurs, in the order of CALL_KIND_LABEL_DICT
+ */
+export function getCallKindCountList(callRowList) {
+  const callRowListByKindDict = Object.groupBy(callRowList, getCallKindString);
+  return Object.entries(CALL_KIND_LABEL_DICT).filter(([kindString]) => callRowListByKindDict[kindString])
+    .map(([kindString, labelString]) => ({ kindString, labelString, callInteger: callRowListByKindDict[kindString].length }));
+}
+
+/**
  * Says in a sentence why a call took a path, or none.
  *
  * @param {object} callRow the call, from /api/decisions

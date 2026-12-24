@@ -1,7 +1,7 @@
 // The words of /decisions: what became of a call, what a session was about, what a visitor probably is, and why a view can be empty.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getActivityLabelString, getCallKindString, getDurationString, getSessionPurposeString, getTokenString } from "../public/decision_labels.mjs";
+import { getActivityLabelString, getCallKindCountList, getCallKindString, getDurationString, getSessionPurposeString, getTokenString } from "../public/decision_labels.mjs";
 import { getViewFactList } from "../public/view_facts.mjs";
 import { getVisitorKindDict } from "../public/visitor_kind.mjs";
 
@@ -17,6 +17,11 @@ test("every call says what became of it", () => {
   assert.equal(getKindString({ outcomeString: "agent" }), "before");
   assert.equal(getKindString({}), "empty");
   assert.equal(getKindString({ statusInteger: 401, toolString: "chat" }), "refused");
+});
+
+test("a visitor's calls are counted by what became of them", () => {
+  const callRowList = [getCallRow({}), getCallRow({ coverageString: "covered" }), getCallRow({ coverageString: "covered" })];
+  assert.deepEqual(getCallKindCountList(callRowList).map(({ kindString, callInteger }) => [kindString, callInteger]), [["path", 2], ["empty", 1]]);
 });
 
 test("a session is summed up from its reviews and questions, newest first", () => {

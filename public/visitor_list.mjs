@@ -1,8 +1,10 @@
 // The list on /decisions: every visitor, their sessions, and the prompts in each. A click picks one; the arrow only folds.
-import { getCallDetailString, getCountString, getPromptLabelString, getSessionPurposeString, getTimeString, getVisitorLabelString } from "./decision_labels.mjs";
+import { getCallDetailString, getCallKindCountList, getCountString, getPromptLabelString, getSessionPurposeString, getTimeString, getVisitorLabelString } from "./decision_labels.mjs";
 import { getVisitorList } from "./decision_stats.mjs";
 import { getButtonElement, getElement, getParentElement } from "./page_element.mjs";
 import { getVisitorKindDict } from "./visitor_kind.mjs";
+
+const CALL_KIND_COLOR_DICT = { path: "green", rules: "azure", gap: "yellow", unanswered: "red", before: "secondary", empty: "secondary", refused: "secondary" };
 
 /**
  * Shows the visitors in an element; the newest one is unfolded.
@@ -18,9 +20,10 @@ export function showVisitorList(listElement, callRowList, isEveryone, { onVisito
     const { visitorKeyString, sessionList } = visitorDict;
     const { labelString: kindString, isBot } = getVisitorKindDict(visitorDict.callRowList[0]);
     const { cityString, countryString } = visitorDict.callRowList[0];
-    const titleElement = getParentElement("strong", "", [getVisitorLabelString(visitorKeyString, isEveryone), getElement("span", `badge ms-2 ${isBot ? "bg-orange-lt" : "bg-blue-lt"}`, kindString)]);
+    const titleElement = getParentElement("strong", "", [getVisitorLabelString(visitorKeyString, isEveryone)]);
+    const tagListElement = getParentElement("span", "tags", [getElement("span", `badge ${isBot ? "bg-orange-lt" : "bg-blue-lt"}`, kindString), ...getCallKindCountList(visitorDict.callRowList).map(getCallKindTagElement)]);
     const detailString = [[cityString, countryString].filter(Boolean).join(", "), getCountString(sessionList.length, "session"), getTimeString(visitorDict.callRowList[0].createdAtString)].filter(Boolean).join(" · ");
-    return getFoldElement("visitor", [titleElement, getElement("span", "text-secondary", detailString)], () => onVisitor(visitorDict), visitorIndexInteger === 0,
+    return getFoldElement("visitor", [titleElement, tagListElement, getElement("span", "text-secondary", detailString)], () => onVisitor(visitorDict), visitorIndexInteger === 0,
       sessionList.map((sessionDict, sessionIndexInteger) => getSessionElement(sessionDict, sessionIndexInteger === 0, { onSession, onCall })));
   });
   listElement.replaceChildren(...visitorElementList);
@@ -38,6 +41,10 @@ export function markPicked(listElement, pickedElement) {
     entryElement.classList.toggle("active", entryElement === pickedElement);
     entryElement.setAttribute("aria-pressed", entryElement === pickedElement);
   });
+}
+
+function getCallKindTagElement({ kindString, labelString, callInteger }) {
+  return getElement("span", `badge bg-${CALL_KIND_COLOR_DICT[kindString]}-lt`, callInteger > 1 ? `${labelString} ×${callInteger}` : labelString);
 }
 
 function getSessionElement(sessionDict, isOpen, { onSession, onCall }) {
