@@ -6,6 +6,7 @@ import { getCallDetailString, getCallKindString, getPromptLabelString, getTimeSt
 import { DecisionPath } from "./decision_path.mjs";
 import { getStepCountDict, getStepKeyList, getVisitorList, getWalkList } from "./decision_stats.mjs";
 import { DetailsPane } from "./details_pane.mjs";
+import { GraphHover } from "./graph_hover.mjs";
 import { HistoryLog } from "./history_log.mjs";
 import { getElement } from "./page_element.mjs";
 import { startTabs } from "./page_tabs.mjs";
@@ -17,6 +18,7 @@ const filterForm = document.getElementById("filters");
 const historyFilterForm = document.getElementById("history-filters");
 const visitorListElement = document.getElementById("visitor-list");
 const detailsPane = new DetailsPane(document.getElementById("details"), { onShowInGraph: showInGraph });
+const graphHover = new GraphHover(document.getElementById("tooltip"), document.getElementById("graph"), (hoverDict) => detailsPane.showStep(hoverDict));
 const historyLog = new HistoryLog(document.getElementById("history-log"), document.getElementById("show-older"));
 const TAB_LOADER_DICT = {
   decisions: showDashboard,
@@ -83,7 +85,9 @@ async function showDashboard() {
   document.getElementById("dashboard").hidden = false;
   showNumbers();
   showGaps();
-  decisionGraph ??= new DecisionGraph(document.getElementById("graph"), resultDict, showGraphTooltip);
+  decisionGraph ??= new DecisionGraph(document.getElementById("graph"), resultDict, {
+    onHover: (stepIdString, pointDict) => graphHover.show(stepIdString, pointDict), onLeave: () => graphHover.leave(), onClick: (stepIdString) => graphHover.openStep(stepIdString) });
+  graphHover.setContext({ decisionGraph, decisionPath, callRowList: resultDict.callRowList, isEveryone: isEveryoneShown() });
   showKind("");
 }
 
@@ -165,16 +169,6 @@ function showGaps() {
   const { gapRowList } = resultDict;
   document.getElementById("gap-rows").replaceChildren(...gapRowList.map(({ decisionString, toolString, callInteger, lastAtString }) => getRowElement([decisionString, getToolLabelString(toolString), callInteger, getTimeString(lastAtString)])),
     ...(gapRowList.length ? [] : [getRowElement(["None: the graph had a rule for everything."])]));
-}
-
-function showGraphTooltip(textString, pointDict) {
-  const tooltipElement = document.getElementById("tooltip");
-  tooltipElement.hidden = !textString;
-  if (!textString) return;
-  const { left, top } = document.getElementById("graph").getBoundingClientRect();
-  tooltipElement.textContent = textString;
-  tooltipElement.style.left = `${Math.min(left + pointDict.x + 14, window.innerWidth - tooltipElement.offsetWidth - 8)}px`;
-  tooltipElement.style.top = `${top + pointDict.y + 14}px`;
 }
 
 function getRowElement(cellValueList) {

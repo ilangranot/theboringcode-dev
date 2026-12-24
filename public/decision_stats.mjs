@@ -82,6 +82,18 @@ export function getStepCountDict(callRowList) {
 }
 
 /**
+ * Finds the calls whose path went through a step of the graph.
+ *
+ * @param {Array<{decisionPathString: string}>} callRowList the calls
+ * @param {string} stepIdString "decision=answer", or the id of a tree, a decision or a leaf
+ * @returns {Array<{callRow: object, walkDict: object}>} each such call once, in the same order, with its first walk through the step
+ */
+export function getStepVisitList(callRowList, stepIdString) {
+  const isThroughStep = (walkDict) => [walkDict.leafIdString, ...walkDict.stepList.map(({ decisionIdString }) => decisionIdString), ...getStepKeyList(walkDict)].includes(stepIdString);
+  return callRowList.map((callRow) => ({ callRow, walkDict: getWalkList(callRow.decisionPathString).find(isThroughStep) })).filter(({ walkDict }) => walkDict);
+}
+
+/**
  * Gets the steps of a walk as the keys getStepCountDict counts by.
  *
  * @param {{treeIdString: string, stepList: Array<{decisionIdString: string, answerKeyString: string}>}} walkDict the walk, from getWalkList

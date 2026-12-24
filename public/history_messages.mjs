@@ -1,5 +1,5 @@
 // The lines of the History tab on /decisions: who wrote what, and when. No DOM, so it can be tested.
-import { getVisitorLabelString } from "./decision_labels.mjs";
+import { getSenderLabelString, getVisitorLabelString } from "./decision_labels.mjs";
 
 const NOT_KEPT_STRING = "(no answer is kept for this one)";
 const NO_FINDINGS_STRING = "(nothing to report)";
@@ -18,7 +18,7 @@ export function getMessageList(exchangeRowList, isEveryone) {
 
 function getCallerMessageDict({ createdAtString, toolString, visitorKeyString, clientNameString, promptString }, isEveryone) {
   const detailString = [getVisitorLabelString(visitorKeyString, isEveryone), clientNameString].filter(Boolean).join(" · ");
-  return { timeString: createdAtString, isTbc: false, senderString: toolString === "chat" ? "Customer" : "Agent", detailString, textString: promptString };
+  return { timeString: createdAtString, isTbc: false, senderString: getSenderLabelString(toolString), detailString, textString: promptString };
 }
 
 function getTbcMessageDict({ createdAtString, durationMillisecondInteger, visitorKeyString, answerString }, isEveryone) {

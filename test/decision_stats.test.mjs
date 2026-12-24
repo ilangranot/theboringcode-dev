@@ -1,7 +1,7 @@
 // The numbers behind the /decisions dashboard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getCallTotalDict, getSessionList, getStepCountDict, getVisitorList, getWalkList } from "../public/decision_stats.mjs";
+import { getCallTotalDict, getSessionList, getStepCountDict, getStepVisitList, getVisitorList, getWalkList } from "../public/decision_stats.mjs";
 
 const NAMING_PATH_STRING = "naming_tree: are_names_added=yes > which_name=list > list_name";
 const CALL_ROW_LIST = [
@@ -18,6 +18,12 @@ test("a saved path splits into walks, and a call without a path has none", () =>
 
 test("a step counts every walk that took it, the tree's own first step included", () => {
   assert.deepEqual(getStepCountDict(CALL_ROW_LIST), { naming_tree: 2, "are_names_added=yes": 2, "which_name=list": 2, docs_tree: 1, "is_doc_wrong=no": 1 });
+});
+
+test("a step finds the calls that took it, each once, by a line's, a question's, a tree's or an end's id", () => {
+  const getVisitCountInteger = (stepIdString) => getStepVisitList(CALL_ROW_LIST, stepIdString).length;
+  assert.deepEqual(["which_name=list", "which_name", "naming_tree", "list_name", "which_name=dict", "structure_tree"].map(getVisitCountInteger), [1, 1, 1, 1, 0, 0]);
+  assert.equal(getStepVisitList(CALL_ROW_LIST, "nothing_to_fix")[0].walkDict.treeIdString, "docs_tree");
 });
 
 test("a session is one visitor's calls from one client, at most 30 minutes apart", () => {

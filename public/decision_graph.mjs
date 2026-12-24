@@ -6,6 +6,8 @@ const MIN_TAKEN_WIDTH_NUMBER = 2;
 const MAX_TAKEN_WIDTH_NUMBER = 26;
 const NODE_SIZE_DICT = { tree: 22, decision: 13, leaf: 10 };
 const ZOOM_STEP_NUMBER = 1.4;
+const DIM_OPACITY_NUMBER = 0.08;
+const MIN_HIGHLIGHT_WIDTH_NUMBER = 8;
 const NETWORK_OPTION_DICT = {
   layout: { randomSeed: 11, improvedLayout: false },
   physics: { stabilization: { iterations: 400 }, barnesHut: { gravitationalConstant: -4200, centralGravity: 0.35, springLength: 90, springConstant: 0.04, damping: 0.3 } },
@@ -14,22 +16,27 @@ const NETWORK_OPTION_DICT = {
   edges: { arrows: { to: { enabled: true, scaleFactor: 0.3 } }, smooth: { type: "dynamic" }, hoverWidth: 0 },
 };
 
-/** Draws the decision graph and shows on it how often each step was taken, and which path is picked. */
+/** Draws the decision graph and shows on it how often each step was taken, which path is picked, and which one is pointed at. */
 export class DecisionGraph {
   #network;
   #nodeDataSet;
   #edgeDataSet;
   #stepCountDict = {};
   #pickedNodeIdList = [];
+  #pickedWalkList = [];
+  #highlightKeySet = null;
 
   /**
    * Draws the graph.
    *
    * @param {HTMLElement} containerElement where to draw; it needs a height
    * @param {{treeDictList: object[], nodeDictList: object[]}} graphDict the trees and nodes, as /api/decisions returns them
-   * @param {(textString: string|null, pointDict: {x: number, y: number}|null) => void} showTooltip shows a text at a point of the container, or hides it with null
+   * @param {object} handlerDict what the pointer does, by name:
+   * @param {(stepIdString: string, pointDict: {x: number, y: number}) => void} handlerDict.onHover gets the line or dot under the pointer, and the point in the container
+   * @param {() => void} handlerDict.onLeave the pointer left it, or drags the graph
+   * @param {(stepIdString: string) => void} handlerDict.onClick gets the clicked line or dot
    */
-  constructor(containerElement, { treeDictList, nodeDictList }, showTooltip) {
+  constructor(containerElement, { treeDictList, nodeDictList }, handlerDict) {
     this.#nodeDataSet = new DataSet([...treeDictList.map(getTreeNode), ...nodeDictList.map(getDecisionOrLeafNode)]);
     this.#edgeDataSet = new DataSet([...treeDictList.map(getTreeEdge), ...nodeDictList.flatMap(getAnswerEdgeList)]);
     this.#network = new Network(containerElement, { nodes: this.#nodeDataSet, edges: this.#edgeDataSet }, NETWORK_OPTION_DICT);
@@ -37,7 +44,7 @@ export class DecisionGraph {
       this.#network.setOptions({ physics: false });
       this.showWhole();
     });
-    this.#addTooltips(showTooltip);
+    this.#addPointerEvents(handlerDict);
   }
 
   /**
@@ -48,12 +55,9 @@ export class DecisionGraph {
    */
   setWalks(stepCountDict, pickedWalkList) {
     this.#stepCountDict = stepCountDict;
-    const maxCountInteger = Math.max(...Object.values(stepCountDict), 1);
-    const foundKeySet = new Set(pickedWalkList.filter(({ isPass }) => !isPass).flatMap(({ stepKeyList }) => stepKeyList));
-    const passKeySet = new Set(pickedWalkList.filter(({ isPass }) => isPass).flatMap(({ stepKeyList }) => stepKeyList));
-    this.#edgeDataSet.update(this.#edgeDataSet.get().map(({ id }) => ({ id, width: getWidthNumber(stepCountDict[id], maxCountInteger),
-      color: getEdgeColorDict({ isTaken: Boolean(stepCountDict[id]), isFound: foundKeySet.has(id), isPass: passKeySet.has(id), isAnyPicked: pickedWalkList.length > 0 }) })));
-    this.#setNodeStyles(foundKeySet, passKeySet);
+    this.#pickedWalkList = pickedWalkList;
+    this.#highlightKeySet = null;
+    this.#draw();
   }
 
   /** Moves the view to the whole graph. */
@@ -75,23 +79,68 @@ export class DecisionGraph {
     this.#network.moveTo({ scale: this.#network.getScale() * (isIn ? ZOOM_STEP_NUMBER : 1 / ZOOM_STEP_NUMBER), animation: { duration: 200 } });
   }
 
+  /**
+   * Makes one walk stand out and dims everything else, until clearHighlight.
+   *
+   * @param {string[]} stepKeyList the walk's steps, from getStepKeyList
+   * @returns {void}
+   */
+  highlightWalk(stepKeyList) {
+    this.#highlightKeySet = new Set(stepKeyList);
+    this.#draw();
+  }
+
+  /** Shows every path again, as setWalks left them. */
+  clearHighlight() {
+    if (!this.#highlightKeySet) return;
+    this.#highlightKeySet = null;
+    this.#draw();
+  }
+
+  #draw() {
+    const getKeySet = (walkList) => new Set(walkList.flatMap(({ stepKeyList }) => stepKeyList));
+    const foundKeySet = getKeySet(this.#pickedWalkList.filter(({ isPass }) => !isPass));
+    const passKeySet = getKeySet(this.#pickedWalkList.filter(({ isPass }) => isPass));
+    const maxCountInteger = Math.max(...Object.values(this.#stepCountDict), 1);
+    this.#edgeDataSet.update(this.#edgeDataSet.get().map(({ id }) => {
+      const countInteger = this.#stepCountDict[id];
+      const styleDict = { width: getWidthNumber(countInteger, maxCountInteger), color: getEdgeColorDict({ isTaken: Boolean(countInteger), isFound: foundKeySet.has(id), isPass: passKeySet.has(id), isAnyPicked: this.#pickedWalkList.length > 0 }) };
+      return { id, ...styleDict, ...this.#getHighlightedEdgeStyleDict(id, styleDict) };
+    }));
+    this.#setNodeStyles(foundKeySet, passKeySet);
+  }
+
+  #getHighlightedEdgeStyleDict(edgeIdString, { width, color }) {
+    if (!this.#highlightKeySet) return {};
+    if (this.#highlightKeySet.has(edgeIdString)) return { width: Math.max(width, MIN_HIGHLIGHT_WIDTH_NUMBER), color: { ...getSteadyColorDict(COLOR_DICT.picked), opacity: 1 } };
+    return { color: { ...color, opacity: DIM_OPACITY_NUMBER } };
+  }
+
+  #getNodeIdSet(keySet) {
+    return new Set(this.#edgeDataSet.get().filter(({ id }) => keySet.has(id)).flatMap(({ from, to }) => [from, to]));
+  }
+
   #setNodeStyles(foundKeySet, passKeySet) {
-    const getNodeIdSet = (keySet) => new Set(this.#edgeDataSet.get().filter(({ id }) => keySet.has(id)).flatMap(({ from, to }) => [from, to]));
-    const [foundIdSet, passIdSet, takenIdSet] = [foundKeySet, passKeySet, new Set(Object.keys(this.#stepCountDict))].map(getNodeIdSet);
+    const [foundIdSet, passIdSet, takenIdSet] = [foundKeySet, passKeySet, new Set(Object.keys(this.#stepCountDict))].map((keySet) => this.#getNodeIdSet(keySet));
+    const highlightIdSet = this.#highlightKeySet && this.#getNodeIdSet(this.#highlightKeySet);
     this.#pickedNodeIdList = [...(foundIdSet.size ? foundIdSet : passIdSet)];
     this.#nodeDataSet.update(this.#nodeDataSet.get().map(({ id, kindString, fullLabelString }) => {
-      const isFound = foundIdSet.has(id);
-      const isLabelled = isFound || kindString === "tree";
-      return { id, label: isLabelled ? fullLabelString : undefined, color: isFound || passIdSet.has(id) ? COLOR_DICT.picked : takenIdSet.has(id) ? COLOR_DICT.node : COLOR_DICT.quiet,
+      const isDim = Boolean(highlightIdSet) && !highlightIdSet.has(id);
+      const isLabelled = highlightIdSet ? !isDim : foundIdSet.has(id) || kindString === "tree";
+      const isPicked = highlightIdSet ? !isDim : foundIdSet.has(id) || passIdSet.has(id);
+      return { id, label: isLabelled ? fullLabelString : undefined, opacity: isDim ? DIM_OPACITY_NUMBER : 1, color: isPicked ? COLOR_DICT.picked : takenIdSet.has(id) ? COLOR_DICT.node : COLOR_DICT.quiet,
         font: { size: kindString === "tree" ? 32 : 26 } };
     }));
   }
 
-  #addTooltips(showTooltip) {
-    const getCountString = (countInteger = 0) => `taken ${countInteger} ${countInteger === 1 ? "time" : "times"}`;
-    this.#network.on("hoverNode", ({ node, pointer }) => showTooltip(this.#nodeDataSet.get(node).fullLabelString, pointer.DOM));
-    this.#network.on("hoverEdge", ({ edge, pointer }) => showTooltip(`${this.#edgeDataSet.get(edge).answerLabelString}\n${getCountString(this.#stepCountDict[edge])}`, pointer.DOM));
-    ["blurNode", "blurEdge", "dragStart"].forEach((eventString) => this.#network.on(eventString, () => showTooltip(null, null)));
+  #addPointerEvents({ onHover, onLeave, onClick }) {
+    this.#network.on("hoverNode", ({ node, pointer }) => onHover(node, pointer.DOM));
+    this.#network.on("hoverEdge", ({ edge, pointer }) => onHover(edge, pointer.DOM));
+    ["blurNode", "blurEdge", "dragStart"].forEach((eventString) => this.#network.on(eventString, onLeave));
+    this.#network.on("click", ({ pointer }) => {
+      const stepIdString = this.#network.getNodeAt(pointer.DOM) ?? this.#network.getEdgeAt(pointer.DOM);
+      if (stepIdString) onClick(stepIdString);
+    });
   }
 }
 
@@ -104,12 +153,12 @@ function getDecisionOrLeafNode({ idString, questionString, labelString }) {
   return { id: idString, kindString, fullLabelString: questionString ?? labelString, size: NODE_SIZE_DICT[kindString] };
 }
 
-function getTreeEdge({ idString, labelString, startIdString }) {
-  return { id: idString, from: idString, to: startIdString, answerLabelString: labelString };
+function getTreeEdge({ idString, startIdString }) {
+  return { id: idString, from: idString, to: startIdString };
 }
 
 function getAnswerEdgeList({ idString, answerDictList = [] }) {
-  return answerDictList.map(({ keyString, labelString, nextIdString }) => ({ id: `${idString}=${keyString}`, from: idString, to: nextIdString, answerLabelString: labelString }));
+  return answerDictList.map(({ keyString, nextIdString }) => ({ id: `${idString}=${keyString}`, from: idString, to: nextIdString }));
 }
 
 function getWidthNumber(countInteger, maxCountInteger) {
@@ -118,8 +167,13 @@ function getWidthNumber(countInteger, maxCountInteger) {
 }
 
 function getEdgeColorDict({ isTaken, isFound, isPass, isAnyPicked }) {
-  if (isFound) return { color: COLOR_DICT.picked, opacity: 1 };
-  if (isPass) return { color: COLOR_DICT.picked, opacity: 0.35 };
-  if (isTaken) return { color: COLOR_DICT.node, opacity: isAnyPicked ? 0.35 : 0.7 };
-  return { color: COLOR_DICT.quiet, opacity: 1 };
+  if (isFound) return { ...getSteadyColorDict(COLOR_DICT.picked), opacity: 1 };
+  if (isPass) return { ...getSteadyColorDict(COLOR_DICT.picked), opacity: 0.35 };
+  if (isTaken) return { ...getSteadyColorDict(COLOR_DICT.node), opacity: isAnyPicked ? 0.35 : 0.7 };
+  return { ...getSteadyColorDict(COLOR_DICT.quiet), opacity: 1 };
+}
+
+// The library colors a line under the pointer by itself; here it keeps its color.
+function getSteadyColorDict(colorString) {
+  return { color: colorString, hover: colorString };
 }
