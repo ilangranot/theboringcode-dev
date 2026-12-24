@@ -12,7 +12,7 @@ before(async () => {
   worker = await unstable_startWorker({
     config: "wrangler.jsonc",
     bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, TRIAL_ANTHROPIC_API_KEY: { type: "plain_text", value: TEST_TRIAL_KEY_STRING } },
-    dev: { server: { port: 0 }, inspector: false, origin: { hostname: "theboringcode.dev", secure: true } },
+    dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: "theboringcode.dev", secure: true } },
   });
   await worker.ready;
 });
