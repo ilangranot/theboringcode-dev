@@ -26,16 +26,16 @@ export function getWalkList(decisionPathString) {
  * @returns {Array<{dayString: string, coveredInteger: number, gapInteger: number}>} oldest first, by UTC day
  */
 export function getDayCountList(callRowList, dayInteger, nowDate = new Date()) {
-  const dayCountDict = {};
+  const dayCountByDayDict = {};
   for (let agoInteger = dayInteger - 1; agoInteger >= 0; agoInteger--) {
     const dayString = new Date(nowDate.getTime() - agoInteger * 86400000).toISOString().slice(0, 10);
-    dayCountDict[dayString] = { dayString, coveredInteger: 0, gapInteger: 0 };
+    dayCountByDayDict[dayString] = { dayString, coveredInteger: 0, gapInteger: 0 };
   }
   callRowList.forEach(({ createdAtString, coverageString }) => {
-    const dayCount = dayCountDict[createdAtString.slice(0, 10)];
-    if (dayCount) dayCount[coverageString === "covered" ? "coveredInteger" : "gapInteger"]++;
+    const dayCountDict = dayCountByDayDict[createdAtString.slice(0, 10)];
+    if (dayCountDict) dayCountDict[coverageString === "covered" ? "coveredInteger" : "gapInteger"]++;
   });
-  return Object.values(dayCountDict);
+  return Object.values(dayCountByDayDict);
 }
 
 /**

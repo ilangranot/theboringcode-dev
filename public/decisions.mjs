@@ -199,15 +199,15 @@ function getElement(tagString, classString = "", textString = "") {
   return Object.assign(document.createElement(tagString), { className: classString, textContent: textString, ...(tagString === "button" && { type: "button" }) });
 }
 
-function addTooltip(element, textString) {
+function addTooltip(hoverElement, textString) {
   const tooltipElement = document.getElementById("tooltip");
-  element.addEventListener("pointermove", ({ clientX, clientY }) => {
+  hoverElement.addEventListener("pointermove", ({ clientX, clientY }) => {
     tooltipElement.textContent = textString;
     tooltipElement.hidden = false;
     tooltipElement.style.left = `${Math.min(clientX + 12, window.innerWidth - tooltipElement.offsetWidth - 8)}px`;
     tooltipElement.style.top = `${clientY + 12}px`;
   });
-  element.addEventListener("pointerleave", () => { tooltipElement.hidden = true; });
+  hoverElement.addEventListener("pointerleave", () => { tooltipElement.hidden = true; });
 }
 
 function setText(idString, textString) {
