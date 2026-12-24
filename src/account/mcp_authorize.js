@@ -11,17 +11,17 @@ const SCOPE_STRING = "mcp";
  *
  * @param {Request} request the HTTP request
  * @param {object} env Worker env with DB and ASSETS
- * @param {object} oauthApi the authorization server's helpers, which parse and complete the client's request
+ * @param {OAuthHelpers} oauthHelpers the authorization server's helpers, which parse and complete the client's request
  * @returns {Promise<Response>} the consent page, a redirect, or an error page
  */
-export async function getAuthorizeResponse(request, env, oauthApi) {
+export async function getAuthorizeResponse(request, env, oauthHelpers) {
   try {
     const userRow = await getSignedInUserRow(request, env);
     if (!userRow) {
       const authorizeUrl = new URL(request.url);
       return Response.redirect(`${authorizeUrl.origin}/account?next=${encodeURIComponent(authorizeUrl.pathname + authorizeUrl.search)}`, 302);
     }
-    return request.method === "POST" ? await getDecisionResponse(request, oauthApi, userRow) : await getConsentPageResponse(request, env, oauthApi, userRow);
+    return request.method === "POST" ? await getDecisionResponse(request, oauthHelpers, userRow) : await getConsentPageResponse(request, env, oauthHelpers, userRow);
   } catch (error) {
     if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
     if (error instanceof AuthorizationError || error instanceof CimdFetchError) {
@@ -32,10 +32,10 @@ export async function getAuthorizeResponse(request, env, oauthApi) {
   }
 }
 
-async function getConsentPageResponse(request, env, oauthApi, userRow) {
-  const authRequest = await oauthApi.parseAuthRequest(request);
-  const consentDict = await oauthApi.describeConsent(authRequest);
-  const consent = await oauthApi.beginConsent(authRequest);
+async function getConsentPageResponse(request, env, oauthHelpers, userRow) {
+  const authRequest = await oauthHelpers.parseAuthRequest(request);
+  const consentDict = await oauthHelpers.describeConsent(authRequest);
+  const consent = await oauthHelpers.beginConsent(authRequest);
   const clientNameString = getEscapedString(consentDict.clientName);
   const keyLineString = userRow.anthropic_key_ciphertext
     ? `Reviews and answers will run on your Anthropic key (${getEscapedString(userRow.anthropic_key_hint || "")}), billed to you.`
@@ -58,15 +58,15 @@ async function getConsentPageResponse(request, env, oauthApi, userRow) {
   return response;
 }
 
-async function getDecisionResponse(request, oauthApi, userRow) {
+async function getDecisionResponse(request, oauthHelpers, userRow) {
   const formData = await request.formData();
   const handleString = String(formData.get("handle"));
   if (formData.get("decision") !== "approve") {
-    const denied = await oauthApi.denyConsent(request, handleString);
+    const denied = await oauthHelpers.denyConsent(request, handleString);
     return new Response(null, { status: 302, headers: denied.headers });
   }
-  const approved = await oauthApi.approveConsent(request, handleString, { scope: [SCOPE_STRING] });
-  const { redirectTo } = await oauthApi.completeAuthorization({
+  const approved = await oauthHelpers.approveConsent(request, handleString, { scope: [SCOPE_STRING] });
+  const { redirectTo } = await oauthHelpers.completeAuthorization({
     request: approved.request,
     userId: String(userRow.id),
     metadata: {},

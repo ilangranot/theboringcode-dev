@@ -58,9 +58,13 @@ function getAccountMcpServer(env) {
   return accountMcpServerDict[env.SITE_ORIGIN] ??= new OAuthResourceServer({
     resourceMetadata: { resource: `${env.SITE_ORIGIN}/mcp/account`, authorization_servers: [env.SITE_ORIGIN] },
     requiredScopes: ["mcp"],
-    validateToken: (currentEnv) => (resourceString, tokenString) => getAuthorizationServer(currentEnv).validateToken(resourceString, tokenString, currentEnv),
+    validateToken: getTokenValidator,
     handler: { fetch: getAccountMcpResponse },
   });
+}
+
+function getTokenValidator(env) {
+  return (resourceString, tokenString) => getAuthorizationServer(env).validateToken(resourceString, tokenString, env);
 }
 
 async function getAccountMcpResponse(request, env, ctx) {
