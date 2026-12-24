@@ -83,7 +83,7 @@
                 </div>
               </div>
               <div class="graph" id="graph" role="img" aria-label="The decision graph; the picked path is written out below"></div>
-              <div class="card-footer d-flex flex-wrap gap-3 text-secondary py-2"><span><i class="line picked"></i>picked path</span><span><i class="line picked quiet"></i>checked, nothing to fix</span><span><i class="line taken"></i>other prompts</span><span>Thicker: taken more often</span></div>
+              <div class="card-footer d-flex flex-wrap gap-3 text-secondary py-2"><span><i class="line picked"></i>picked path</span><span><i class="line picked quiet"></i>checked, nothing to fix</span><span><i class="line taken"></i>other prompts</span><span>Thicker: taken more often</span><span>Point at a step to see one path; click it for everything</span></div>
             </div>
           </div>
           <div class="col-12"><div class="card"><div class="card-body" id="picked"></div></div></div>
@@ -105,7 +105,7 @@
     <div class="pane-body" data-pane="body"></div>
   </div>
 </dialog>
-<div class="chart-tooltip" id="tooltip" hidden></div>
+<button class="bubble" type="button" id="tooltip" hidden></button>
 <script type="module" src="/decisions.mjs"></script>
 </body>
 </html>

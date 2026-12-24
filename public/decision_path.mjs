@@ -14,6 +14,19 @@ export class DecisionPath {
   }
 
   /**
+   * Names a step of the graph.
+   *
+   * @param {string} stepIdString "decision=answer", or the id of a tree, a decision or a leaf
+   * @returns {string} a question with its answer, a question, or a label
+   */
+  getStepTitleString(stepIdString) {
+    const [decisionIdString, answerKeyString] = stepIdString.split("=");
+    if (answerKeyString) return `${this.#getQuestionString({ decisionIdString })} → ${this.#getAnswerLabelString({ decisionIdString, answerKeyString })}`;
+    const { questionString, labelString } = this.#getNodeDict(stepIdString);
+    return this.treeLabelByIdDict[stepIdString] ?? questionString ?? labelString;
+  }
+
+  /**
    * Writes a call's paths in one line each.
    *
    * @param {object} callRow the call, from /api/decisions
