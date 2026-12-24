@@ -16,7 +16,7 @@ t:test_example a t:Example ; rdfs:label "Example" ; t:partOf t:test_principle ; 
 test("the real Torah conforms to shapes.ttl and renders 7 principles in order", async () => {
   const principleMarkdownList = getPrincipleMarkdownList(await getValidTorahStore());
   assert.deepEqual(principleMarkdownList.map(({ fileNameString }) => fileNameString),
-    ["00_educate_yourself.md", "01_naming.md", "02_minimal_loc.md", "03_structure.md", "04_docs.md", "05_standards.md", "06_work_to_completion.md"]);
+    ["00_educate_yourself.md", "01_naming.md", "02_minimal_loc.md", "03_structure.md", "04_docs.md", "05_standards.md", "06_work_to_completion.md", "07_self_explanatory.md"]);
   principleMarkdownList.forEach(({ markdownString }) => assert.match(markdownString, /^## .+\n\n[\s\S]+\n$/));
 });
 

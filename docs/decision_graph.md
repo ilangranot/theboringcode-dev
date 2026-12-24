@@ -33,7 +33,7 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 | Tool | Decision | In the graph |
 |---|---|---|
 | review_code_changes | Is another file needed? | `context_tree` |
-| review_code_changes | Naming, minimal LOC, structure, docs, standards | one tree each |
+| review_code_changes | Naming, minimal LOC, structure, docs, standards, self-explanatory code | one tree each |
 | review_code_changes | Which acceptance criteria are unmet? | `story_tree` |
 | review_code_changes | Which steps are left before Done? | `completion_tree` |
 | review_code_changes | Does an earlier decline stand? | `decline_tree` |
@@ -76,6 +76,8 @@ The data is in [decisions.ttl](../content/ontology/decisions.ttl). `npm run buil
 | Seconds | 8.6 | 11.3 |
 
 The question about declined findings was reworded after this run, because it rejected a fair decline in 2 of 3 runs. That case was then right in 6 of 6.
+
+**December 23, 2026, after `self_explanatory_tree` was added** (12 changes, 3 runs each): the graph found 71 of 72 planted problems (whole Torah: 72 of 72) with 0.5 other findings per review (2.6), and called the clean changes clean in 6 of 6 runs (0 of 6). The one miss was a pipeline problem. Questions: 34 of 34 answered as expected, all at the right rule.
 
 What it doesn't show: we wrote the cases, they are small, and the grading matches text. Some of today's "other findings" are fair points the graph raised less often or not at all: `CODEOWNERS`, Dependabot, element types in type hints, a missing test. The runs went through the Claude Code CLI, not the API.
 

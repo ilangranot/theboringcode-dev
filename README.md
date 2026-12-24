@@ -40,6 +40,7 @@ claude mcp add --transport http theboringcode https://theboringcode.dev/mcp
 - [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
 - [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
 - [06_work_to_completion.md](https://theboringcode.dev/the_torah/06_work_to_completion.md)
+- [07_self_explanatory.md](https://theboringcode.dev/the_torah/07_self_explanatory.md)
 
 All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
 

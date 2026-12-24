@@ -19,7 +19,7 @@ test("SELECT returns SPARQL JSON results with CORS", async () => {
   assert.match(response.headers.get("content-type"), /^application\/sparql-results\+json/);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   const titleList = (await response.json()).results.bindings.map((binding) => binding.title.value);
-  assert.deepEqual(titleList, ["Educate yourself", "Naming", "Minimal LOC", "Structure", "Docs", "Standards", "Work to completion"]);
+  assert.deepEqual(titleList, ["Educate yourself", "Naming", "Minimal LOC", "Structure", "Docs", "Standards", "Work to completion", "Self-explanatory code"]);
 });
 
 test("CONSTRUCT on one line after PREFIX returns Turtle", async () => {
@@ -122,7 +122,7 @@ test("graph.md's whole-Torah query returns every block of every principle, in or
   const bindingList = (await (await getSparqlResponseByQuery(wholeTorahQueryString)).json()).results.bindings;
   assert.equal(bindingList.length, await getBlockCountInteger());
   assert.equal(bindingList[0].principle.value, "Educate yourself");
-  assert.equal(bindingList.at(-1).principle.value, "Work to completion");
+  assert.equal(bindingList.at(-1).principle.value, "Self-explanatory code");
   bindingList.forEach((binding) => assert.ok(binding.text || binding.code, binding.label.value));
 });
 
