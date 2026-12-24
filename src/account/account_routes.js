@@ -7,7 +7,8 @@ import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterU
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
-import { deleteDecisionGapsByUserId, getDecisionGapRowListByUserId } from "../decisions/decision_gap.js";
+import { deleteDecisionGapsByUserId } from "../decisions/decision_gap.js";
+import { getDecisionResultDict } from "../decisions/decision_results.js";
 import { getDecidedReplyDict } from "../decisions/graph_agent.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
@@ -21,6 +22,7 @@ const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
+const DECISION_DAY_LIST = [7, 30, 90];
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
@@ -48,7 +50,7 @@ const ROUTE_HANDLER_DICT = {
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "DELETE /api/memory": deleteMemoryResponse,
-  "GET /api/decision-gaps": getDecisionGapsResponse,
+  "GET /api/decisions": getDecisionsResponse,
   "POST /api/chat": postChatResponse,
   "DELETE /api/account": deleteAccountResponse,
   "GET /api/auth/providers": getProvidersResponse,
@@ -61,7 +63,7 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN and ASSETS
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
@@ -173,10 +175,19 @@ async function deleteMemoryResponse(request, env) {
   return new Response(null, { status: 204 });
 }
 
-async function getDecisionGapsResponse(request, env) {
+async function getDecisionsResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  return getJsonResponse({ gapRowList: await getDecisionGapRowListByUserId(env, userRow.id) });
+  const queryParams = new URL(request.url).searchParams;
+  const dayInteger = Number(queryParams.get("days") ?? 30);
+  if (!DECISION_DAY_LIST.includes(dayInteger)) return getJsonResponse({ errorString: `days: ${DECISION_DAY_LIST.join(", ")}.` }, 400);
+  const isOwner = String(userRow.id) === env.OWNER_USER_ID;
+  const isEveryone = queryParams.get("scope") === "everyone";
+  if (isEveryone && !isOwner) return getJsonResponse({ errorString: "Only the owner sees everyone's calls." }, 403);
+  const windowStartString = new Date(Date.now() - dayInteger * 86400000).toISOString();
+  // The log outlives a deleted account and D1 can give its id to a new one, so a user sees nothing from before they signed up.
+  const startString = isEveryone || windowStartString > userRow.created_at ? windowStartString : userRow.created_at;
+  return getJsonResponse({ ...await getDecisionResultDict(env, { userIdInteger: isEveryone ? null : userRow.id, startString, isNotrackIncluded: !isEveryone || queryParams.get("tests") === "1" }), isOwner });
 }
 
 async function postChatResponse(request, env, sessionDict) {

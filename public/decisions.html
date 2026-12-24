@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Decisions · The Boring Code Dev</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/vendor/tabler.min.css">
+<link rel="stylesheet" href="/decisions.css">
+</head>
+<body>
+<div class="page">
+  <header class="navbar navbar-expand d-print-none">
+    <div class="container-xl">
+      <a class="navbar-brand" href="/"><img src="/apple-touch-icon.png" width="32" height="32" alt="The Boring Code Dev" class="rounded me-2"><span class="d-none d-sm-inline">The Boring Code Dev</span></a>
+      <nav class="navbar-nav ms-auto"><a class="nav-link" href="/graph">Graph</a><a class="nav-link" id="account-link" href="/account">Account</a></nav>
+    </div>
+  </header>
+  <main class="page-wrapper">
+    <div class="page-header">
+      <div class="container-xl">
+        <div class="row g-3 align-items-center">
+          <div class="col-md"><h1 class="page-title">What TBC decided</h1><div class="text-secondary mt-1">Every review, answer and chat, and the path it took through the decision graph.</div></div>
+          <form class="col-md-auto d-flex flex-wrap gap-2 align-items-center" id="filters" hidden>
+            <label class="form-check mb-0" id="tests-filter" hidden><input class="form-check-input" type="checkbox" name="tests"><span class="form-check-label">Our own tests</span></label>
+            <select class="form-select w-auto" name="scope" aria-label="Whose calls" hidden><option value="mine">My calls</option><option value="everyone">Everyone's calls</option></select>
+            <select class="form-select w-auto" name="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="card" id="notice" role="status"><div class="card-body text-center py-6" id="notice-text">Loading…</div></div>
+        <div class="row row-cards" id="dashboard" hidden>
+          <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Calls</div><div class="h1 mb-0" id="call-count"></div><div class="text-secondary" id="call-detail"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Fully on the graph</div><div class="h1 mb-0" id="covered-share"></div><div class="text-secondary" id="covered-detail"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Clean reviews</div><div class="h1 mb-0" id="clean-share"></div><div class="text-secondary" id="clean-detail"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="subheader">Missing topics</div><div class="h1 mb-0" id="gap-count"></div><div class="text-secondary">no rule in the graph yet</div></div></div></div>
+          <div class="col-lg-7">
+            <div class="card h-100">
+              <div class="card-header flex-wrap gap-2"><h2 class="card-title">Calls per day</h2><div class="ms-sm-auto d-flex gap-3 text-secondary"><span><i class="swatch covered"></i>on the graph</span><span><i class="swatch gap-mark"></i>something missing</span></div></div>
+              <div class="card-body">
+                <div class="day-chart" id="day-chart" aria-hidden="true"></div>
+                <details class="mt-2"><summary class="text-secondary">Show as a table</summary><table class="table table-sm mt-2"><thead><tr><th>Day (UTC)</th><th>On the graph</th><th>Something missing</th></tr></thead><tbody id="day-rows"></tbody></table></details>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5"><div class="card h-100"><div class="card-header"><h2 class="card-title">Rules that came up most</h2></div><div class="card-body" id="leaf-bars"></div></div></div>
+          <div class="col-lg-4">
+            <div class="card panel">
+              <div class="card-header"><h2 class="card-title">Calls</h2><span class="ms-auto text-secondary">pick one to see its path</span></div>
+              <div class="list-group list-group-flush overflow-auto" id="call-list"></div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card panel">
+              <div class="card-header flex-wrap gap-2"><h2 class="card-title">Path through the graph</h2><select class="form-select w-auto ms-auto" id="tree-select" aria-label="Decision tree"></select></div>
+              <div class="card-body border-bottom py-2" id="walk-list"></div>
+              <div class="card-body path-columns" id="path-columns"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Topics the graph has no rule for</h2></div>
+              <div class="table-responsive"><table class="table card-table table-vcenter"><thead><tr><th>Topic</th><th>From</th><th>Calls</th><th>Last</th></tr></thead><tbody id="gap-rows"></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="chart-tooltip" id="tooltip" hidden></div>
+<script type="module" src="/decisions.mjs"></script>
+</body>
+</html>
