@@ -1,4 +1,4 @@
-<p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a></p>
+<p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a> <a href="https://www.tensorblock.co/mcp/servers/github-ilangranot-theboringcode-dev-e6a52d8b"><img src="https://mcp-index.tensorblock.co/v1/servers/github-ilangranot-theboringcode-dev-e6a52d8b/badge.svg" alt="Indexed on TensorBlock MCP Index"></a></p>
 
 # The Boring Code Dev
 
@@ -112,14 +112,14 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 
 theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days, per project, with the project's repo or directory name (deletable at /account); anonymous calls are not remembered, and nothing else is stored.
 
-People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; chats aren't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; the text of chats isn't stored. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
 
 Two modes, chosen per call:
 - **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
 - **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://theboringcode.dev/mcp`:
-  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK)
+  - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](docs/decision_graph.md) behind reviews and answers, a step at a time); see the path each of your calls took at [/decisions](https://theboringcode.dev/decisions)
   - resource: `the_torah.md`
   - prompt: `educate_yourself`
   - tool `review_code_changes`: send a GitHub `pullRequestUrl`, public or private once connected (it reads the diff and whole files itself) or `git diff` plus the whole files it changes, get back what breaks the Torah and how to fix it (Python, JS/TS, Java); it asks for other files when it needs the bigger picture; from the second round on, send `message`: what you changed, which findings you fixed and which you declined and why
@@ -173,7 +173,7 @@ npm run deploy   # build + deploy by hand; normally not needed: after the tests 
 npm run logos    # regenerate the brand assets
 ```
 
-- Edit the Torah in `content/ontology/torah.ttl`. The Markdown is generated: never edit it.
+- Edit the Torah in `content/ontology/torah.ttl`, and the decisions behind reviews and answers in `content/ontology/decisions.ttl` ([how it works](docs/decision_graph.md)). The Markdown is generated: never edit it.
 - Run `npm test` before every push. GitHub runs it on every PR.
 
 ## Usage dashboard
@@ -203,4 +203,16 @@ Count with `SUM(_sample_interval)`, not `COUNT()`, because Analytics Engine samp
 
 ## License
 
-Licensed under [AGPL-3.0](LICENSE) (`AGPL-3.0-only`): use it and change it; if you run a changed version for others, including over a network, share your source under the same license.
+The Boring Code is source available under the [Business Source License 1.1](LICENSE) (`BUSL-1.1`), which is not an open source license. In short (the license is what counts):
+
+- **Under $2M in annual revenue:** free for your organization's own internal use, production included.
+- **$2M or more:** free to read, change and test. Running it yourself in production needs a commercial license: [ask us](https://github.com/ilangranot/theboringcode-dev/issues).
+- **Any size:** you can use the plugin, the review hook and the GitHub Action with the service we host.
+- **No competing products:** nobody may use it in production to offer others a product or service that does the same.
+- **Later:** each version becomes MIT four years after it is published.
+
+Versions published before under another license keep that license.
+
+The [/decisions](https://theboringcode.dev/decisions) dashboard uses the CSS of [Tabler](https://github.com/tabler/tabler), which is licensed under the [MIT License](https://github.com/tabler/tabler/blob/dev/LICENSE) ([our copy](public/Tabler-MIT.txt)).
+
+Third-party libraries shipped in Tabler's `dist/libs` keep their own licenses, and we ship none of them. One deserves a closer look before you add it: ApexCharts hasn't been MIT since version 5. It's dual-licensed now. Organizations under $2M in annual revenue can use it for free under the Community license, and anyone above that threshold pays. Redistribution needs a separate OEM license. See the [ApexCharts license options](https://apexcharts.com/license/).

@@ -1121,6 +1121,94 @@
         }
       ],
       "description": "Registered accounts over time."
+    },
+    {
+      "id": 116,
+      "type": "row",
+      "title": "Decision graph",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 101,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 117,
+      "title": "Calls the decision graph covered (%)",
+      "description": "Of the MCP calls that needed a decision, the share answered by walking the graph. The rest got today's answer and a logged gap. Empty while GRAPH_WALK is off.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "SELECT $timeSeries AS t, SUM(if(blob6 = 'covered', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS covered_percent FROM ${dataset} WHERE $timeFilter AND blob5 = 'tracked' AND blob6 IN ('covered', 'gap') GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "No calls on the graph yet"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 118,
+      "title": "Calls with a gap, by tool",
+      "description": "Which tools still need decisions the graph doesn't have. What was missing is in the D1 table decision_gap (docs/decision_graph.md).",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 102,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "SELECT blob2 AS tool, SUM(if(blob6 = 'gap', _sample_interval, 0)) AS calls_with_a_gap, SUM(_sample_interval) AS calls FROM ${dataset} WHERE $timeFilter AND blob5 = 'tracked' AND blob6 IN ('covered', 'gap') GROUP BY blob2 ORDER BY calls_with_a_gap DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No calls on the graph yet"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

@@ -137,7 +137,7 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   const mcpClient = new Client({ name: "test", version: "1.0.0" });
   await mcpClient.connect(new StreamableHTTPClientTransport(new URL(`${SITE_URL_STRING}/mcp`), { fetch: (url, init) => worker.fetch(url, init) }));
   assert.match(mcpClient.getInstructions(), /At the start of every session, before your first reply .* call get_the_torah.*When your user gives no task/);
-  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "review_code_changes", "talk_to_theboringcode"]);
+  assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name), ["get_the_torah", "list_principles", "query_the_torah", "walk_the_graph", "review_code_changes", "talk_to_theboringcode"]);
   assert.match(mcpClient.getInstructions(), /When you finish a change, before you report back, call review_code_changes once: if the change is for a story, also send its `issueKey`; /);
   assert.match(mcpClient.getInstructions(), /When you work from their tracker, start a recurring board check right away .* until your user says stop; start a new ticket assigned to you, or created by your user and left unassigned, as new work\./);
   assert.match((await mcpClient.callTool({ name: "list_principles", arguments: {} })).content[0].text, /^- Educate yourself\n[\s\S]*\n\nTitles only: call get_the_torah for the rules before you act\.$/);
@@ -145,8 +145,8 @@ test("MCP: a client connects to /mcp, finds the tools, gets the Torah and one pr
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a.py", contentString: "is_paid = False\n" }] } })).content[0].text, /^Clean/);
   assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "", files: [{ pathString: "a\"><x", contentString: "" }] } })).isError, true);
   assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+paid = False\n" } })).content[0].text, /`paid` holds a bool/);
-  assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean: no Torah findings in naming, docs or structure\. A clean review is not done: .* until it is released and seen working, then report in one line with one exact ask\. Never ask "should I continue\?" or "want me to…\?"\.\n/);
-  assert.match(mcpClient.getInstructions(), /A clean review is not done: .* until it is released and seen working, then report in one line with one exact ask\. Never ask "should I continue\?"/);
+  assert.match((await mcpClient.callTool({ name: "review_code_changes", arguments: { diff: "" } })).content[0].text, /^Clean: no Torah findings in naming, docs or structure\. A clean review is not done, and neither is an open pull request\. Always strive for completion: .* until it is released and seen working, then report in one line with one exact ask\. Never ask "should I continue\?" or "want me to…\?"\.\n/);
+  assert.match(mcpClient.getInstructions(), /A clean review is not done, and neither is an open pull request\. Always strive for completion: .* until it is released and seen working, then report in one line with one exact ask\. Never ask "should I continue\?"/);
   assert.equal((await mcpClient.callTool({ name: "review_code_changes", arguments: {} })).isError, true);
   assert.deepEqual((await mcpClient.listTools()).tools.map((tool) => tool.name).slice(-1), ["talk_to_theboringcode"]);
   assert.match((await mcpClient.callTool({ name: "talk_to_theboringcode", arguments: { message: "How do I name a list?" } })).content[0].text, /free-fallback mode/);

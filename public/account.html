@@ -27,7 +27,7 @@
     <p><span id="username"></span> · <button id="logout">logout</button></p>
     <section id="chat" class="gap">
       <p class="cmd"><span class="p">&gt;</span> talk theboringcode.dev</p>
-      <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key; nothing here is stored.</p>
+      <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key. Your messages aren't stored; we keep which decisions on our graph they went through.</p>
       <div id="log" aria-live="polite"></div>
       <form class="form" id="chat-form">
         <label class="wide"><span class="p">&gt;</span><textarea name="message" rows="4" required placeholder="How should I name a list of invoices?"></textarea></label>
@@ -64,6 +64,9 @@
     <p class="cmd gap"><span class="p">&gt;</span> tbc's memory of you</p>
     <p class="hint">When you call review_code_changes or talk_to_theboringcode while signed in, theboringcode.dev keeps your message, the start of your diff, your pull request URL if you sent one, and its answer for 30 days, so its next answer remembers them.</p>
     <p><button id="delete-memory">delete tbc's memory of me</button></p>
+    <p class="cmd gap"><span class="p">&gt;</span> what tbc decided</p>
+    <p class="hint">Every review, answer and chat goes through tbc's decision graph. See the path each of yours took, and the topics the graph has no rule for yet. Deleting tbc's memory of you deletes your missing topics.</p>
+    <p><a class="button" href="/decisions">open the dashboard</a></p>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
     <p class="hint">Deletes your account and your saved key, now and for good. Backups keep it (encrypted) at most 30 days.</p>
     <p><button id="delete-account" data-is-armed="false">delete my account</button></p>

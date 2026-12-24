@@ -5,7 +5,7 @@
 // and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
 // Every session (MCP, review, SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
-// Hourly cron: expired TBC memory is deleted; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
+// Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "./sparql/sparql_endpoint.js";
 import { getMcpResponse } from "./agent/mcp_server.js";
 import { getReviewResponse } from "./agent/review_endpoint.js";
@@ -15,6 +15,7 @@ import { getLoggedResponse } from "./session_log/session_log.js";
 import { isNotrackRequest } from "./tracking/notrack.js";
 import { addRegisteredUserCountDataPoint } from "./stats/registered_users.js";
 import { deleteExpiredMemory } from "./agent/tbc_memory.js";
+import { unlinkExpiredDecisionGaps } from "./decisions/decision_gap.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 
 const APEX = "theboringcode.dev";
@@ -42,6 +43,7 @@ export default {
   async scheduled(scheduledController, env, ctx) {
     ctx.waitUntil(addRegisteredUserCountDataPoint(env));
     ctx.waitUntil(deleteExpiredMemory(env).catch(() => {}));
+    ctx.waitUntil(unlinkExpiredDecisionGaps(env).catch(() => {}));
   },
 };
 

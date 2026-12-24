@@ -6,7 +6,7 @@
   "author": { "name": "Ilan Granot", "url": "https://github.com/ilangranot" },
   "homepage": "https://theboringcode.dev",
   "repository": "https://github.com/ilangranot/theboringcode-dev",
-  "license": "AGPL-3.0-only",
+  "license": "BUSL-1.1",
   "keywords": ["code-style", "code-review", "naming", "clean-code", "mcp"],
   "documentationUrl": "https://github.com/ilangranot/theboringcode-dev#readme",
   "supportUrl": "https://github.com/ilangranot/theboringcode-dev/issues",

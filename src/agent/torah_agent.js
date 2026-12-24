@@ -1,13 +1,10 @@
 // theboringcode.dev's own agent: Claude, briefed with the Torah, talks to the customer's coding agent.
 // Agent mode runs only when ANTHROPIC_API_KEY is set (a Cloudflare secret); without it callers use free-fallback mode (the deterministic review).
-import Anthropic from "@anthropic-ai/sdk";
+import { getClaudeAnswerDict, getRequestContentDict } from "./agent_request.js";
 import { getTorahMarkdownString } from "./torah_source.js";
-import { getReviewFindingList, getReviewReportString } from "./torah_review.js";
 
-const MODEL_STRING = "claude-opus-5-5";
-/** The context window of MODEL_STRING, in tokens. */
+/** The context window of the agent's model (agent_request.js), in tokens. */
 export const CONTEXT_WINDOW_TOKEN_INTEGER = 1000000;
-const MAX_INPUT_CHARACTER_INTEGER = 600000;
 const AGENT_BRIEF_STRING = `You are theboringcode.dev, an agent that teaches other AI coding agents to write boring code by the Torah below.
 Another coding agent, or a developer, is talking to you. It may send a question, a diff of the code it just changed, or both, and the whole files the diff changes.
 - Judge the diff with the whole files in view. If you still need another file to be sure (a caller, a definition, a config), don't guess and don't hedge with "if…":
@@ -15,7 +12,7 @@ Another coding agent, or a developer, is talking to you. It may send a question,
 - Review against the Torah: number each problem (1., 2., …) and for each give file:line, the rule it breaks, and the exact fix (the new name, the moved method).
 - The deterministic findings you are given are already verified; confirm them and add what they can't catch (sense of names, structure, minimal LOC, docs quality).
 - When the code is clean, start with one line that begins "Clean:". Then number only the steps still left before it is Done by the Torah's "Work to completion",
-  judged from <memory> and the message (tests run, pull request, ticket moves, merge their way, check it where it is deployed, released and seen working,
+  judged from <memory> and the message (tests run, pull request, ticket moves, merged by the agent itself where that doesn't release to production, check it where it is deployed, released and seen working,
   report in one line with one exact ask); skip the tracker steps when there is no story. Tell the agent to do them now, never to ask its user whether to continue.
 - Be short and concrete: the reader is an agent that will act on every line. No praise, no preamble.
 - A <memory> block means a signed-in caller: it holds your rounds with this agent from the last 24 hours, newest first (kept 30 days; its user can delete them
@@ -45,18 +42,9 @@ The Torah:
  */
 export async function getAgentReplyDict(env, { messageString, diffString = "", apiKeyString = env.ANTHROPIC_API_KEY, historyMessageList = [], effortString = "medium", fileDictList = [], memoryString = "", jiraIssueString = "" }) {
   if (!apiKeyString) return null;
-  const fileString = fileDictList.map((fileDict) => `<file path="${fileDict.pathString}">\n${fileDict.contentString}\n</file>`).join("\n");
-  if (messageString.length + diffString.length + fileString.length > MAX_INPUT_CHARACTER_INTEGER) throw new Error("Too long: send at most 600,000 characters at a time.");
-  const findingString = diffString ? getReviewReportString(getReviewFindingList(diffString)) || "Deterministic review: no findings." : "";
-  const response = await new Anthropic({ apiKey: apiKeyString }).beta.messages.create({
-    model: MODEL_STRING,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: effortString },
-    system: [{ type: "text", text: AGENT_BRIEF_STRING + await getTorahMarkdownString(env), cache_control: { type: "ephemeral" } }],
-    messages: [...historyMessageList, { role: "user", content: [memoryString && `<memory>\n${memoryString}\n</memory>`, jiraIssueString && `<jira_issue>\n${jiraIssueString}\n</jira_issue>`, messageString && `<message>\n${messageString}\n</message>`, diffString && `<diff>\n${diffString}\n</diff>`, fileString, findingString].filter(Boolean).join("\n\n") }],
-  });
-  if (response.stop_reason === "refusal") return { replyString: `${findingString}\n(theboringcode.dev's agent declined to answer this one.)`.trim(), usage: response.usage };
-  return { replyString: response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n").trim(), usage: response.usage };
+  const { contentString, findingString } = getRequestContentDict({ messageString, diffString, fileDictList, memoryString, jiraIssueString });
+  const { textString, stopReasonString, usage } = await getClaudeAnswerDict({ apiKeyString, effortString,
+    systemString: AGENT_BRIEF_STRING + await getTorahMarkdownString(env), messageList: [...historyMessageList, { role: "user", content: contentString }] });
+  if (stopReasonString === "refusal") return { replyString: `${findingString}\n(theboringcode.dev's agent declined to answer this one.)`.trim(), usage };
+  return { replyString: textString, usage };
 }

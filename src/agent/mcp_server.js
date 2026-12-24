@@ -4,7 +4,9 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getPrincipleDictList, getSparqlResultJsonString, getTorahMarkdownString } from "./torah_source.js";
 import { getReviewFindingList, getReviewReportString } from "./torah_review.js";
-import { getAgentReplyDict } from "./torah_agent.js";
+import { getDecisionNode, getDecisionTreeList, getNextNode } from "../decisions/decision_walker.js";
+import { getDecidedReplyDict, isGraphWalkOn } from "../decisions/graph_agent.js";
+import { getTorahStore } from "../sparql/sparql_endpoint.js";
 import { isTrialOverAfterUsage, TRIAL_OVER_NOTE_STRING } from "../account/free_trial.js";
 import { addInteractionDataPoint } from "./agent_analytics.js";
 import { getReviewOutcomeDict } from "./review_outcome.js";
@@ -19,7 +21,7 @@ const FREE_FALLBACK_NOTE_STRING = "(free-fallback mode: deterministic review onl
 // Clients drop a remote tool call after minutes of silence (Claude Code: 5); progress notifications keep it alive while Claude works.
 const PROGRESS_INTERVAL_MILLISECOND_INTEGER = 20000;
 // Ends the instructions and every clean fallback review, so agents carry a clean change on to released and seen working.
-const WORK_TO_COMPLETION_STRING = "A clean review is not done: finish the story as the Torah's \"Work to completion\" says (pull request, ticket moves, merge their way, check it where it is deployed) until it is released and seen working, then report in one line with one exact ask. Never ask \"should I continue?\" or \"want me to…?\".";
+const WORK_TO_COMPLETION_STRING = "A clean review is not done, and neither is an open pull request. Always strive for completion: finish the story as the Torah's \"Work to completion\" says (pull request, ticket moves, merge it yourself where that doesn't release to production, check it where it is deployed) until it is released and seen working, then report in one line with one exact ask. Never ask \"should I continue?\" or \"want me to…?\".";
 const FILE_LIST_SCHEMA = z.array(z.object({ pathString: z.string().max(1000).regex(/^[^"<>]+$/), contentString: z.string().max(1000000) })).max(100).optional()
   .describe("The whole current content of every file the diff changes, and any other file the review asked for");
 const UNCONNECTED_MESSAGE_STRING = `The pull request could not be read (private, missing, or rate-limited). Paste the \`diff\` and \`files\` instead, or sign in and connect GitHub on ${SITE_URL_STRING}/account to review private repositories.`;
@@ -81,6 +83,15 @@ function getTorahMcpServer(env, callerDict) {
     inputSchema: z.object({ query: z.string().describe("A SPARQL SELECT or ASK query") }),
     annotations: { title: "Query the Torah graph", readOnlyHint: true, openWorldHint: false },
   }, getCountedToolHandler(env, callerDict, "query_the_torah", async ({ query }) => getTextResult(await getSparqlResultJsonString(env, query))));
+  mcpServer.registerTool("walk_the_graph", {
+    title: "Walk the decision graph",
+    description: "Walks the decision trees behind theboringcode.dev's reviews and answers, one step per call, and returns JSON. Without arguments: the trees. With `decision`: its question and answers, or the rule a leaf holds. With `decision` and `answer`: the next decision or leaf.",
+    inputSchema: z.object({ decision: z.string().max(100).optional().describe("A decision's id, e.g. \"are_names_added\"; a tree gives its first one"), answer: z.string().max(100).optional().describe("One of the decision's answer keys, e.g. \"yes\"") }),
+    annotations: { title: "Walk the decision graph", readOnlyHint: true, openWorldHint: false },
+  }, getCountedToolHandler(env, callerDict, "walk_the_graph", async ({ decision, answer }) => {
+    const torahStore = await getTorahStore(env);
+    return getTextResult(JSON.stringify(!decision ? getDecisionTreeList(torahStore) : answer === undefined ? getDecisionNode(torahStore, decision) : getNextNode(torahStore, decision, answer), null, 2));
+  }));
   mcpServer.registerTool("review_code_changes", {
     title: "Review code changes",
     description: "Reviews your code changes against the Torah (naming, docs on public only, public before private) and lists what to fix, with line numbers. "
@@ -123,7 +134,7 @@ function getProjectString(pullRequestUrlString, projectString) {
 
 async function getAnswerString(env, callerDict, ctx, { toolString, messageString, diffString, fileDictList = [], pullRequestUrlString, projectString, issueKeyString, effortString, fallbackString }) {
   const startMillisecondInteger = Date.now();
-  const addDataPoint = (outcomeString, usage) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, startMillisecondInteger, sessionDict: callerDict.sessionDict });
+  const addDataPoint = (outcomeString, usage, coverageString = getNoDecisionCoverageString(env)) => addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString, usage, coverageString, startMillisecondInteger, sessionDict: callerDict.sessionDict });
   const isAllowed = !env.AGENT_RATE_LIMITER || (await env.AGENT_RATE_LIMITER.limit({ key: callerDict.rateKeyString })).success;
   if (!isAllowed || !callerDict.apiKeyString) {
     addDataPoint(isAllowed ? "fallback_no_key" : "fallback_rate_limited");
@@ -134,8 +145,9 @@ async function getAnswerString(env, callerDict, ctx, { toolString, messageString
     ? await getJiraIssueString(env, callerDict.memoryUserIdInteger, issueKeyString) || `(${issueKeyString} could not be read: connect Jira on ${SITE_URL_STRING}/account, or the story is not on a connected site)` : "";
   const progressIntervalId = setInterval(() => sendProgress(ctx), PROGRESS_INTERVAL_MILLISECOND_INTEGER);
   try {
-    const replyDict = await getAgentReplyDict(env, { messageString, diffString, apiKeyString: callerDict.apiKeyString, effortString, fileDictList, memoryString, jiraIssueString }).catch(() => null);
-    addDataPoint(replyDict?.replyString ? "agent" : "fallback_error", replyDict?.usage);
+    const replyDict = await getDecidedReplyDict(env, toolString, { messageString, diffString, apiKeyString: callerDict.apiKeyString, effortString, fileDictList, memoryString, jiraIssueString },
+      { userIdInteger: callerDict.memoryUserIdInteger, sessionDict: callerDict.sessionDict }).catch(() => null);
+    addDataPoint(replyDict?.replyString ? "agent" : "fallback_error", replyDict?.usage, replyDict?.coverageString);
     if (!replyDict?.replyString) return rememberAndGetAnswerString(`${fallbackString}\n${callerDict.fallbackNoteString}`);
     const isTrialOver = callerDict.trialUserIdInteger && await isTrialOverAfterUsage(env, callerDict.trialUserIdInteger, replyDict.usage);
     return rememberAndGetAnswerString(isTrialOver ? `${replyDict.replyString}\n\n${TRIAL_OVER_NOTE_STRING}` : replyDict.replyString);
@@ -153,9 +165,13 @@ function getCountedToolHandler(env, callerDict, toolString, toolHandler) {
   return async (argumentDict, ctx) => {
     const startMillisecondInteger = Date.now();
     const result = await toolHandler(argumentDict, ctx);
-    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", startMillisecondInteger, sessionDict: callerDict.sessionDict });
+    addInteractionDataPoint(env, { surfaceString: "mcp", toolString, callerString: callerDict.callerString, outcomeString: "tool", coverageString: getNoDecisionCoverageString(env), startMillisecondInteger, sessionDict: callerDict.sessionDict });
     return result;
   };
+}
+
+function getNoDecisionCoverageString(env) {
+  return isGraphWalkOn(env) ? "no_decision" : "";
 }
 
 function sendProgress(ctx) {

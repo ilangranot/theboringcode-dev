@@ -2,12 +2,14 @@
 // theboringcode.dev's agent on that key, and see their usage. Sessions are an HttpOnly cookie; state-changing calls must come from our own origin.
 import Anthropic from "@anthropic-ai/sdk";
 import { getDecryptedKeyString, getEncryptedKeyString, getNewSessionTokenString, getPasswordHashDict, getTokenHashString, isPasswordMatching } from "./account_crypto.js";
-import { getAgentReplyDict } from "../agent/torah_agent.js";
 import { addInteractionDataPoint } from "../agent/agent_analytics.js";
 import { getTrialApiKeyString, getTrialLeftMicrodollarInteger, isTrialOverAfterUsage } from "./free_trial.js";
 import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js";
 import { deleteMemoryByUserId, getSignedInMemoryString } from "../agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
+import { deleteDecisionGapsByUserId } from "../decisions/decision_gap.js";
+import { getDecisionResultDict } from "../decisions/decision_results.js";
+import { getDecidedReplyDict } from "../decisions/graph_agent.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
@@ -20,6 +22,7 @@ const NEXT_COOKIE_STRING = "tbc_next";
 const GOOGLE_CALLBACK_PATH_STRING = "/api/auth/google/callback";
 const SESSION_DAY_INTEGER = 30;
 const USERNAME_REGEX = /^[a-z0-9_-]{3,32}$/;
+const DECISION_DAY_LIST = [7, 30, 90];
 const MIN_PASSWORD_LENGTH_INTEGER = 15; // NIST SP 800-63B rev 4, password-only accounts
 const SCHEMA_STATEMENT_LIST = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, anthropic_key_ciphertext TEXT, anthropic_key_hint TEXT, created_at TEXT NOT NULL)",
@@ -47,6 +50,7 @@ const ROUTE_HANDLER_DICT = {
   "PUT /api/anthropic-key": putAnthropicKeyResponse,
   "DELETE /api/anthropic-key": deleteAnthropicKeyResponse,
   "DELETE /api/memory": deleteMemoryResponse,
+  "GET /api/decisions": getDecisionsResponse,
   "POST /api/chat": postChatResponse,
   "DELETE /api/account": deleteAccountResponse,
   "GET /api/auth/providers": getProvidersResponse,
@@ -59,7 +63,7 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN and ASSETS
+ * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
@@ -167,7 +171,23 @@ async function deleteMemoryResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
+  await deleteDecisionGapsByUserId(env, userRow.id);
   return new Response(null, { status: 204 });
+}
+
+async function getDecisionsResponse(request, env) {
+  const userRow = await getSessionUserRow(request, env);
+  if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
+  const queryParams = new URL(request.url).searchParams;
+  const dayInteger = Number(queryParams.get("days") ?? 30);
+  if (!DECISION_DAY_LIST.includes(dayInteger)) return getJsonResponse({ errorString: `days: ${DECISION_DAY_LIST.join(", ")}.` }, 400);
+  const isOwner = String(userRow.id) === env.OWNER_USER_ID;
+  const isEveryone = queryParams.get("scope") === "everyone";
+  if (isEveryone && !isOwner) return getJsonResponse({ errorString: "Only the owner sees everyone's calls." }, 403);
+  const windowStartString = new Date(Date.now() - dayInteger * 86400000).toISOString();
+  // The log outlives a deleted account and D1 can give its id to a new one, so a user sees nothing from before they signed up.
+  const startString = isEveryone || windowStartString > userRow.created_at ? windowStartString : userRow.created_at;
+  return getJsonResponse({ ...await getDecisionResultDict(env, { userIdInteger: isEveryone ? null : userRow.id, startString, isNotrackIncluded: !isEveryone || queryParams.get("tests") === "1" }), isOwner });
 }
 
 async function postChatResponse(request, env, sessionDict) {
@@ -183,8 +203,9 @@ async function postChatResponse(request, env, sessionDict) {
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
-    const { replyString, usage } = await getAgentReplyDict(env, { messageString: lastMessage.content, apiKeyString, historyMessageList, memoryString: await getSignedInMemoryString(env, userRow.id) });
-    addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage });
+    const { replyString, usage, coverageString } = await getDecidedReplyDict(env, "talk_to_theboringcode",
+      { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(env, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
+    addInteractionDataPoint(env, { ...interactionDict, outcomeString: "agent", usage, coverageString });
     const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
     return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
   } catch (error) {
@@ -197,6 +218,7 @@ async function deleteAccountResponse(request, env) {
   const userRow = await getSessionUserRow(request, env);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
   await deleteMemoryByUserId(env, userRow.id);
+  await deleteDecisionGapsByUserId(env, userRow.id);
   await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }

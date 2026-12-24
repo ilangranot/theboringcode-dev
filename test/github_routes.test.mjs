@@ -7,7 +7,7 @@ import { getDecryptedKeyString, getEncryptedKeyString } from "../src/account/acc
 import { getUserAccessTokenString } from "../src/account/github_app.js";
 import { getPullRequestDict } from "../src/agent/github_pull_request.js";
 // The agent (and its graph, which needs the built site) is not used here.
-mock.module("../src/agent/torah_agent.js", { namedExports: { CONTEXT_WINDOW_TOKEN_INTEGER: 1000000, getAgentReplyDict: async () => ({ replyString: "", usage: {} }) } });
+mock.module("../src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 
 // Workers has this; Node does not.

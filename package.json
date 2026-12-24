@@ -11,13 +11,16 @@
     "logos": "python3 brand/make_logos.py",
     "build": "node scripts/build.mjs",
     "eval": "python3 evals/agent_learns/run_eval.py",
+    "eval:graph": "node --experimental-test-module-mocks evals/graph_walk/run_eval.mjs",
+    "eval:questions": "node --experimental-test-module-mocks evals/graph_walk/run_question_eval.mjs",
     "gif:getting-started": "node scripts/getting_started_gif/make_gif.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "AGPL-3.0-only",
+  "license": "BUSL-1.1",
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.5.0",
+    "@tabler/core": "^1.8.5",
     "gifenc": "^1.0.3",
     "pngjs": "^7.0.0",
     "puppeteer-core": "^26.3.0",
