@@ -1,15 +1,18 @@
-// The /decisions dashboard: draws what /api/decisions returns with Tabler's CSS. Picking a call shows its walks on the graph; the graph can also be walked by hand.
-import { getAnswerCountDict, getDayCountList, getLeafCountList, getWalkList } from "./decision_stats.mjs";
+// The /decisions dashboard: the prompts TBC got, by session, and the path each one took on the decision graph (public/decision_graph.mjs).
+import { DecisionGraph } from "./decision_graph.mjs";
+import { getSessionList, getStepCountDict, getStepKeyList, getWalkList } from "./decision_stats.mjs";
 
-const TOOL_LABEL_DICT = { review_code_changes: "Review", talk_to_theboringcode: "Question", chat: "Chat" };
-const MAX_LEAF_BAR_INTEGER = 7;
+const TOOL_LABEL_DICT = { review_code_changes: "Review", talk_to_theboringcode: "Question", chat: "Chat", review_hook: "Review (hook or CI)" };
 const filterForm = document.getElementById("filters");
 let resultDict;
-let selectedCallRow;
-let selectedWalkDict;
+let decisionGraph;
+let pickedCallRowList = [];
 
 filterForm.addEventListener("change", showDashboard);
-document.getElementById("tree-select").addEventListener("change", ({ target }) => showPath({ treeIdString: target.value, stepList: [] }));
+document.getElementById("show-whole").addEventListener("click", () => decisionGraph.showWhole());
+document.getElementById("show-picked").addEventListener("click", () => decisionGraph.showPicked());
+document.getElementById("zoom-in").addEventListener("click", () => decisionGraph.setZoom(true));
+document.getElementById("zoom-out").addEventListener("click", () => decisionGraph.setZoom(false));
 showDashboard();
 
 async function showDashboard() {
@@ -20,15 +23,14 @@ async function showDashboard() {
   resultDict = await response.json();
   filterForm.hidden = false;
   filterForm.scope.hidden = !resultDict.isOwner;
-  if (!resultDict.callRowList.length) return showNotice(["No decisions here yet. Send a change to review_code_changes, or ask TBC something, and it shows up here."]);
+  if (!resultDict.callRowList.length) return showNotice(["No prompts here yet. Send a change to review_code_changes, or ask TBC something, and it shows up here."]);
   document.getElementById("notice").hidden = true;
   document.getElementById("dashboard").hidden = false;
   showNumbers();
-  showDays();
-  showLeafBars();
   showGaps();
-  document.getElementById("tree-select").replaceChildren(...resultDict.treeDictList.map(({ idString, labelString }) => new Option(labelString, idString)));
-  showCall(resultDict.callRowList[0]);
+  decisionGraph ??= new DecisionGraph(document.getElementById("graph"), resultDict, showGraphTooltip);
+  showSessions();
+  showPickedCalls([resultDict.callRowList[0]]);
 }
 
 function showNotice(nodeList) {
@@ -38,61 +40,21 @@ function showNotice(nodeList) {
 }
 
 function getSignInNodeList() {
-  return [getElement("p", "", "Sign in to see what TBC decided on your calls."), Object.assign(getElement("a", "btn btn-primary", "Sign in"), { href: "/account" })];
+  return [getElement("p", "", "Sign in to see what TBC decided on your prompts."), Object.assign(getElement("a", "btn btn-primary", "Sign in"), { href: "/account" })];
 }
 
 function showNumbers() {
   const { callRowList, maxCallInteger, gapRowList } = resultDict;
   const reviewRowList = callRowList.filter(({ isCleanInteger }) => isCleanInteger !== null);
-  const coveredInteger = callRowList.filter(({ coverageString }) => coverageString === "covered").length;
+  const coveredInteger = callRowList.filter(({ coverageString }) => coverageString !== "gap").length;
   const cleanInteger = reviewRowList.filter(({ isCleanInteger }) => isCleanInteger).length;
   setText("call-count", callRowList.length.toLocaleString());
   setText("call-detail", callRowList.length === maxCallInteger ? `the newest ${maxCallInteger} only` : `in ${filterForm.days.value} days`);
   setText("covered-share", getShareString(coveredInteger, callRowList.length));
-  setText("covered-detail", `${coveredInteger} of ${callRowList.length} calls`);
+  setText("covered-detail", `${coveredInteger} of ${callRowList.length} prompts`);
   setText("clean-share", getShareString(cleanInteger, reviewRowList.length));
   setText("clean-detail", `${cleanInteger} of ${reviewRowList.length} reviews`);
   setText("gap-count", String(gapRowList.length));
-}
-
-function showDays() {
-  const dayCountList = getDayCountList(resultDict.callRowList, Number(filterForm.days.value));
-  const maxInteger = Math.max(...dayCountList.map(({ coveredInteger, gapInteger }) => coveredInteger + gapInteger), 1);
-  const maxLineElement = getElement("div", "max-line");
-  maxLineElement.append(getElement("span", "", String(maxInteger)));
-  const lastIndexInteger = dayCountList.length - 1;
-  document.getElementById("day-chart").replaceChildren(maxLineElement, ...dayCountList.map(({ dayString, coveredInteger, gapInteger }, indexInteger) => {
-    const barElement = getElement("div", "day-bar");
-    [["gap-mark", gapInteger], ["covered", coveredInteger]].filter(([, countInteger]) => countInteger).forEach(([classString, countInteger]) => {
-      const partElement = getElement("i", classString);
-      partElement.style.height = `${countInteger / maxInteger * 100}%`;
-      barElement.append(partElement);
-    });
-    if ([0, Math.floor(lastIndexInteger / 2), lastIndexInteger].includes(indexInteger)) {
-      const labelElement = getElement("span", "", getDayLabelString(dayString));
-      if (indexInteger === 0) labelElement.style.left = 0;
-      if (indexInteger === lastIndexInteger) labelElement.style.right = 0;
-      barElement.append(labelElement);
-    }
-    addTooltip(barElement, `${getDayLabelString(dayString)}\n${coveredInteger} on the graph\n${gapInteger} with something missing`);
-    return barElement;
-  }));
-  document.getElementById("day-rows").replaceChildren(...dayCountList.filter(({ coveredInteger, gapInteger }) => coveredInteger + gapInteger).reverse()
-    .map(({ dayString, coveredInteger, gapInteger }) => getRowElement([dayString, coveredInteger, gapInteger])));
-}
-
-function showLeafBars() {
-  const leafCountList = getLeafCountList(resultDict.callRowList).slice(0, MAX_LEAF_BAR_INTEGER);
-  document.getElementById("leaf-bars").replaceChildren(...leafCountList.map(({ leafIdString, callInteger }) => {
-    const barElement = getElement("div", "leaf-bar");
-    const labelElement = getElement("div", "d-flex justify-content-between mb-1");
-    labelElement.append(getElement("span", "", getNodeDict(leafIdString).labelString), getElement("span", "text-secondary", String(callInteger)));
-    const fillElement = getElement("div", "bar");
-    fillElement.style.width = `${callInteger / leafCountList[0].callInteger * 100}%`;
-    barElement.append(labelElement, fillElement);
-    addTooltip(barElement, `${callInteger} calls ended here`);
-    return barElement;
-  }), ...(leafCountList.length ? [] : [getElement("p", "text-secondary", "No rule came up yet.")]));
 }
 
 function showGaps() {
@@ -101,92 +63,109 @@ function showGaps() {
     ...(gapRowList.length ? [] : [getRowElement(["None: the graph had a rule for everything."])]));
 }
 
-function showCall(callRow) {
-  selectedCallRow = callRow;
-  const walkList = getWalkList(callRow.decisionPathString);
-  showCallList();
-  if (walkList.length) showPath(walkList.find(({ isPass }) => !isPass) ?? walkList[0]);
-  else showPath({ treeIdString: resultDict.treeDictList[0].idString, stepList: [] });
+function showSessions() {
+  document.getElementById("session-list").replaceChildren(...getSessionList(resultDict.callRowList).map((sessionDict, indexInteger) => getSessionElement(sessionDict, indexInteger === 0)));
 }
 
-function showCallList() {
-  document.getElementById("call-list").replaceChildren(...resultDict.callRowList.map((callRow) => {
-    const itemElement = getElement("button", `list-group-item list-group-item-action${callRow === selectedCallRow ? " active" : ""}`);
-    const topElement = getElement("div", "d-flex justify-content-between");
-    topElement.append(getElement("strong", "", TOOL_LABEL_DICT[callRow.toolString] ?? callRow.toolString), getElement("span", "text-secondary", getTimeString(callRow.createdAtString)));
-    const detailElement = getElement("div", "text-secondary");
-    detailElement.append(getElement("i", `swatch ${callRow.coverageString === "covered" ? "covered" : "gap-mark"}`), getCallDetailString(callRow));
-    itemElement.append(topElement, detailElement);
-    itemElement.addEventListener("click", () => {
-      const listElement = document.getElementById("call-list");
-      const scrollTopNumber = listElement.scrollTop;
-      showCall(callRow);
-      listElement.scrollTop = scrollTopNumber;
-    });
-    return itemElement;
-  }));
+function getSessionElement({ visitorKeyString, clientNameString, callRowList }, isOpen) {
+  const sessionElement = Object.assign(getElement("details", "session"), { open: isOpen });
+  const summaryElement = getElement("summary");
+  summaryElement.append(getElement("strong", "", [getVisitorLabelString(visitorKeyString), clientNameString].filter(Boolean).join(" · ")),
+    getElement("div", "text-secondary", `${getTimeString(callRowList.at(-1).createdAtString)} · ${callRowList.length} ${callRowList.length === 1 ? "prompt" : "prompts"}`));
+  sessionElement.append(summaryElement);
+  if (callRowList.length > 1) sessionElement.append(getPromptButton("The whole session", `${callRowList.length} paths together`, callRowList));
+  sessionElement.append(...callRowList.map((callRow) => getPromptButton(getPromptLabelString(callRow), getCallDetailString(callRow), [callRow])));
+  return sessionElement;
 }
 
-function getCallDetailString({ toolString, isCleanInteger, findingCountInteger, coverageString, decisionPathString, durationMillisecondInteger }) {
-  const leafIdList = getWalkList(decisionPathString).map(({ leafIdString }) => leafIdString);
-  const resultString = toolString === "review_code_changes" ? (isCleanInteger ? "clean" : findingCountInteger ? `${findingCountInteger} to fix` : "asked for more") : leafIdList.map((leafIdString) => getNodeDict(leafIdString).labelString).join(", ");
-  return [resultString, coverageString === "gap" && "something missing", `${(durationMillisecondInteger / 1000).toFixed(1)} s`].filter(Boolean).join(" · ");
-}
-
-function showPath(walkDict) {
-  selectedWalkDict = walkDict;
-  document.getElementById("tree-select").value = walkDict.treeIdString;
-  showWalkButtons();
-  const { startIdString } = resultDict.treeDictList.find(({ idString }) => idString === walkDict.treeIdString) ?? {};
-  const answerCountDict = getAnswerCountDict(resultDict.callRowList, walkDict.treeIdString);
-  const columnElementList = [];
-  let nodeDict = getNodeDict(startIdString);
-  walkDict.stepList.forEach(({ decisionIdString, answerKeyString }, indexInteger) => {
-    // A path saved before the graph changed may no longer be on it.
-    if (nodeDict.idString !== decisionIdString) return;
-    columnElementList.push(getDecisionElement(nodeDict, answerKeyString, walkDict.stepList.slice(0, indexInteger), answerCountDict));
-    nodeDict = getNodeDict(nodeDict.answerDictList.find(({ keyString }) => keyString === answerKeyString)?.nextIdString);
+function getPromptButton(promptString, detailString, callRowList) {
+  const promptButton = getElement("button", "prompt");
+  promptButton.dataset.callIds = getCallIdsString(callRowList);
+  promptButton.append(getElement("span", "prompt-text", promptString), getElement("span", "text-secondary", detailString));
+  promptButton.addEventListener("click", () => {
+    showPickedCalls(callRowList);
+    decisionGraph.showPicked();
   });
-  columnElementList.push(nodeDict.questionString ? getDecisionElement(nodeDict, "", walkDict.stepList, answerCountDict) : getLeafElement(nodeDict));
-  const pathElement = document.getElementById("path-columns");
-  pathElement.replaceChildren(...columnElementList);
-  pathElement.scrollTo({ left: pathElement.scrollWidth });
+  return promptButton;
 }
 
-function showWalkButtons() {
-  const walkList = getWalkList(selectedCallRow.decisionPathString);
-  const isWalkSelected = (walkDict) => JSON.stringify([walkDict.treeIdString, walkDict.stepList]) === JSON.stringify([selectedWalkDict.treeIdString, selectedWalkDict.stepList]);
-  document.getElementById("walk-list").replaceChildren(...walkList.map((walkDict) => {
-    const treeLabelString = resultDict.treeDictList.find(({ idString }) => idString === walkDict.treeIdString)?.labelString ?? walkDict.treeIdString;
-    const buttonElement = getElement("button", `btn btn-sm me-1 mb-1 ${isWalkSelected(walkDict) ? "btn-primary" : walkDict.isPass ? "btn-ghost-secondary" : ""}`, walkDict.isPass ? `✓ ${treeLabelString}` : `${treeLabelString} → ${getNodeDict(walkDict.leafIdString).labelString}`);
-    buttonElement.addEventListener("click", () => showPath(walkDict));
-    return buttonElement;
-  }), ...(walkList.length ? [] : [getElement("span", "text-secondary", "This call was answered from the whole Torah, so it has no path. The graph is here to explore.")]));
+function showPickedCalls(callRowList) {
+  pickedCallRowList = callRowList;
+  document.querySelectorAll(".prompt").forEach((promptButton) => {
+    const isPicked = promptButton.dataset.callIds === getCallIdsString(callRowList);
+    promptButton.classList.toggle("active", isPicked);
+    promptButton.setAttribute("aria-pressed", isPicked);
+  });
+  const walkList = getPickedWalkList();
+  decisionGraph.setWalks(getStepCountDict(resultDict.callRowList), walkList.map((walkDict) => ({ stepKeyList: getStepKeyList(walkDict), isPass: walkDict.isPass })));
+  document.getElementById("picked").replaceChildren(...callRowList.flatMap(getPickedNodeList));
 }
 
-function getDecisionElement({ idString, questionString, answerDictList }, activeKeyString, earlierStepList, answerCountDict) {
-  const columnElement = getElement("div", "path-column");
-  columnElement.append(getElement("p", "fw-bold pe-3", questionString), ...answerDictList.map(({ keyString, labelString }) => {
-    const answerElement = getElement("button", `answer${keyString === activeKeyString ? " active" : ""}`);
-    answerElement.setAttribute("aria-pressed", keyString === activeKeyString);
-    answerElement.append(getElement("span", "", labelString), getElement("span", "text-secondary", String(answerCountDict[`${idString}=${keyString}`] ?? "")));
-    answerElement.addEventListener("click", () => showPath({ treeIdString: selectedWalkDict.treeIdString, stepList: [...earlierStepList, { decisionIdString: idString, answerKeyString: keyString }] }));
-    return answerElement;
-  }));
-  return columnElement;
+function getPickedWalkList() {
+  return pickedCallRowList.flatMap(({ decisionPathString }) => getWalkList(decisionPathString));
 }
 
-function getLeafElement({ labelString, textString = "", fileNameString }) {
-  const columnElement = getElement("div", "path-column");
-  const leafElement = getElement("div", "leaf");
-  leafElement.append(getElement("div", "fw-bold mb-2", labelString), getElement("div", "text-secondary", textString));
-  if (fileNameString) leafElement.append(Object.assign(getElement("a", "d-block mt-2", "Read the rule"), { href: `/the_torah/${fileNameString}` }));
-  columnElement.append(leafElement);
-  return columnElement;
+function getPickedNodeList(callRow) {
+  const walkList = getWalkList(callRow.decisionPathString);
+  const passTreeLabelList = walkList.filter(({ isPass }) => isPass).map(({ treeIdString }) => getTreeLabelString(treeIdString));
+  return [getElement("div", "text-secondary mb-1", `${getTimeString(callRow.createdAtString)} · ${getCallDetailString(callRow)}`), getElement("p", "picked-prompt", getPromptLabelString(callRow)),
+    ...walkList.filter(({ isPass }) => !isPass).map(getWalkElement),
+    ...(passTreeLabelList.length ? [getElement("p", "text-secondary", `Nothing to fix in: ${passTreeLabelList.join(", ")}.`)] : []),
+    ...(walkList.length ? [] : [getElement("p", "text-secondary", getNoPathString(callRow))])];
+}
+
+function getWalkElement({ treeIdString, stepList, leafIdString }) {
+  const walkElement = getElement("div", "walk");
+  const { labelString, textString = "", fileNameString } = getNodeDict(leafIdString);
+  walkElement.append(getElement("strong", "", getTreeLabelString(treeIdString)), ...stepList.flatMap((stepDict) => [getElement("span", "arrow", "→"), getElement("span", "", getAnswerLabelString(stepDict))]),
+    getElement("span", "arrow", "→"), fileNameString ? Object.assign(getElement("a", "", labelString), { href: `/the_torah/${fileNameString}` }) : getElement("strong", "", labelString), getElement("div", "text-secondary", textString));
+  return walkElement;
+}
+
+function getNoPathString({ coverageString }) {
+  return coverageString === "rules" ? "Only the rule checker looked at this one (no AI), and it found nothing to fix, so it took no path." : "No path through the graph held up, so TBC gave no answer of its own.";
+}
+
+function getPromptLabelString({ promptString, createdAtString }) {
+  if (promptString) return promptString;
+  return new Date(createdAtString) < Date.now() - 30 * 86400000 ? "(prompt deleted after 30 days)" : "(prompt not kept)";
+}
+
+function getCallDetailString({ toolString, isCleanInteger, findingCountInteger, coverageString, durationMillisecondInteger }) {
+  const outcomeString = isCleanInteger === null ? "" : isCleanInteger ? "clean" : findingCountInteger ? `${findingCountInteger} to fix` : "asked for more";
+  return [TOOL_LABEL_DICT[toolString] ?? toolString, outcomeString, coverageString === "gap" && "something missing", `${(durationMillisecondInteger / 1000).toFixed(1)} s`].filter(Boolean).join(" · ");
+}
+
+function getVisitorLabelString(visitorKeyString) {
+  const [kindString, idString] = visitorKeyString.split(":");
+  if (kindString === "user") return filterForm.scope.value === "everyone" ? `Account ${idString}` : "You";
+  return idString ? `Visitor ${idString.slice(0, 6)}` : "Unknown visitor";
+}
+
+function getAnswerLabelString({ decisionIdString, answerKeyString }) {
+  return getNodeDict(decisionIdString).answerDictList?.find(({ keyString }) => keyString === answerKeyString)?.labelString ?? answerKeyString;
+}
+
+function getTreeLabelString(treeIdString) {
+  return resultDict.treeDictList.find(({ idString }) => idString === treeIdString)?.labelString ?? treeIdString;
 }
 
 function getNodeDict(nodeIdString) {
-  return resultDict.nodeDictList.find(({ idString }) => idString === nodeIdString) ?? { idString: nodeIdString, labelString: nodeIdString ?? "No longer in the graph" };
+  return resultDict.nodeDictList.find(({ idString }) => idString === nodeIdString) ?? { idString: nodeIdString, labelString: nodeIdString };
+}
+
+function getCallIdsString(callRowList) {
+  return callRowList.map(({ idInteger }) => idInteger).join(",");
+}
+
+function showGraphTooltip(textString, pointDict) {
+  const tooltipElement = document.getElementById("tooltip");
+  tooltipElement.hidden = !textString;
+  if (!textString) return;
+  const { left, top } = document.getElementById("graph").getBoundingClientRect();
+  tooltipElement.textContent = textString;
+  tooltipElement.style.left = `${Math.min(left + pointDict.x + 14, window.innerWidth - tooltipElement.offsetWidth - 8)}px`;
+  tooltipElement.style.top = `${top + pointDict.y + 14}px`;
 }
 
 function getRowElement(cellValueList) {
@@ -199,27 +178,12 @@ function getElement(tagString, classString = "", textString = "") {
   return Object.assign(document.createElement(tagString), { className: classString, textContent: textString, ...(tagString === "button" && { type: "button" }) });
 }
 
-function addTooltip(hoverElement, textString) {
-  const tooltipElement = document.getElementById("tooltip");
-  hoverElement.addEventListener("pointermove", ({ clientX, clientY }) => {
-    tooltipElement.textContent = textString;
-    tooltipElement.hidden = false;
-    tooltipElement.style.left = `${Math.min(clientX + 12, window.innerWidth - tooltipElement.offsetWidth - 8)}px`;
-    tooltipElement.style.top = `${clientY + 12}px`;
-  });
-  hoverElement.addEventListener("pointerleave", () => { tooltipElement.hidden = true; });
-}
-
 function setText(idString, textString) {
   document.getElementById(idString).textContent = textString;
 }
 
 function getShareString(partInteger, wholeInteger) {
   return wholeInteger ? `${Math.round(partInteger / wholeInteger * 100)}%` : "–";
-}
-
-function getDayLabelString(dayString) {
-  return new Date(`${dayString}T00:00:00Z`).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function getTimeString(isoString) {

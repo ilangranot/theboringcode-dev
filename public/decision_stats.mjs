@@ -1,5 +1,7 @@
 // The numbers behind /decisions, computed from the calls /api/decisions returns. No DOM, so they can be tested.
 const PASS_LEAF_ID_STRING = "nothing_to_fix";
+// The same gap as the visitor_session view in src/session_log/session_log.js.
+const SESSION_GAP_MILLISECOND_INTEGER = 30 * 60000;
 
 /**
  * Splits a saved path into its walks.
@@ -18,52 +20,47 @@ export function getWalkList(decisionPathString) {
 }
 
 /**
- * Counts the calls of each day, days without calls included.
+ * Groups calls into sessions: one visitor's calls from one client, each at most 30 minutes after the one before.
  *
- * @param {Array<{createdAtString: string, coverageString: string}>} callRowList the calls
- * @param {number} dayInteger how many days, today included
- * @param {Date} [nowDate] the last day
- * @returns {Array<{dayString: string, coveredInteger: number, gapInteger: number}>} oldest first, by UTC day
+ * @param {Array<{createdAtString: string, visitorKeyString: string, clientNameString: string}>} callRowList the calls, newest first
+ * @returns {Array<{visitorKeyString: string, clientNameString: string, callRowList: object[]}>} the sessions, the one with the newest call first; its calls newest first
  */
-export function getDayCountList(callRowList, dayInteger, nowDate = new Date()) {
-  const dayCountByDayDict = {};
-  for (let agoInteger = dayInteger - 1; agoInteger >= 0; agoInteger--) {
-    const dayString = new Date(nowDate.getTime() - agoInteger * 86400000).toISOString().slice(0, 10);
-    dayCountByDayDict[dayString] = { dayString, coveredInteger: 0, gapInteger: 0 };
-  }
-  callRowList.forEach(({ createdAtString, coverageString }) => {
-    const dayCountDict = dayCountByDayDict[createdAtString.slice(0, 10)];
-    if (dayCountDict) dayCountDict[coverageString === "covered" ? "coveredInteger" : "gapInteger"]++;
+export function getSessionList(callRowList) {
+  const sessionList = [];
+  const openSessionByVisitorDict = {};
+  callRowList.forEach((callRow) => {
+    const { visitorKeyString, clientNameString } = callRow;
+    const openKeyString = `${visitorKeyString} ${clientNameString}`;
+    const openSessionDict = openSessionByVisitorDict[openKeyString];
+    if (openSessionDict && new Date(openSessionDict.callRowList.at(-1).createdAtString) - new Date(callRow.createdAtString) <= SESSION_GAP_MILLISECOND_INTEGER) {
+      openSessionDict.callRowList.push(callRow);
+      return;
+    }
+    openSessionByVisitorDict[openKeyString] = { visitorKeyString, clientNameString, callRowList: [callRow] };
+    sessionList.push(openSessionByVisitorDict[openKeyString]);
   });
-  return Object.values(dayCountByDayDict);
+  return sessionList;
 }
 
 /**
- * Counts how many calls ended at each rule or action, most first; walks with nothing to fix don't count.
+ * Counts how many walks took each step of the graph.
  *
  * @param {Array<{decisionPathString: string}>} callRowList the calls
- * @returns {Array<{leafIdString: string, callInteger: number}>} every leaf reached
+ * @returns {Object<string, number>} the walks by step: "decision=answer", or a tree's id for its first step
  */
-export function getLeafCountList(callRowList) {
-  const callCountByLeafDict = {};
-  callRowList.forEach(({ decisionPathString }) => new Set(getWalkList(decisionPathString).filter(({ isPass }) => !isPass).map(({ leafIdString }) => leafIdString))
-    .forEach((leafIdString) => { callCountByLeafDict[leafIdString] = (callCountByLeafDict[leafIdString] ?? 0) + 1; }));
-  return Object.entries(callCountByLeafDict).map(([leafIdString, callInteger]) => ({ leafIdString, callInteger })).sort((firstLeafCountDict, secondLeafCountDict) => secondLeafCountDict.callInteger - firstLeafCountDict.callInteger);
+export function getStepCountDict(callRowList) {
+  const walkCountByStepDict = {};
+  callRowList.flatMap(({ decisionPathString }) => getWalkList(decisionPathString)).flatMap(getStepKeyList)
+    .forEach((stepKeyString) => { walkCountByStepDict[stepKeyString] = (walkCountByStepDict[stepKeyString] ?? 0) + 1; });
+  return walkCountByStepDict;
 }
 
 /**
- * Counts how many walks took each answer of a tree.
+ * Gets the steps of a walk as the keys getStepCountDict counts by.
  *
- * @param {Array<{decisionPathString: string}>} callRowList the calls
- * @param {string} treeIdString the tree, e.g. "naming_tree"
- * @returns {Object<string, number>} the walks by "decision=answer"
+ * @param {{treeIdString: string, stepList: Array<{decisionIdString: string, answerKeyString: string}>}} walkDict the walk, from getWalkList
+ * @returns {string[]} the tree's id, then "decision=answer" per step
  */
-export function getAnswerCountDict(callRowList, treeIdString) {
-  const walkCountByAnswerDict = {};
-  callRowList.flatMap(({ decisionPathString }) => getWalkList(decisionPathString)).filter((walkDict) => walkDict.treeIdString === treeIdString)
-    .forEach(({ stepList }) => stepList.forEach(({ decisionIdString, answerKeyString }) => {
-      const answerString = `${decisionIdString}=${answerKeyString}`;
-      walkCountByAnswerDict[answerString] = (walkCountByAnswerDict[answerString] ?? 0) + 1;
-    }));
-  return walkCountByAnswerDict;
+export function getStepKeyList({ treeIdString, stepList }) {
+  return [treeIdString, ...stepList.map(({ decisionIdString, answerKeyString }) => `${decisionIdString}=${answerKeyString}`)];
 }
