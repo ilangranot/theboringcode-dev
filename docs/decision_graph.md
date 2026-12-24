@@ -111,3 +111,5 @@ Run again after the tree was added, with one more change and two more questions.
 | Questions answered as expected, 17 questions, 2 runs each | 34 of 34 | 34 of 34, all at the right rule |
 
 One answer in `structure_tree` was reworded after this run, so it no longer overlaps the new tree. The three cases it touches were run again: every planted problem was found and the clean change was called clean.
+
+After the whole-Torah fallback was removed, three of the reviews with the most to find (`held_out_pipeline`, `self_explanatory_python`, `structure_and_docs_js`) ran 3 times each: 24 of 24 planted problems found, no failed walks.

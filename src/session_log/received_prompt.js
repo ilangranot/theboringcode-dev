@@ -69,6 +69,6 @@ export function getReceivedPromptSchemaReadyPromise(env) {
 
 function getDiffSizeString(diffString) {
   const getLineCountInteger = (lineRegex) => diffString.match(lineRegex)?.length ?? 0;
-  const fileInteger = getLineCountInteger(/^\+\+\+ /gm);
-  return `[diff: ${fileInteger} ${fileInteger === 1 ? "file" : "files"}, +${getLineCountInteger(/^\+(?!\+\+ )/gm)} −${getLineCountInteger(/^-(?!-- )/gm)}]`;
+  const fileCountInteger = getLineCountInteger(/^\+\+\+ /gm);
+  return `[diff: ${fileCountInteger} ${fileCountInteger === 1 ? "file" : "files"}, +${getLineCountInteger(/^\+(?!\+\+ )/gm)} −${getLineCountInteger(/^-(?!-- )/gm)}]`;
 }
