@@ -1,5 +1,5 @@
 // The "About this view" card on /decisions: why calls are or aren't there, and what became of each; a click on a kind shows only those.
-import { CALL_KIND_LABEL_DICT, getCallKindString, getCountString, getTimeString } from "./decision_labels.mjs";
+import { getCallKindCountList, getCountString, getTimeString } from "./decision_labels.mjs";
 import { getButtonElement, getElement } from "./page_element.mjs";
 
 /**
@@ -31,10 +31,9 @@ export function getViewFactList({ isOwner, factDict }, { isEveryone, isTestsShow
  */
 export function showViewFacts({ factListElement, kindListElement }, factList, callRowList, pickedKindString, onPickKind) {
   factListElement.replaceChildren(...factList.map((factString) => getElement("li", "", factString)));
-  const callRowListByKindDict = Object.groupBy(callRowList, getCallKindString);
-  const kindList = [["", "All", callRowList.length], ...Object.entries(CALL_KIND_LABEL_DICT).map(([kindString, labelString]) => [kindString, labelString, callRowListByKindDict[kindString]?.length ?? 0])];
-  kindListElement.replaceChildren(...kindList.filter(([kindString, , countInteger]) => !kindString || countInteger).map(([kindString, labelString, countInteger]) => {
-    const kindButton = getButtonElement(`btn btn-sm${kindString === pickedKindString ? " active" : ""}`, [`${labelString}: ${countInteger}`], () => onPickKind(kindString));
+  const kindCountList = [{ kindString: "", labelString: "All", callInteger: callRowList.length }, ...getCallKindCountList(callRowList)];
+  kindListElement.replaceChildren(...kindCountList.map(({ kindString, labelString, callInteger }) => {
+    const kindButton = getButtonElement(`btn btn-sm${kindString === pickedKindString ? " active" : ""}`, [`${labelString}: ${callInteger}`], () => onPickKind(kindString));
     kindButton.setAttribute("aria-pressed", kindString === pickedKindString);
     return kindButton;
   }));

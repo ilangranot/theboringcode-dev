@@ -1,17 +1,20 @@
 // The API behind /decisions. A user sees only their own calls and details; the owner (OWNER_USER_ID) sees everyone's.
 import { getJsonResponse } from "../account/http_response.js";
 import { getDecisionResultDict } from "./decision_results.js";
+import { getReceivedAnswerString } from "./received_answer.js";
 import { getViewFactDict } from "./view_facts.js";
 import { getVisitorAccountDict, getVisitorDetailsDict } from "./visitor_details.js";
 
 const DAY_LIST = [7, 30, 90];
 const DAY_MILLISECOND_INTEGER = 86400000;
 const VISITOR_KEY_REGEX = /^(user:\d+|anon:[0-9a-f]{16})$/;
+const CALL_ID_REGEX = /^\d{1,15}$/;
 const EPOCH_STRING = new Date(0).toISOString();
 
 // account_routes.js looks routes up here too, when its own don't match; each handler gets (request, env, userRow).
 export const DECISION_ROUTE_HANDLER_DICT = {
   "GET /api/decisions": getDecisionsResponse,
+  "GET /api/decisions/answer": getAnswerResponse,
   "GET /api/decisions/visitor": getVisitorResponse,
 };
 
@@ -28,6 +31,13 @@ async function getDecisionsResponse(request, env, userRow) {
   const resultDict = await getDecisionResultDict(env, { userIdInteger: isEveryone ? null : userRow.id, startString, isNotrackIncluded: !isEveryone || queryParams.get("tests") === "1" });
   const { testCallInteger, ...factDict } = await getViewFactDict(env, userRow, windowStartString);
   return getJsonResponse({ ...resultDict, isOwner, factDict: isOwner ? { ...factDict, testCallInteger } : factDict });
+}
+
+async function getAnswerResponse(request, env, userRow) {
+  if (!userRow) return getNotSignedInResponse();
+  const callIdString = new URL(request.url).searchParams.get("id") ?? "";
+  if (!CALL_ID_REGEX.test(callIdString)) return getJsonResponse({ errorString: "id: a call's id." }, 400);
+  return getJsonResponse({ answerString: await getReceivedAnswerString(env, { sessionLogIdInteger: Number(callIdString), userIdInteger: isOwnerRow(env, userRow) ? null : userRow.id }) });
 }
 
 async function getVisitorResponse(request, env, userRow) {

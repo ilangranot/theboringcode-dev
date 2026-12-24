@@ -1,4 +1,5 @@
 // The pane that opens over /decisions with everything known about a visitor, a session or a prompt. Each links to the ones inside it and around it.
+import { getAnswerStepElement } from "./answer_step.mjs";
 import * as labels from "./decision_labels.mjs";
 import { getCallTotalDict } from "./decision_stats.mjs";
 import { getButtonElement, getElement, getParentElement } from "./page_element.mjs";
@@ -69,7 +70,7 @@ export class DetailsPane {
   }
 
   /**
-   * Opens a prompt: what was asked, the path step by step, the outcome and its numbers.
+   * Opens a prompt: what was asked, the path step by step, the outcome, TBC's answer and its numbers.
    *
    * @param {object} callRow the call, from /api/decisions
    * @returns {void}
@@ -79,10 +80,10 @@ export class DetailsPane {
     const sessionDict = visitorList.flatMap(({ sessionList }) => sessionList).find(({ callRowList }) => callRowList.includes(callRow));
     this.#show(`${labels.getToolLabelString(callRow.toolString)}, ${labels.getTimeString(callRow.createdAtString)}`, [this.#getVisitorLinkElement(callRow.visitorKeyString),
       ...(sessionDict ? [getSectionElement("Its session", [this.#getSessionLinkElement(sessionDict)])] : []),
-      getSectionElement("The path it took", [getParentElement("div", "path", decisionPath.getStepElementList(callRow)), ...(callRow.decisionPathString ? [this.#getGraphButton(callRow)] : [])]),
+      getSectionElement("The path it took", [getParentElement("div", "path", [...decisionPath.getStepElementList(callRow), getAnswerStepElement(callRow)]), ...(callRow.decisionPathString ? [this.#getGraphButton(callRow)] : [])]),
       getFactSectionElement("Numbers", [["Took", labels.getDurationString(callRow.durationMillisecondInteger)], ["AI tokens", labels.getTokenString(callRow)], ["AI paid with", labels.getCallerLabelString(callRow.callerString)],
         ["Pull request", { 0: "no, a diff", 1: "yes" }[callRow.isPullRequestInteger]], ["App", getClientString(callRow)], ["Status", String(callRow.statusInteger)], ["Log entry", String(callRow.idInteger)]]),
-      getElement("p", "text-secondary", "TBC's answer and the code itself are never logged."),
+      getElement("p", "text-secondary", "The diff and files aren't kept with the prompt, but the answer can quote them."),
     ]);
   }
 
@@ -153,7 +154,7 @@ function getActivityNodeList({ errorString, activityRowList }) {
 }
 
 function getKindCountString(callRowList) {
-  return Object.entries(Object.groupBy(callRowList, labels.getCallKindString)).map(([kindString, kindRowList]) => `${labels.CALL_KIND_LABEL_DICT[kindString]}: ${kindRowList.length}`).join("; ");
+  return labels.getCallKindCountList(callRowList).map(({ labelString, callInteger }) => `${labelString}: ${callInteger}`).join("; ");
 }
 
 function getClientString({ clientNameString, clientVersionString, userAgentString }) {

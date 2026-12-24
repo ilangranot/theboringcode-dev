@@ -195,7 +195,8 @@ async function postChatResponse(request, env, sessionDict) {
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage, coverageString });
     const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
     if (!replyString) return getJsonResponse({ errorString: "No answer this time. Send it again." }, 502);
-    return getJsonResponse({ replyString: isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString });
+    sessionDict.answerString = isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString;
+    return getJsonResponse({ replyString: sessionDict.answerString });
   } catch (error) {
     addInteractionDataPoint(env, { ...interactionDict, outcomeString: "fallback_error" });
     return getJsonResponse({ errorString: `Anthropic: ${error.message || error}` }, 502);

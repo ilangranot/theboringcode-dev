@@ -1,4 +1,4 @@
-// What the decision graph decided, for the /decisions dashboard: every prompt with its path, or without one, the missing topics, and the graph itself. No diffs, files or answers.
+// What the decision graph decided, for the /decisions dashboard: every prompt with its path, or without one, the missing topics, and the graph itself. No diffs or files; an answer is loaded on its own (received_answer.js).
 // A prompt's text is there for 30 days (src/session_log/received_prompt.js in theboringcode-mcp).
 import { getDecisionGapRowList } from "theboringcode-mcp/src/decisions/decision_gap.js";
 import { getDecisionTreeList, getReachableNodeDict } from "theboringcode-mcp/src/decisions/decision_walker.js";
