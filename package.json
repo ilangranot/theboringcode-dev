@@ -27,6 +27,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
     "@cloudflare/workers-oauth-provider": "^1.5.0",
-    "theboringcode-mcp": "https://codeload.github.com/ilangranot/theboringcode-mcp/tar.gz/36fd0bedde124af663503d2042475039096d63c0"
+    "theboringcode-mcp": "https://codeload.github.com/ilangranot/theboringcode-mcp/tar.gz/2e62a3d36c995d8b79426ec6a63d8ad18d217984"
   }
 }
