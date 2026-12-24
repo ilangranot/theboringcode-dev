@@ -9,7 +9,7 @@ url: https://theboringcode.dev/graph
 The Torah is an RDF graph. Explore it at https://theboringcode.dev/graph, or query it with SPARQL 1.1 at https://theboringcode.dev/sparql (GET `?query=` or POST; SELECT and ASK return `application/sparql-results+json`, CONSTRUCT and DESCRIBE return `text/turtle`).
 
 - Data: [torah.ttl](https://theboringcode.dev/ontology/torah.ttl)
-- Decisions: [decisions.ttl](https://theboringcode.dev/ontology/decisions.ttl), the trees behind a review; walk them with the MCP tool `walk_the_graph`
+- Decisions: [decisions.ttl](https://theboringcode.dev/ontology/decisions.ttl), the trees behind reviews and answers; walk them with the MCP tool `walk_the_graph`
 - Vocabulary: [ontology.ttl](https://theboringcode.dev/ontology/ontology.ttl)
 - Shapes (SHACL): [shapes.ttl](https://theboringcode.dev/ontology/shapes.ttl)
 

@@ -27,7 +27,7 @@
     <p><span id="username"></span> · <button id="logout">logout</button></p>
     <section id="chat" class="gap">
       <p class="cmd"><span class="p">&gt;</span> talk theboringcode.dev</p>
-      <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key; nothing here is stored.</p>
+      <p class="hint">theboringcode.dev's agent knows the Torah. Ask how to make your code boring, or paste code or a diff. Replies use your free trial or your Anthropic key. Your messages aren't stored; we keep which decisions on our graph they went through.</p>
       <div id="log" aria-live="polite"></div>
       <form class="form" id="chat-form">
         <label class="wide"><span class="p">&gt;</span><textarea name="message" rows="4" required placeholder="How should I name a list of invoices?"></textarea></label>
@@ -66,7 +66,7 @@
     <p><button id="delete-memory">delete tbc's memory of me</button></p>
     <div id="gaps" hidden>
       <p class="cmd gap"><span class="p">&gt;</span> what tbc's graph couldn't decide</p>
-      <p class="hint">Decisions your calls needed that tbc's decision graph doesn't have yet. You still got an answer; these are what we add next. Deleting tbc's memory of you deletes them too.</p>
+      <p class="hint">Topics and decisions your calls and chats needed that tbc's decision graph doesn't have yet. You still got an answer; these are what we add next. Deleting tbc's memory of you deletes them too.</p>
       <ul id="gap-list"></ul>
     </div>
     <p class="cmd gap"><span class="p">&gt;</span> rm -rf account</p>
