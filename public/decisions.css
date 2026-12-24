@@ -13,6 +13,7 @@
 .fold { flex: none; width: 36px; font-size: 20px; color: var(--tblr-secondary); background: none; border: 0; }
 .entry { display: block; flex: 1; min-width: 0; width: 100%; padding: 10px 16px 10px 4px; text-align: left; color: inherit; background: none; border: 0; border-left: 3px solid transparent; }
 .entry > span { display: block; }
+.entry > .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .entry.prompt { padding-left: 56px; }
 .entry:hover, .fold:hover, .pane-link:hover { background: var(--tblr-active-bg); }
 .entry.active { border-left-color: var(--picked); background: var(--tblr-active-bg); }

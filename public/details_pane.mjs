@@ -153,7 +153,7 @@ function getActivityNodeList({ errorString, activityRowList }) {
 }
 
 function getKindCountString(callRowList) {
-  return Object.entries(Object.groupBy(callRowList, labels.getCallKindString)).map(([kindString, kindRowList]) => `${labels.CALL_KIND_LABEL_DICT[kindString]}: ${kindRowList.length}`).join("; ");
+  return labels.getCallKindCountList(callRowList).map(({ labelString, callInteger }) => `${labelString}: ${callInteger}`).join("; ");
 }
 
 function getClientString({ clientNameString, clientVersionString, userAgentString }) {
