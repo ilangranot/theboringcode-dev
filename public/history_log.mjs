@@ -46,8 +46,8 @@ export class HistoryLog {
   // Tells whether the page was shown; one that arrives after the filters changed is dropped.
   async #addPage(beforeString) {
     const filterDict = this.#filterDict;
-    const response = await fetch(`/api/decisions/history?${filterDict.queryString}${beforeString}`).catch(() => null);
-    const pageDict = response?.ok ? await response.json() : null;
+    const historyResponse = await fetch(`/api/decisions/history?${filterDict.queryString}${beforeString}`).catch(() => null);
+    const pageDict = historyResponse?.ok ? await historyResponse.json() : null;
     if (filterDict !== this.#filterDict) return false;
     if (!pageDict) {
       this.#logElement.textContent = FAILED_STRING;

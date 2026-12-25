@@ -4,13 +4,13 @@ const slideElementList = slidesElement.querySelectorAll(".slide");
 const countElement = slidesElement.querySelector("[data-count]");
 let currentSlideIndexInteger = 0;
 
-slidesElement.addEventListener("click", (event) => {
-  const stepButtonElement = event.target.closest("[data-step]");
+slidesElement.addEventListener("click", (slideClickEvent) => {
+  const stepButtonElement = slideClickEvent.target.closest("[data-step]");
   if (stepButtonElement) setCurrentSlideByIndex(currentSlideIndexInteger + Number(stepButtonElement.dataset.step));
 });
-slidesElement.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowLeft") setCurrentSlideByIndex(currentSlideIndexInteger - 1);
-  if (event.key === "ArrowRight") setCurrentSlideByIndex(currentSlideIndexInteger + 1);
+slidesElement.addEventListener("keydown", (slideKeydownEvent) => {
+  if (slideKeydownEvent.key === "ArrowLeft") setCurrentSlideByIndex(currentSlideIndexInteger - 1);
+  if (slideKeydownEvent.key === "ArrowRight") setCurrentSlideByIndex(currentSlideIndexInteger + 1);
 });
 
 function setCurrentSlideByIndex(slideIndexInteger) {

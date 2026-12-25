@@ -42,7 +42,7 @@ WHERE {
   const GRAPH_SETTINGS_KEY_STRING = "yasgui-graph-plugin-settings";
   if (!localStorage.getItem(GRAPH_SETTINGS_KEY_STRING)) localStorage.setItem(GRAPH_SETTINGS_KEY_STRING, JSON.stringify({ compactMode: true }));
   Yasgui.Yasqe.defaults.value = TORAH_QUERY_STRING;
-  const yasgui = new Yasgui(document.getElementById("yasgui"), {
+  const torahQueryEditor = new Yasgui(document.getElementById("yasgui"), {
     requestConfig: { endpoint: `${location.origin}/sparql`, method: "POST" },
     copyEndpointOnNewTab: true,
     persistenceId: null,
@@ -50,7 +50,7 @@ WHERE {
     showWhatsNew: false,
     yasr: { defaultPlugin: location.hash === "#markdown" ? "Markdown" : "Graph" },
   });
-  yasgui.getTab().query();
+  torahQueryEditor.getTab().query();
 </script>
 <script src="/account_link.js"></script>
 </body>

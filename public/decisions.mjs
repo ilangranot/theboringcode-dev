@@ -42,9 +42,9 @@ document.getElementById("zoom-out").addEventListener("click", () => decisionGrap
 startPage();
 
 async function startPage() {
-  const response = await fetch("/api/me");
-  if (!response.ok) return showNotice(getSignInNodeList());
-  const { isAdmin, isOwner } = await response.json();
+  const accountResponse = await fetch("/api/me");
+  if (!accountResponse.ok) return showNotice(getSignInNodeList());
+  const { isAdmin, isOwner } = await accountResponse.json();
   filterForm.scope.hidden = !isAdmin;
   document.querySelector("[data-tab=admins]").hidden = !isOwner;
   document.getElementById("tabs").hidden = false;
@@ -68,9 +68,9 @@ async function showDashboard() {
   const queryString = getFilterQueryString();
   // Coming back to the tab keeps what was picked.
   if (queryString === shownQueryString) return;
-  const response = await fetch(`/api/decisions?${queryString}`);
-  if (!response.ok) return showNotice(response.status === 401 ? getSignInNodeList() : [(await response.json()).errorString]);
-  const loadedResultDict = await response.json();
+  const decisionResponse = await fetch(`/api/decisions?${queryString}`);
+  if (!decisionResponse.ok) return showNotice(decisionResponse.status === 401 ? getSignInNodeList() : [(await decisionResponse.json()).errorString]);
+  const loadedResultDict = await decisionResponse.json();
   // The graph needs a visible panel to measure itself, so a load that ends on another tab, or after a filter change, is dropped.
   if (openTabString !== "decisions" || queryString !== getFilterQueryString()) return;
   resultDict = loadedResultDict;

@@ -11,8 +11,8 @@ const { getJiraIssueString } = await import("../src/agent/jira_issue.js");
 // Workers has this; Node does not.
 crypto.subtle.timingSafeEqual ??= timingSafeEqual;
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
-const { testDatabase, DB } = getSqliteD1Dict();
-const env = { DB, KEY_ENCRYPTION_SECRET: randomBytes(32).toString("base64"), SITE_ORIGIN: SITE_ORIGIN_STRING, ATLASSIAN_CLIENT_ID: "atl-client", ATLASSIAN_CLIENT_SECRET: "atl-secret" };
+const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
+const testWorkerEnvironment = { DB: testDatabaseBinding, KEY_ENCRYPTION_SECRET: randomBytes(32).toString("base64"), SITE_ORIGIN: SITE_ORIGIN_STRING, ATLASSIAN_CLIENT_ID: "atl-client", ATLASSIAN_CLIENT_SECRET: "atl-secret" };
 const FLOW_COOKIE_STRING = "tbc_jira_flow=right";
 let sessionCookieString;
 let atlassianRequestList;
@@ -25,7 +25,7 @@ before(async () => {
 });
 
 test("without the Atlassian secrets every route is 404, and the callback sends the user back with jira_off", async () => {
-  const noSecretEnv = { ...env, ATLASSIAN_CLIENT_ID: undefined, ATLASSIAN_CLIENT_SECRET: undefined };
+  const noSecretEnv = { ...testWorkerEnvironment, ATLASSIAN_CLIENT_ID: undefined, ATLASSIAN_CLIENT_SECRET: undefined };
   for (const [methodString, pathString] of [["GET", "/api/jira"], ["DELETE", "/api/jira"], ["GET", "/api/jira/connect"]]) {
     assert.equal((await getApiResponse(pathString, methodString, null, sessionCookieString, noSecretEnv)).status, 404);
   }
@@ -90,7 +90,7 @@ test("an expired access token refreshes, and the NEW rotated refresh token is th
   assert.equal(atlassianRequestList.at(-1).init.headers.Authorization, "Bearer access-2");
   const { getDecryptedKeyString } = await import("../src/account/account_crypto.js");
   const connectionRow = testDatabase.prepare("SELECT * FROM jira_connection").get();
-  assert.equal(await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, 1, env.KEY_ENCRYPTION_SECRET), "refresh-2");
+  assert.equal(await getDecryptedKeyString(connectionRow.refresh_token_ciphertext, 1, testWorkerEnvironment.KEY_ENCRYPTION_SECRET), "refresh-2");
   assert.ok(Date.parse(connectionRow.expires_at) > Date.now());
 });
 
@@ -114,10 +114,10 @@ test("DELETE /api/jira removes the row, and deleting the account removes it too"
 });
 
 function getIssueString(userIdInteger, issueKeyString) {
-  return getFetchStubbed(() => getJiraIssueString(env, userIdInteger, issueKeyString));
+  return getFetchStubbed(() => getJiraIssueString(testWorkerEnvironment, userIdInteger, issueKeyString));
 }
 
-function getApiResponse(pathString, methodString = "GET", bodyDict, cookieString = "", envDict = env) {
+function getApiResponse(pathString, methodString = "GET", bodyDict, cookieString = "", envDict = testWorkerEnvironment) {
   const headerDict = { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString, "CF-Connecting-IP": "10.0.0.1" };
   return getFetchStubbed(() => getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}${pathString}`, { method: methodString, headers: headerDict, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), envDict, {}));
 }
@@ -125,10 +125,10 @@ function getApiResponse(pathString, methodString = "GET", bodyDict, cookieString
 async function getFetchStubbed(getResponse) {
   const originalFetch = globalThis.fetch;
   atlassianRequestList ??= [];
-  globalThis.fetch = async (urlString, init = {}) => {
-    atlassianRequestList.push({ urlString, init });
+  globalThis.fetch = async (urlString, requestOptionsDict = {}) => {
+    atlassianRequestList.push({ urlString, init: requestOptionsDict });
     if (urlString === "https://auth.atlassian.com/oauth/token") {
-      return JSON.parse(init.body).grant_type === "refresh_token" ? Response.json(refreshResponseDict.body, { status: refreshResponseDict.status })
+      return JSON.parse(requestOptionsDict.body).grant_type === "refresh_token" ? Response.json(refreshResponseDict.body, { status: refreshResponseDict.status })
         : Response.json({ access_token: "access-1", refresh_token: "refresh-1", expires_in: 3600, scope: "read:jira-work offline_access" });
     }
     if (urlString === "https://api.atlassian.com/oauth/token/accessible-resources") {

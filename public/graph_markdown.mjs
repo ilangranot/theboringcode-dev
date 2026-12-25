@@ -27,12 +27,12 @@ export function getMarkdownStringFromResult({ statementList = [], variableString
  * @param {object} Yasgui the Yasgui global
  * @param {object} marked the marked global, which renders the Markdown
  */
-export function registerMarkdownPlugin(Yasgui, marked) {
+export function registerMarkdownPlugin(Yasgui, markdownParser) {
   Yasgui.Yasr.registerPlugin("Markdown", class {
     priority = 1;
     label = "Markdown";
-    constructor(yasr) {
-      this.yasr = yasr;
+    constructor(yasrResultViewer) {
+      this.yasr = yasrResultViewer;
     }
     canHandleResults() {
       return Boolean(this.yasr.results && !this.yasr.results.hasError());
@@ -45,7 +45,7 @@ export function registerMarkdownPlugin(Yasgui, marked) {
       const markdownString = getMarkdownStringFromResult(resultsParser.getType() === "json"
         ? { variableStringList: resultsParser.getVariables(), bindingList: resultsParser.getBindings(), isTrue: resultsParser.getBoolean() }
         : { statementList: resultsParser.getStatements() });
-      this.yasr.resultsEl.innerHTML = `<article class="graph-markdown">${marked.parse(markdownString)}</article><details><summary>raw Markdown</summary><pre></pre></details>`;
+      this.yasr.resultsEl.innerHTML = `<article class="graph-markdown">${markdownParser.parse(markdownString)}</article><details><summary>raw Markdown</summary><pre></pre></details>`;
       this.yasr.resultsEl.querySelector("details pre").textContent = markdownString;
     }
   });
@@ -54,29 +54,29 @@ export function registerMarkdownPlugin(Yasgui, marked) {
 function getTripleMarkdownString(statementList) {
   const nodeDict = {};
   const getNode = (iriString) => nodeDict[iriString] ??= { labelString: getLocalNameString(iriString), bodyStringList: [], parentIriString: null, orderNumber: Infinity, propertyStringList: [], childList: [] };
-  for (const { subject, predicate, object } of statementList) {
-    const node = getNode(subject.value);
-    if (LABEL_PREDICATE_REGEX.test(predicate.value)) node.labelString = object.value;
-    else if (BODY_PREDICATE_REGEX.test(predicate.value)) node.bodyStringList.push(object.value);
-    else if (PARENT_PREDICATE_REGEX.test(predicate.value)) node.parentIriString = object.value;
-    else if (ORDER_PREDICATE_REGEX.test(predicate.value)) node.orderNumber = Number(object.value);
-    else node.propertyStringList.push(`- **${getLocalNameString(predicate.value)}**: ${object.termType === "Literal" ? object.value : getLocalNameString(object.value)}`);
+  for (const { subject: subjectTerm, predicate: predicateTerm, object: objectTerm } of statementList) {
+    const subjectNodeDict = getNode(subjectTerm.value);
+    if (LABEL_PREDICATE_REGEX.test(predicateTerm.value)) subjectNodeDict.labelString = objectTerm.value;
+    else if (BODY_PREDICATE_REGEX.test(predicateTerm.value)) subjectNodeDict.bodyStringList.push(objectTerm.value);
+    else if (PARENT_PREDICATE_REGEX.test(predicateTerm.value)) subjectNodeDict.parentIriString = objectTerm.value;
+    else if (ORDER_PREDICATE_REGEX.test(predicateTerm.value)) subjectNodeDict.orderNumber = Number(objectTerm.value);
+    else subjectNodeDict.propertyStringList.push(`- **${getLocalNameString(predicateTerm.value)}**: ${objectTerm.termType === "Literal" ? objectTerm.value : getLocalNameString(objectTerm.value)}`);
   }
   const nodeList = Object.values(nodeDict).sort((firstNode, secondNode) => firstNode.orderNumber - secondNode.orderNumber);
-  nodeList.filter((node) => node.parentIriString).forEach((node) => getNode(node.parentIriString).childList.push(node));
-  return nodeList.filter((node) => !node.parentIriString).map((node) => getNodeMarkdownString(node, 2)).join("\n");
+  nodeList.filter((graphNodeDict) => graphNodeDict.parentIriString).forEach((graphNodeDict) => getNode(graphNodeDict.parentIriString).childList.push(graphNodeDict));
+  return nodeList.filter((graphNodeDict) => !graphNodeDict.parentIriString).map((graphNodeDict) => getNodeMarkdownString(graphNodeDict, 2)).join("\n");
 }
 
-function getNodeMarkdownString(node, depthInteger) {
-  const bodyString = node.bodyStringList.map((bodyItemString) => (CODE_LINE_REGEX.test(bodyItemString) ? `\`\`\`\n${bodyItemString}\n\`\`\`` : bodyItemString)).join("\n\n");
-  const partStringList = [`${"#".repeat(Math.min(depthInteger, 6))} ${node.labelString}`, bodyString, node.propertyStringList.join("\n")].filter(Boolean);
-  return [`${partStringList.join("\n\n")}\n`, ...node.childList.map((childNode) => getNodeMarkdownString(childNode, depthInteger + 1))].join("\n");
+function getNodeMarkdownString(graphNodeDict, depthInteger) {
+  const bodyString = graphNodeDict.bodyStringList.map((bodyItemString) => (CODE_LINE_REGEX.test(bodyItemString) ? `\`\`\`\n${bodyItemString}\n\`\`\`` : bodyItemString)).join("\n\n");
+  const partStringList = [`${"#".repeat(Math.min(depthInteger, 6))} ${graphNodeDict.labelString}`, bodyString, graphNodeDict.propertyStringList.join("\n")].filter(Boolean);
+  return [`${partStringList.join("\n\n")}\n`, ...graphNodeDict.childList.map((childNode) => getNodeMarkdownString(childNode, depthInteger + 1))].join("\n");
 }
 
 function getTableMarkdownString(variableStringList, bindingList) {
-  const getCellString = (binding, variableString) => (binding[variableString]?.value ?? "").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
+  const getCellString = (queryResultBinding, variableString) => (queryResultBinding[variableString]?.value ?? "").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
   return [`| ${variableStringList.join(" | ")} |`, `|${variableStringList.map(() => " --- |").join("")}`,
-    ...bindingList.map((binding) => `| ${variableStringList.map((variableString) => getCellString(binding, variableString)).join(" | ")} |`)].join("\n") + "\n";
+    ...bindingList.map((queryResultBinding) => `| ${variableStringList.map((variableString) => getCellString(queryResultBinding, variableString)).join(" | ")} |`)].join("\n") + "\n";
 }
 
 function getLocalNameString(iriString) {

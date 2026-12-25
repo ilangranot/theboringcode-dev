@@ -2,7 +2,7 @@
 // serve Markdown to agents that ask for it, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
-// and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+// and .ttl (agents, no JS) and /sparql are sent server-side via the GA4 Measurement Protocol. MCP and /review calls never go to GA: Grafana has them.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
 // Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 // Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
@@ -20,9 +20,9 @@ import { getVisitorDict } from "./session_log/visitor.js";
 
 export { AccountService } from "./account/account_service.js";
 
-const APEX = "theboringcode.dev";
+const SITE_DOMAIN_STRING = "theboringcode.dev";
 const MARKDOWN_TWIN_PATH_DICT = { "/": "/index.md", "/index.html": "/index.md", "/graph": "/graph.md", "/graph.html": "/graph.md", "/claude-md-ignored": "/claude-md-ignored.md", "/claude-md-ignored.html": "/claude-md-ignored.md" };
-const TYPES = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
+const CONTENT_TYPE_BY_EXTENSION_DICT = { ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ttl": "text/turtle; charset=utf-8" };
 
 const TRACKING_COOKIE_DICT = {
   "?notrack": "tbc_notrack=1; Max-Age=34560000; Path=/; Secure; SameSite=Lax",
@@ -31,100 +31,92 @@ const TRACKING_COOKIE_DICT = {
 
 const AUTHORIZATION_SERVER_PATH_LIST = ["/oauth/token", "/oauth/register", "/.well-known/oauth-authorization-server"];
 // Agents connected before mcp.theboringcode.dev existed use these addresses, so they keep working.
-const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review"];
-const MCP_METADATA_PATH_STRING = "/.well-known/oauth-protected-resource/mcp/account";
+const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-protected-resource/mcp/account"];
 
 export default {
-  async fetch(request, env, ctx) {
-    const response = isMcpRequest(request, env) ? await getForwardedMcpResponse(request, env, ctx) : await getLoggedResponse(request, env, ctx, {
-      getResponse: () => getRoutedResponse(request, env, ctx),
-      getVisitorDict: (response) => getVisitorDict(request, response, env),
+  async fetch(request, workerEnvironment, executionContext) {
+    // The MCP Worker answers and logs its own requests, so they aren't logged here too.
+    const resultResponse = isMcpRequest(request, workerEnvironment) ? await workerEnvironment.MCP.fetch(request) : await getLoggedResponse(request, workerEnvironment, executionContext, {
+      getResponse: () => getRoutedResponse(request, workerEnvironment, executionContext),
+      getVisitorDict: (routedResponse) => getVisitorDict(request, routedResponse, workerEnvironment),
     });
     const trackingCookieString = TRACKING_COOKIE_DICT[new URL(request.url).search];
-    if (env.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return response;
-    const changedResponse = new Response(response.body, response);
+    if (workerEnvironment.ENVIRONMENT_NAME !== "staging" && !trackingCookieString) return resultResponse;
+    const changedResponse = new Response(resultResponse.body, resultResponse);
     if (trackingCookieString) changedResponse.headers.append("Set-Cookie", trackingCookieString);
-    if (env.ENVIRONMENT_NAME === "staging") changedResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    if (workerEnvironment.ENVIRONMENT_NAME === "staging") changedResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
     return changedResponse;
   },
-  async scheduled(scheduledController, env, ctx) {
-    ctx.waitUntil(addRegisteredUserCountDataPoint(env));
-    ctx.waitUntil(deleteExpiredMemory(env).catch(() => {}));
-    ctx.waitUntil(deleteExpiredReceivedPrompts(env).catch(() => {}));
-    ctx.waitUntil(unlinkExpiredDecisionGaps(env).catch(() => {}));
+  async scheduled(scheduledController, workerEnvironment, executionContext) {
+    executionContext.waitUntil(addRegisteredUserCountDataPoint(workerEnvironment));
+    executionContext.waitUntil(deleteExpiredMemory(workerEnvironment).catch(() => {}));
+    executionContext.waitUntil(deleteExpiredReceivedPrompts(workerEnvironment).catch(() => {}));
+    executionContext.waitUntil(unlinkExpiredDecisionGaps(workerEnvironment).catch(() => {}));
   },
 };
 
-function isMcpRequest(request, env) {
+function isMcpRequest(request, workerEnvironment) {
   const { origin: originString, pathname: pathString } = new URL(request.url);
-  return originString === env.SITE_ORIGIN && [...MCP_PATH_LIST, MCP_METADATA_PATH_STRING].includes(pathString);
+  return originString === workerEnvironment.SITE_ORIGIN && MCP_PATH_LIST.includes(pathString);
 }
 
-// The MCP Worker answers and logs it, so it isn't logged here too.
-async function getForwardedMcpResponse(request, env, ctx) {
-  const url = new URL(request.url);
-  const response = await env.MCP.fetch(request);
-  if (MCP_PATH_LIST.includes(url.pathname) && response.status !== 401) ctx.waitUntil(sendAgentFetchEvent(request, url, env));
-  return response;
-}
-
-async function getRoutedResponse(request, env, ctx) {
-  const url = new URL(request.url);
-  const isCustomDomain = url.hostname === APEX || url.hostname === `www.${APEX}`;
-  if (isCustomDomain && (url.hostname !== APEX || url.protocol !== "https:")) {
-    url.hostname = APEX;
-    url.protocol = "https:";
-    return Response.redirect(url.toString(), 301);
+async function getRoutedResponse(request, workerEnvironment, executionContext) {
+  const requestUrl = new URL(request.url);
+  const isCustomDomain = requestUrl.hostname === SITE_DOMAIN_STRING || requestUrl.hostname === `www.${SITE_DOMAIN_STRING}`;
+  if (isCustomDomain && (requestUrl.hostname !== SITE_DOMAIN_STRING || requestUrl.protocol !== "https:")) {
+    requestUrl.hostname = SITE_DOMAIN_STRING;
+    requestUrl.protocol = "https:";
+    return Response.redirect(requestUrl.toString(), 301);
   }
-  if (url.pathname.startsWith("/api/")) return getAccountApiResponse(request, env, ctx.sessionDict);
-  if (url.pathname === "/authorize") return getAuthorizeResponse(request, env, getAuthorizationServer(env).getOAuthApi(env));
-  if (AUTHORIZATION_SERVER_PATH_LIST.includes(url.pathname)) return getAuthorizationServer(env).fetch(request, env, ctx);
-  if (url.pathname === "/chat") return Response.redirect(`${url.origin}/account#chat`, 301);
-  if (url.pathname === "/ontology") return Response.redirect(`${url.origin}/ontology/ontology.ttl`, 303);
-  if (url.pathname === "/sparql") {
-    ctx.waitUntil(sendAgentFetchEvent(request, url, env));
-    return getSparqlResponse(request, env);
+  if (requestUrl.pathname.startsWith("/api/")) return getAccountApiResponse(request, workerEnvironment, executionContext.sessionDict);
+  if (requestUrl.pathname === "/authorize") return getAuthorizeResponse(request, workerEnvironment, getAuthorizationServer(workerEnvironment).getOAuthApi(workerEnvironment));
+  if (AUTHORIZATION_SERVER_PATH_LIST.includes(requestUrl.pathname)) return getAuthorizationServer(workerEnvironment).fetch(request, workerEnvironment, executionContext);
+  if (requestUrl.pathname === "/chat") return Response.redirect(`${requestUrl.origin}/account#chat`, 301);
+  if (requestUrl.pathname === "/ontology") return Response.redirect(`${requestUrl.origin}/ontology/ontology.ttl`, 303);
+  if (requestUrl.pathname === "/sparql") {
+    executionContext.waitUntil(sendAgentFetchEvent(request, requestUrl, workerEnvironment));
+    return getSparqlResponse(request, workerEnvironment);
   }
 
   // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.
-  const accept = request.headers.get("accept") || "";
-  const wantsMarkdown = accept.includes("text/markdown") && !accept.includes("text/html");
-  const markdownTwinPathString = MARKDOWN_TWIN_PATH_DICT[url.pathname] || "/index.md";
-  if (wantsMarkdown && MARKDOWN_TWIN_PATH_DICT[url.pathname]) {
-    url.pathname = markdownTwinPathString;
+  const acceptHeaderString = request.headers.get("accept") || "";
+  const isMarkdownWanted = acceptHeaderString.includes("text/markdown") && !acceptHeaderString.includes("text/html");
+  const markdownTwinPathString = MARKDOWN_TWIN_PATH_DICT[requestUrl.pathname] || "/index.md";
+  if (isMarkdownWanted && MARKDOWN_TWIN_PATH_DICT[requestUrl.pathname]) {
+    requestUrl.pathname = markdownTwinPathString;
   }
 
-  const res = await env.ASSETS.fetch(new Request(url, request));
-  const ext = url.pathname.match(/\.(md|txt|ttl)$/)?.[0];
-  if (!ext || !res.ok) {
-    if (res.headers.get("content-type")?.startsWith("text/html")) {
-      const out = new Response(res.body, res);
-      out.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
-      out.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
-      out.headers.set("Vary", "Accept");
-      return getHtmlResponseWithGoogleTag(request, out, env);
+  const assetResponse = await workerEnvironment.ASSETS.fetch(new Request(requestUrl, request));
+  const fileExtensionString = requestUrl.pathname.match(/\.(md|txt|ttl)$/)?.[0];
+  if (!fileExtensionString || !assetResponse.ok) {
+    if (assetResponse.headers.get("content-type")?.startsWith("text/html")) {
+      const htmlPageResponse = new Response(assetResponse.body, assetResponse);
+      htmlPageResponse.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
+      htmlPageResponse.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
+      htmlPageResponse.headers.set("Vary", "Accept");
+      return getHtmlResponseWithGoogleTag(request, htmlPageResponse, workerEnvironment);
     }
-    return res;
+    return assetResponse;
   }
-  const out = new Response(res.body, res);
-  out.headers.set("Content-Type", TYPES[ext]);
-  out.headers.set("Access-Control-Allow-Origin", "*");
-  out.headers.set("Vary", "Accept");
-  ctx.waitUntil(sendAgentFetchEvent(request, url, env));
-  return out;
+  const agentFileResponse = new Response(assetResponse.body, assetResponse);
+  agentFileResponse.headers.set("Content-Type", CONTENT_TYPE_BY_EXTENSION_DICT[fileExtensionString]);
+  agentFileResponse.headers.set("Access-Control-Allow-Origin", "*");
+  agentFileResponse.headers.set("Vary", "Accept");
+  executionContext.waitUntil(sendAgentFetchEvent(request, requestUrl, workerEnvironment));
+  return agentFileResponse;
 }
 
 /**
  * Injects the GA4 gtag.js snippet into the page's <head>.
  * @param {Request} request the incoming request
  * @param {Response} htmlResponse the HTML page response
- * @param {object} env Worker env with GA_MEASUREMENT_ID
+ * @param {object} workerEnvironment Worker env with GA_MEASUREMENT_ID
  * @returns {Response} the page with the Google tag, or unchanged if no measurement id is set or the visitor opted out
  */
-function getHtmlResponseWithGoogleTag(request, htmlResponse, env) {
-  if (!env.GA_MEASUREMENT_ID || isNotrackRequest(request)) return htmlResponse;
-  const googleTagHtmlString = `<script async src="https://www.googletagmanager.com/gtag/js?id=${env.GA_MEASUREMENT_ID}"></script>`
-    + `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${env.GA_MEASUREMENT_ID}');</script>`;
+function getHtmlResponseWithGoogleTag(request, htmlResponse, workerEnvironment) {
+  if (!workerEnvironment.GA_MEASUREMENT_ID || isNotrackRequest(request)) return htmlResponse;
+  const googleTagHtmlString = `<script async src="https://www.googletagmanager.com/gtag/js?id=${workerEnvironment.GA_MEASUREMENT_ID}"></script>`
+    + `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${workerEnvironment.GA_MEASUREMENT_ID}');</script>`;
   return new HTMLRewriter().on("head", { element: (headElement) => headElement.append(googleTagHtmlString, { html: true }) }).transform(htmlResponse);
 }
 
@@ -132,12 +124,12 @@ function getHtmlResponseWithGoogleTag(request, htmlResponse, env) {
  * Sends an `agent_fetch` event to GA4 for a Markdown/text fetch (agents don't run gtag.js).
  * One GA user per user agent, so each agent/crawler counts once.
  * @param {Request} request the incoming request
- * @param {URL} url the resolved asset url
- * @param {object} env Worker env with GA_MEASUREMENT_ID and GA_API_SECRET
+ * @param {URL} fetchedUrl the resolved asset url
+ * @param {object} workerEnvironment Worker env with GA_MEASUREMENT_ID and GA_API_SECRET
  * @returns {Promise<void>}
  */
-async function sendAgentFetchEvent(request, url, env) {
-  if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET || isNotrackRequest(request)) return;
+async function sendAgentFetchEvent(request, fetchedUrl, workerEnvironment) {
+  if (!workerEnvironment.GA_MEASUREMENT_ID || !workerEnvironment.GA_API_SECRET || isNotrackRequest(request)) return;
   const userAgentString = request.headers.get("user-agent") || "unknown";
   const userAgentHashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userAgentString));
   const userAgentHashView = new DataView(userAgentHashBuffer);
@@ -146,11 +138,11 @@ async function sendAgentFetchEvent(request, url, env) {
     client_id: clientIdString,
     user_location: { country_id: request.cf?.country, region_id: request.cf?.regionCode && `${request.cf.country}-${request.cf.regionCode}` },
     events: [{ name: "agent_fetch", params: {
-      page_location: url.toString().slice(0, 100),
+      page_location: fetchedUrl.toString().slice(0, 100),
       user_agent: userAgentString.slice(0, 100),
       accept: (request.headers.get("accept") || "").slice(0, 100),
       engagement_time_msec: 1,
     } }],
   });
-  await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${env.GA_MEASUREMENT_ID}&api_secret=${env.GA_API_SECRET}`, { method: "POST", body: eventBodyString });
+  await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${workerEnvironment.GA_MEASUREMENT_ID}&api_secret=${workerEnvironment.GA_API_SECRET}`, { method: "POST", body: eventBodyString });
 }
