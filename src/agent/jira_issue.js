@@ -11,20 +11,20 @@ const BLOCK_NODE_TYPE_LIST = ["paragraph", "heading", "listItem", "codeBlock", "
  * Reads one Jira story for a connected user, refreshing their tokens when needed (Atlassian rotates the refresh token on every use).
  * A dead connection (the refresh token was revoked or expired) is deleted.
  *
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, ATLASSIAN_CLIENT_ID and ATLASSIAN_CLIENT_SECRET
+ * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET, ATLASSIAN_CLIENT_ID and ATLASSIAN_CLIENT_SECRET
  * @param {number} userIdInteger the signed-in user
  * @param {string} issueKeyString e.g. IC-26; with several sites, each is tried until one has it
  * @returns {Promise<string>} the key, summary, status, description (6,000 characters at most) and last 5 comments (1,000 each) as plain text; empty when the key is invalid, the user is not connected or the story is unreadable
  */
-export async function getJiraIssueString(env, userIdInteger, issueKeyString) {
+export async function getJiraIssueString(workerEnvironment, userIdInteger, issueKeyString) {
   if (!ISSUE_KEY_REGEX.test(issueKeyString)) return "";
   try {
-    const connectionRow = await env.DB.prepare("SELECT * FROM jira_connection WHERE user_id = ?").bind(userIdInteger).first();
-    const accessTokenString = connectionRow && await getAccessTokenString(env, userIdInteger, connectionRow);
+    const connectionRow = await workerEnvironment.DB.prepare("SELECT * FROM jira_connection WHERE user_id = ?").bind(userIdInteger).first();
+    const accessTokenString = connectionRow && await getAccessTokenString(workerEnvironment, userIdInteger, connectionRow);
     if (!accessTokenString) return "";
     for (const siteDict of JSON.parse(connectionRow.site_list_json)) {
-      const response = await fetch(`https://api.atlassian.com/ex/jira/${siteDict.id}/rest/api/3/issue/${issueKeyString}?fields=summary,description,status,comment`, { headers: { Authorization: `Bearer ${accessTokenString}`, Accept: "application/json" } });
-      if (response.ok) return getIssueString(issueKeyString, (await response.json()).fields);
+      const jiraIssueResponse = await fetch(`https://api.atlassian.com/ex/jira/${siteDict.id}/rest/api/3/issue/${issueKeyString}?fields=summary,description,status,comment`, { headers: { Authorization: `Bearer ${accessTokenString}`, Accept: "application/json" } });
+      if (jiraIssueResponse.ok) return getIssueString(issueKeyString, (await jiraIssueResponse.json()).fields);
     }
   } catch {
     // unreadable: the review goes on without the story

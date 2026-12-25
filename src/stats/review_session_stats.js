@@ -10,19 +10,19 @@ const REVIEW_SESSION_QUERY_STRING = "SELECT date(started_at) AS day, COUNT(*) AS
   + "SUM(CASE WHEN is_last_review_clean = 1 THEN 1 ELSE 0 END) AS clean_session_count, ROUND(AVG(review_round_count), 2) AS average_round_count "
   + "FROM visitor_session WHERE review_round_count > 0 AND started_at >= ? GROUP BY date(started_at) ORDER BY day";
 
-// account_routes.js looks routes up here too, when its own don't match; each handler gets (request, env, userRow).
+// account_routes.js looks routes up here too, when its own don't match; each handler gets (request, workerEnvironment, userRow).
 export const STATS_ROUTE_HANDLER_DICT = {
   "GET /api/stats/review-sessions": getReviewSessionResponse,
 };
 
-async function getReviewSessionResponse(request, env) {
-  if (!env.STATS_API_TOKEN) return getJsonResponse({ errorString: "Not found." }, 404);
-  if (!(await isTokenMatching(request, env.STATS_API_TOKEN))) return getJsonResponse({ errorString: "Unauthorized." }, 401);
+async function getReviewSessionResponse(request, workerEnvironment) {
+  if (!workerEnvironment.STATS_API_TOKEN) return getJsonResponse({ errorString: "Not found." }, 404);
+  if (!(await isTokenMatching(request, workerEnvironment.STATS_API_TOKEN))) return getJsonResponse({ errorString: "Unauthorized." }, 401);
   const dayInteger = getDayIntegerFrom(new URL(request.url).searchParams.get("days"));
   if (dayInteger === null) return getJsonResponse({ errorString: `days: a whole number from 1 to ${MAX_DAY_INTEGER}.` }, 400);
-  await getSchemaReadyPromise(env);
+  await getSchemaReadyPromise(workerEnvironment);
   const startString = new Date(Date.now() - dayInteger * DAY_MILLISECOND_INTEGER).toISOString();
-  const { results: rowList } = await env.DB.prepare(REVIEW_SESSION_QUERY_STRING).bind(startString).all();
+  const { results: rowList } = await workerEnvironment.DB.prepare(REVIEW_SESSION_QUERY_STRING).bind(startString).all();
   return getJsonResponse({ rows: rowList });
 }
 

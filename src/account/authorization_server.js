@@ -8,21 +8,21 @@ const authorizationServerDict = {};
 /**
  * Gets the authorization server of this environment, made once per Worker instance.
  *
- * @param {object} env Worker env with SITE_ORIGIN and MCP_ORIGIN
+ * @param {object} workerEnvironment Worker env with SITE_ORIGIN and MCP_ORIGIN
  * @returns {OAuthAuthorizationServer} the server: fetch() answers the token, registration and metadata endpoints, validateToken() checks a token
  */
-export function getAuthorizationServer(env) {
-  return authorizationServerDict[env.SITE_ORIGIN] ??= getNewAuthorizationServer(env);
+export function getAuthorizationServer(workerEnvironment) {
+  return authorizationServerDict[workerEnvironment.SITE_ORIGIN] ??= getNewAuthorizationServer(workerEnvironment);
 }
 
-function getNewAuthorizationServer(env) {
-  const siteResourceString = `${env.SITE_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`;
+function getNewAuthorizationServer(workerEnvironment) {
+  const siteResourceString = `${workerEnvironment.SITE_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`;
   return new OAuthAuthorizationServer({
-    issuer: env.SITE_ORIGIN,
+    issuer: workerEnvironment.SITE_ORIGIN,
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
     scopesSupported: ["mcp"],
-    resources: [siteResourceString, `${env.MCP_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`],
+    resources: [siteResourceString, `${workerEnvironment.MCP_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`],
     defaultResource: siteResourceString,
     legacyGrantResource: siteResourceString,
   });

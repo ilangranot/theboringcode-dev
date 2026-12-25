@@ -15,14 +15,14 @@ const EXCHANGE_QUERY_STRING = `SELECT id AS idInteger, session_log.created_at AS
 /**
  * Gets a page of exchanges: a message and TBC's answer to it.
  *
- * @param {object} env Worker env with DB
+ * @param {object} workerEnvironment Worker env with DB
  * @param {{userIdInteger: number|null, startString: string, isNotrackIncluded: boolean}} filterDict whose exchanges (null for everyone's), since when (ISO time), and whether our own test calls count
  * @param {{callerKindString: string, isMcpIncluded: boolean, beforeIdInteger: number}} pageFilterDict who wrote (one of CALLER_KIND_LIST), whether calls over MCP count, and the id that all of the page's exchanges are below
  * @returns {Promise<{exchangeRowList: object[], isMoreLeft: boolean}>} the newest first; answerString is null when no answer was kept, "" for a review without findings
  */
-export async function getExchangePageDict(env, { userIdInteger, startString, isNotrackIncluded }, { callerKindString, isMcpIncluded, beforeIdInteger }) {
-  await Promise.all([getSchemaReadyPromise(env), getReceivedPromptSchemaReadyPromise(env)]);
-  const { results: exchangeRowList } = await env.DB.prepare(EXCHANGE_QUERY_STRING)
+export async function getExchangePageDict(workerEnvironment, { userIdInteger, startString, isNotrackIncluded }, { callerKindString, isMcpIncluded, beforeIdInteger }) {
+  await Promise.all([getSchemaReadyPromise(workerEnvironment), getReceivedPromptSchemaReadyPromise(workerEnvironment)]);
+  const { results: exchangeRowList } = await workerEnvironment.DB.prepare(EXCHANGE_QUERY_STRING)
     .bind(beforeIdInteger, startString, userIdInteger, userIdInteger, isNotrackIncluded ? 1 : 0, callerKindString, callerKindString, isMcpIncluded ? 1 : 0, PAGE_EXCHANGE_INTEGER + 1).all();
   return { exchangeRowList: exchangeRowList.slice(0, PAGE_EXCHANGE_INTEGER), isMoreLeft: exchangeRowList.length > PAGE_EXCHANGE_INTEGER };
 }

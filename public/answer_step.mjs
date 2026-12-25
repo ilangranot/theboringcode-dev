@@ -19,9 +19,9 @@ export function getAnswerStepElement({ idInteger }) {
 
 async function getAnswerTextString(idInteger) {
   try {
-    const response = await fetch(`/api/decisions/answer?id=${idInteger}`);
-    if (!response.ok) return FAILED_STRING;
-    const { answerString } = await response.json();
+    const answerResponse = await fetch(`/api/decisions/answer?id=${idInteger}`);
+    if (!answerResponse.ok) return FAILED_STRING;
+    const { answerString } = await answerResponse.json();
     return answerString === null ? NOT_KEPT_STRING : answerString || NO_FINDINGS_STRING;
   } catch {
     return FAILED_STRING;

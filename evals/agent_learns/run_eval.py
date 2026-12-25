@@ -126,7 +126,7 @@ def _get_report_string(result_list: list, model_string: str) -> str:
 
 
 def _get_average_string(value_list: list) -> str:
-    number_list = [float(value) for value in value_list if isinstance(value, (bool, int, float))]
+    number_list = [float(grade_value) for grade_value in value_list if isinstance(grade_value, (bool, int, float))]
     return f"{sum(number_list) / len(number_list):.2f}" if number_list else "-"
 
 
@@ -136,5 +136,5 @@ if __name__ == "__main__":
     argument_parser.add_argument("--model", default="sonnet")
     argument_parser.add_argument("--mcp-url", default="https://mcp.theboringcode.dev/mcp")
     argument_parser.add_argument("--conditions", default=",".join(CONDITION_PROMPT_DICT))
-    namespace = argument_parser.parse_args()
-    print(run_eval(namespace.runs, namespace.model, namespace.mcp_url, namespace.conditions.split(",")) / "report.md")
+    argument_namespace = argument_parser.parse_args()
+    print(run_eval(argument_namespace.runs, argument_namespace.model, argument_namespace.mcp_url, argument_namespace.conditions.split(",")) / "report.md")

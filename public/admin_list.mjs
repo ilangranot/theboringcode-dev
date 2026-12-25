@@ -10,10 +10,10 @@ import { getButtonElement, getElement, getParentElement } from "./page_element.m
  * @returns {Promise<void>}
  */
 export async function showAdminList(rowsElement, messageElement) {
-  const response = await fetch("/api/accounts").catch(() => null);
-  if (!response?.ok) return showMessage(messageElement, "The accounts couldn't be loaded. Reload the page to try again.");
+  const accountListResponse = await fetch("/api/accounts").catch(() => null);
+  if (!accountListResponse?.ok) return showMessage(messageElement, "The accounts couldn't be loaded. Reload the page to try again.");
   showMessage(messageElement, "");
-  const { accountList } = await response.json();
+  const { accountList } = await accountListResponse.json();
   rowsElement.replaceChildren(...accountList.map((accountDict) => getAccountRowElement(accountDict, (isAdmin) => setAdmin(accountDict, isAdmin))));
 
   async function setAdmin({ idInteger, usernameString }, isAdmin) {

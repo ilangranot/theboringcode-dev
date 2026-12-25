@@ -62,7 +62,7 @@ export function getCheckedIdentityDict(idTokenString, clientIdString, nonceStrin
 function getClaimDict(idTokenString) {
   try {
     const payloadString = (idTokenString || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payloadString), (character) => character.charCodeAt(0))));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payloadString), (binaryCharacterString) => binaryCharacterString.charCodeAt(0))));
   } catch {
     return null;
   }
@@ -72,6 +72,6 @@ function getRandomString() {
   return getBase64UrlString(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-function getBase64UrlString(bytes) {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function getBase64UrlString(sourceUint8Array) {
+  return btoa(String.fromCharCode(...sourceUint8Array)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }

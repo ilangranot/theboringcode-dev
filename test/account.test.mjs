@@ -6,18 +6,18 @@ import { unstable_startWorker } from "wrangler";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 const TEST_PASSWORD_STRING = "correct horse battery staple";
-let worker;
+let siteWorker;
 
 before(async () => {
-  worker = await unstable_startWorker({
+  siteWorker = await unstable_startWorker({
     config: "wrangler.jsonc",
     bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, ANTHROPIC_KEY_CHECK: { type: "plain_text", value: "skip" },
       GOOGLE_CLIENT_ID: { type: "plain_text", value: "test-client.apps.googleusercontent.com" }, GOOGLE_CLIENT_SECRET: { type: "plain_text", value: "test-secret" } },
     dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: "theboringcode.dev", secure: true } },
   });
-  await worker.ready;
+  await siteWorker.ready;
 });
-after(() => worker?.dispose());
+after(() => siteWorker?.dispose());
 
 test("sign up, see yourself, log out, log back in; wrong password and taken username are refused", async () => {
   const usernameString = getNewUsernameString();
@@ -36,7 +36,7 @@ test("sign up, see yourself, log out, log back in; wrong password and taken user
 test("bad usernames, short passwords and cross-site requests are refused", async () => {
   assert.equal((await getApiResponse("/api/signup", "POST", { username: "No Spaces", password: TEST_PASSWORD_STRING })).status, 400);
   assert.equal((await getApiResponse("/api/signup", "POST", { username: getNewUsernameString(), password: "short" })).status, 400);
-  const crossSiteResponse = await worker.fetch(`${SITE_URL_STRING}/api/signup`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://evil.example" }, body: "{}" });
+  const crossSiteResponse = await siteWorker.fetch(`${SITE_URL_STRING}/api/signup`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://evil.example" }, body: "{}" });
   assert.equal(crossSiteResponse.status, 403);
 });
 
@@ -60,11 +60,11 @@ test("more than 10 sign-in tries a minute from one address are refused", async (
 
 test("Google sign-in redirects to Google with a flow cookie, and a forged callback is refused", async () => {
   assert.equal((await (await getApiResponse("/api/auth/providers", "GET")).json()).isGoogleEnabled, true);
-  const startResponse = await worker.fetch(`${SITE_URL_STRING}/api/auth/google/start`, { redirect: "manual", headers: { "CF-Connecting-IP": getNewClientIpString() } });
+  const startResponse = await siteWorker.fetch(`${SITE_URL_STRING}/api/auth/google/start`, { redirect: "manual", headers: { "CF-Connecting-IP": getNewClientIpString() } });
   assert.equal(startResponse.status, 302);
   assert.match(startResponse.headers.get("location"), /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?client_id=test-client/);
   assert.match(startResponse.headers.get("set-cookie"), /^tbc_google_flow=[\w-]+\.[\w-]+\.[\w-]+; Path=\/api\/auth\/google\/callback; HttpOnly; Secure/);
-  const forgedResponse = await worker.fetch(`${SITE_URL_STRING}/api/auth/google/callback?state=forged&code=x`, { redirect: "manual", headers: { Cookie: "tbc_google_flow=real.nonce.verifier" } });
+  const forgedResponse = await siteWorker.fetch(`${SITE_URL_STRING}/api/auth/google/callback?state=forged&code=x`, { redirect: "manual", headers: { Cookie: "tbc_google_flow=real.nonce.verifier" } });
   assert.deepEqual([forgedResponse.status, forgedResponse.headers.get("location")], [302, "/account?error=google"]);
 });
 
@@ -77,9 +77,9 @@ test("deleting your account signs you out and frees your username", async () => 
 });
 
 test("the account page is served and kept out of search engines; /chat moved into it", async () => {
-  assert.equal((await worker.fetch(`${SITE_URL_STRING}/privacy`)).status, 200);
-  assert.match(await (await worker.fetch(`${SITE_URL_STRING}/account`)).text(), /<meta name="robots" content="noindex">/);
-  const chatResponse = await worker.fetch(`${SITE_URL_STRING}/chat`, { redirect: "manual" });
+  assert.equal((await siteWorker.fetch(`${SITE_URL_STRING}/privacy`)).status, 200);
+  assert.match(await (await siteWorker.fetch(`${SITE_URL_STRING}/account`)).text(), /<meta name="robots" content="noindex">/);
+  const chatResponse = await siteWorker.fetch(`${SITE_URL_STRING}/chat`, { redirect: "manual" });
   assert.deepEqual([chatResponse.status, chatResponse.headers.get("location")], [301, `${SITE_URL_STRING}/account#chat`]);
 });
 
@@ -103,11 +103,11 @@ test("staging answers with noindex on every response", async () => {
 
 function getApiResponse(pathString, methodString, bodyDict, cookieString = "", clientIpString = getNewClientIpString()) {
   const headerDict = { "Content-Type": "application/json", Origin: SITE_URL_STRING, Cookie: cookieString, "CF-Connecting-IP": clientIpString };
-  return worker.fetch(`${SITE_URL_STRING}${pathString}`, { method: methodString, headers: headerDict, body: bodyDict ? JSON.stringify(bodyDict) : undefined });
+  return siteWorker.fetch(`${SITE_URL_STRING}${pathString}`, { method: methodString, headers: headerDict, body: bodyDict ? JSON.stringify(bodyDict) : undefined });
 }
 
-function getCookieString(response) {
-  return response.headers.get("set-cookie").split(";")[0];
+function getCookieString(receivedResponse) {
+  return receivedResponse.headers.get("set-cookie").split(";")[0];
 }
 
 function getNewClientIpString() {

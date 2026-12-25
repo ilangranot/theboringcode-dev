@@ -21,16 +21,16 @@ const CALL_QUERY_STRING = `SELECT id AS idInteger, session_log.created_at AS cre
 /**
  * Gets the prompts TBC got, the topics the graph was missing, and the graph they ran on.
  *
- * @param {object} env Worker env with DB and ASSETS
+ * @param {object} workerEnvironment Worker env with DB and ASSETS
  * @param {{userIdInteger: number|null, startString: string, isNotrackIncluded: boolean}} filterDict whose calls (null for everyone's), since when (ISO time), and whether our own test calls count
  * @returns {Promise<{callRowList: object[], maxCallInteger: number, gapRowList: object[], treeDictList: object[], nodeDictList: object[]}>} the newest calls first, at most maxCallInteger
  */
-export async function getDecisionResultDict(env, filterDict) {
-  await Promise.all([getSchemaReadyPromise(env), getReceivedPromptSchemaReadyPromise(env)]);
+export async function getDecisionResultDict(workerEnvironment, filterDict) {
+  await Promise.all([getSchemaReadyPromise(workerEnvironment), getReceivedPromptSchemaReadyPromise(workerEnvironment)]);
   const { userIdInteger, startString, isNotrackIncluded } = filterDict;
-  const { results: callRowList } = await env.DB.prepare(CALL_QUERY_STRING).bind(startString, userIdInteger, userIdInteger, isNotrackIncluded ? 1 : 0, MAX_CALL_INTEGER).all();
-  const torahStore = await getTorahStore(env);
+  const { results: callRowList } = await workerEnvironment.DB.prepare(CALL_QUERY_STRING).bind(startString, userIdInteger, userIdInteger, isNotrackIncluded ? 1 : 0, MAX_CALL_INTEGER).all();
+  const torahStore = await getTorahStore(workerEnvironment);
   const treeDictList = getDecisionTreeList(torahStore);
   const { decisionDictList, leafDictList } = getReachableNodeDict(torahStore, treeDictList);
-  return { callRowList, maxCallInteger: MAX_CALL_INTEGER, gapRowList: await getDecisionGapRowList(env, filterDict), treeDictList, nodeDictList: [...decisionDictList, ...leafDictList] };
+  return { callRowList, maxCallInteger: MAX_CALL_INTEGER, gapRowList: await getDecisionGapRowList(workerEnvironment, filterDict), treeDictList, nodeDictList: [...decisionDictList, ...leafDictList] };
 }

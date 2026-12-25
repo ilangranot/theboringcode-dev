@@ -4,7 +4,7 @@ import gifenc from "gifenc";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PNG } from "pngjs";
 
-const { GIFEncoder, quantize, applyPalette } = gifenc;
+const { GIFEncoder, quantize: getQuantizedPalette, applyPalette } = gifenc;
 
 const ACCOUNT_URL_STRING = "https://theboringcode.dev/account";
 const OUTPUT_PATH_STRING = fileURLToPath(new URL("../../public/img/getting_started.gif", import.meta.url));
@@ -35,43 +35,43 @@ const CARD_STYLE_STRING = `
  * @throws Error if Chrome cannot be launched or the account page cannot be loaded
  */
 export async function makeGettingStartedGifAndAccountShot() {
-  const browser = await puppeteer.launch({ channel: "chrome", headless: true });
+  const chromeBrowser = await puppeteer.launch({ channel: "chrome", headless: true });
   try {
-    const page = await browser.newPage();
-    await page.setViewport({ width: WIDTH_INTEGER, height: HEIGHT_INTEGER });
-    const accountScreenshotBuffer = await getAccountScreenshotBuffer(page);
+    const browserPage = await chromeBrowser.newPage();
+    await browserPage.setViewport({ width: WIDTH_INTEGER, height: HEIGHT_INTEGER });
+    const accountScreenshotBuffer = await getAccountScreenshotBuffer(browserPage);
     mkdirSync(ACCOUNT_SHOT_DIRECTORY_PATH_STRING, { recursive: true });
-    writeFileSync(`${ACCOUNT_SHOT_DIRECTORY_PATH_STRING}account.png`, await getSignInCropBuffer(page));
+    writeFileSync(`${ACCOUNT_SHOT_DIRECTORY_PATH_STRING}account.png`, await getSignInCropBuffer(browserPage));
     const gifEncoder = GIFEncoder();
     for (const frameHtmlString of getFrameHtmlStringList(accountScreenshotBuffer.toString("base64"))) {
-      await page.setContent(frameHtmlString, { waitUntil: "load" });
-      const frameBuffer = Buffer.from(await page.screenshot({ type: "png" }));
+      await browserPage.setContent(frameHtmlString, { waitUntil: "load" });
+      const frameBuffer = Buffer.from(await browserPage.screenshot({ type: "png" }));
       addFrameToGifEncoder(gifEncoder, PNG.sync.read(frameBuffer));
     }
     gifEncoder.finish();
     writeFileSync(OUTPUT_PATH_STRING, gifEncoder.bytes());
   } finally {
-    await browser.close();
+    await chromeBrowser.close();
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await makeGettingStartedGifAndAccountShot();
 
-async function getAccountScreenshotBuffer(page) {
-  await page.goto(ACCOUNT_URL_STRING, { waitUntil: "networkidle2" });
-  return Buffer.from(await page.screenshot({ type: "png" }));
+async function getAccountScreenshotBuffer(browserPage) {
+  await browserPage.goto(ACCOUNT_URL_STRING, { waitUntil: "networkidle2" });
+  return Buffer.from(await browserPage.screenshot({ type: "png" }));
 }
 
-async function getSignInCropBuffer(page) {
-  const signInBoundingBox = await (await page.$("#signed-out")).boundingBox();
-  const commandLineBoundingBox = await (await page.$("main > .cmd")).boundingBox();
-  const clip = {
+async function getSignInCropBuffer(browserPage) {
+  const signInBoundingBox = await (await browserPage.$("#signed-out")).boundingBox();
+  const commandLineBoundingBox = await (await browserPage.$("main > .cmd")).boundingBox();
+  const screenshotClipDict = {
     x: signInBoundingBox.x - ACCOUNT_SHOT_PADDING_INTEGER,
     y: commandLineBoundingBox.y - ACCOUNT_SHOT_PADDING_INTEGER,
     width: signInBoundingBox.width + 2 * ACCOUNT_SHOT_PADDING_INTEGER,
     height: signInBoundingBox.y + signInBoundingBox.height - commandLineBoundingBox.y + 2 * ACCOUNT_SHOT_PADDING_INTEGER,
   };
-  return Buffer.from(await page.screenshot({ type: "png", clip }));
+  return Buffer.from(await browserPage.screenshot({ type: "png", clip: screenshotClipDict }));
 }
 
 function getFrameHtmlStringList(accountScreenshotBase64String) {
@@ -91,6 +91,6 @@ function getCardHtmlString(stepInteger, bodyHtmlString, isStepLabelHidden = fals
 
 function addFrameToGifEncoder(gifEncoder, pngImage) {
   const rgbaByteArray = new Uint8Array(pngImage.data);
-  const paletteColorList = quantize(rgbaByteArray, PALETTE_COLOR_COUNT_INTEGER);
+  const paletteColorList = getQuantizedPalette(rgbaByteArray, PALETTE_COLOR_COUNT_INTEGER);
   gifEncoder.writeFrame(applyPalette(rgbaByteArray, paletteColorList), pngImage.width, pngImage.height, { palette: paletteColorList, delay: FRAME_DELAY_MILLISECONDS_INTEGER });
 }
