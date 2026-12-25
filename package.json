@@ -22,10 +22,10 @@
     "pngjs": "^7.0.0",
     "puppeteer-core": "^26.3.0",
     "vis-network": "^10.3.7",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@cloudflare/workers-oauth-provider": "^1.5.0",
     "theboringcode-mcp": "https://codeload.github.com/ilangranot/theboringcode-mcp/tar.gz/0174b78beaf440cea852d82acae2718501d7ae22"
   }
