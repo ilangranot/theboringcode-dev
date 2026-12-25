@@ -2,7 +2,7 @@
 // serve Markdown to agents that ask for it, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
-// and .ttl (agents, no JS) are sent server-side via the GA4 Measurement Protocol.
+// and .ttl (agents, no JS) and /sparql are sent server-side via the GA4 Measurement Protocol. MCP and /review calls never go to GA: Grafana has them.
 // Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
 // Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 // Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
@@ -31,12 +31,12 @@ const TRACKING_COOKIE_DICT = {
 
 const AUTHORIZATION_SERVER_PATH_LIST = ["/oauth/token", "/oauth/register", "/.well-known/oauth-authorization-server"];
 // Agents connected before mcp.theboringcode.dev existed use these addresses, so they keep working.
-const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review"];
-const MCP_METADATA_PATH_STRING = "/.well-known/oauth-protected-resource/mcp/account";
+const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-protected-resource/mcp/account"];
 
 export default {
   async fetch(request, env, ctx) {
-    const response = isMcpRequest(request, env) ? await getForwardedMcpResponse(request, env, ctx) : await getLoggedResponse(request, env, ctx, {
+    // The MCP Worker answers and logs its own requests, so they aren't logged here too.
+    const response = isMcpRequest(request, env) ? await env.MCP.fetch(request) : await getLoggedResponse(request, env, ctx, {
       getResponse: () => getRoutedResponse(request, env, ctx),
       getVisitorDict: (response) => getVisitorDict(request, response, env),
     });
@@ -57,15 +57,7 @@ export default {
 
 function isMcpRequest(request, env) {
   const { origin: originString, pathname: pathString } = new URL(request.url);
-  return originString === env.SITE_ORIGIN && [...MCP_PATH_LIST, MCP_METADATA_PATH_STRING].includes(pathString);
-}
-
-// The MCP Worker answers and logs it, so it isn't logged here too.
-async function getForwardedMcpResponse(request, env, ctx) {
-  const url = new URL(request.url);
-  const response = await env.MCP.fetch(request);
-  if (MCP_PATH_LIST.includes(url.pathname) && response.status !== 401) ctx.waitUntil(sendAgentFetchEvent(request, url, env));
-  return response;
+  return originString === env.SITE_ORIGIN && MCP_PATH_LIST.includes(pathString);
 }
 
 async function getRoutedResponse(request, env, ctx) {

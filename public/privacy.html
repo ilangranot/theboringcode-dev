@@ -43,7 +43,7 @@
     <h2>Analytics</h2>
     <ul>
       <li>Pages use Google Analytics, which sets cookies (<a href="https://policies.google.com/technologies/partner-sites">how Google uses this data</a>).</li>
-      <li>When an agent fetches our Markdown, text or endpoints, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address.</li>
+      <li>When an agent fetches our Markdown or text, or queries the graph at <code>/sparql</code>, we tell Google Analytics the page, the user agent and the country and region; no cookies, and no IP address. MCP and review calls are never sent to Google.</li>
       <li>We log each page view and each session with our MCP server, /review, /sparql, sign-in, account pages and Markdown: the time, IP address, user agent, location from the IP, the page and where you came from, the agent's name and version, which tool it called, your account if you're signed in, the tokens used, how long it took, how it went and, for a review, a question or a chat message, which questions of our decision graph it went through. Never code or answers; the messages and answers described above are kept apart from this log, and so is TBC's memory. We keep this log, also after you delete your account. Anonymous visitors get a keyed hash of their IP address and user agent, so returning sessions can be counted; this key, or your account id if you're signed in, also goes to our usage statistics on Cloudflare; of a review's answer, this log has only whether it was clean and how many findings it listed.</li>
     </ul>
     <h2>Where it lives, and who else gets it</h2>
