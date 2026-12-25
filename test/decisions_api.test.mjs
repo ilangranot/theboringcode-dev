@@ -13,10 +13,10 @@ const { addReceivedPromptRow } = await import("theboringcode-mcp/src/session_log
 
 const PASSWORD_STRING = "correct horse battery staple";
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
-const { testDatabase, DB } = getSqliteD1Dict();
-const env = { DB, GRAPH_WALK: "on", OWNER_USER_ID: "1", KEY_ENCRYPTION_SECRET: "x".repeat(44) };
+const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
+const testWorkerEnvironment = { DB: testDatabaseBinding, GRAPH_WALK: "on", OWNER_USER_ID: "1", KEY_ENCRYPTION_SECRET: "x".repeat(44) };
 const getApiResponse = (pathString, methodString, bodyDict, cookieString = "") => getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}${pathString}`, {
-  method: methodString, headers: { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), env, {});
+  method: methodString, headers: { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), testWorkerEnvironment, {});
 // The first account is the owner's.
 const { cookieString: ownerCookieString, userIdInteger: ownerUserIdInteger } = await getSignedUpDict("gap_owner");
 
@@ -24,16 +24,16 @@ test("a user sees only their own calls and gaps, even with a reused id; only the
   const getDecisionsResponse = (queryString, cookieString) => getApiResponse(`/api/decisions${queryString}`, "GET", null, cookieString);
   assert.equal((await getDecisionsResponse("")).status, 401);
   const { cookieString, userIdInteger } = await getSignedUpDict("gap_user");
-  assert.equal(String(ownerUserIdInteger), env.OWNER_USER_ID);
-  await addDecisionGapRowList(env, { toolString: "review_code_changes", gapStringList: ["rare", "often", "often"], userIdInteger });
-  await addDecisionGapRowList(env, { toolString: "review_code_changes", gapStringList: ["someone else's"], userIdInteger: 999 });
-  await getSchemaReadyPromise(env);
+  assert.equal(String(ownerUserIdInteger), testWorkerEnvironment.OWNER_USER_ID);
+  await addDecisionGapRowList(testWorkerEnvironment, { toolString: "review_code_changes", gapStringList: ["rare", "often", "often"], userIdInteger });
+  await addDecisionGapRowList(testWorkerEnvironment, { toolString: "review_code_changes", gapStringList: ["someone else's"], userIdInteger: 999 });
+  await getSchemaReadyPromise(testWorkerEnvironment);
   const insertCall = (createdAtString, callUserIdInteger, isNotrackInteger, decisionPathString) => testDatabase.prepare("INSERT INTO session_log (created_at, session_type, mcp_tool, user_id, is_notrack, graph_coverage, decision_path) VALUES (?, 'mcp', 'review_code_changes', ?, ?, 'covered', ?)")
     .run(createdAtString, callUserIdInteger, isNotrackInteger, decisionPathString);
   insertCall(new Date(Date.now() - 86400000).toISOString(), userIdInteger, 0, "before the sign-up");
   insertCall(new Date().toISOString(), userIdInteger, 1, "mine");
   insertCall(new Date().toISOString(), 999, 0, "someone else's");
-  await addReceivedPromptRow(env, { sessionLogIdInteger: testDatabase.prepare("SELECT id FROM session_log WHERE decision_path = 'mine'").get().id, createdAtString: new Date().toISOString(), userIdInteger, promptString: "my prompt" });
+  await addReceivedPromptRow(testWorkerEnvironment, { sessionLogIdInteger: testDatabase.prepare("SELECT id FROM session_log WHERE decision_path = 'mine'").get().id, createdAtString: new Date().toISOString(), userIdInteger, promptString: "my prompt" });
   const getPathList = ({ callRowList }) => callRowList.map(({ decisionPathString }) => decisionPathString);
   const mineDict = await (await getDecisionsResponse("", cookieString)).json();
   assert.deepEqual(mineDict.gapRowList.map(({ decisionString, callInteger }) => [decisionString, callInteger]), [["often", 2], ["rare", 1]]);
@@ -54,7 +54,7 @@ test("a user reads the answers to their own prompts only; the owner reads everyo
   const getAnswerResponse = (idString, cookieString) => getApiResponse(`/api/decisions/answer?id=${idString}`, "GET", null, cookieString);
   const getAnswer = async (idString, cookieString) => (await (await getAnswerResponse(idString, cookieString)).json()).answerString;
   const { cookieString, userIdInteger } = await getSignedUpDict("answer_user");
-  const addAnswer = (sessionLogIdInteger, promptUserIdInteger, answerString) => addReceivedPromptRow(env, { sessionLogIdInteger, createdAtString: new Date().toISOString(), userIdInteger: promptUserIdInteger, promptString: "a prompt", answerString });
+  const addAnswer = (sessionLogIdInteger, promptUserIdInteger, answerString) => addReceivedPromptRow(testWorkerEnvironment, { sessionLogIdInteger, createdAtString: new Date().toISOString(), userIdInteger: promptUserIdInteger, promptString: "a prompt", answerString });
   await addAnswer(9001, userIdInteger, "my answer");
   await addAnswer(9002, null, "an anonymous caller's answer");
   await addAnswer(9003, userIdInteger, "");
@@ -97,7 +97,7 @@ test("the history has a user's own messages and answers only, a page at a time; 
   const addExchange = async (exchangeUserIdInteger, promptString, columnDict = {}) => {
     insertRow({ mcp_tool: "talk_to_theboringcode", user_id: exchangeUserIdInteger, ...columnDict });
     const { idInteger, createdAtString } = testDatabase.prepare("SELECT id AS idInteger, created_at AS createdAtString FROM session_log ORDER BY id DESC LIMIT 1").get();
-    await addReceivedPromptRow(env, { sessionLogIdInteger: idInteger, createdAtString, userIdInteger: exchangeUserIdInteger, promptString, answerString: `answer to ${promptString}` });
+    await addReceivedPromptRow(testWorkerEnvironment, { sessionLogIdInteger: idInteger, createdAtString, userIdInteger: exchangeUserIdInteger, promptString, answerString: `answer to ${promptString}` });
   };
   const getHistoryDict = async (queryString, historyCookieString = cookieString) => (await getApiResponse(`/api/decisions/history${queryString}`, "GET", null, historyCookieString)).json();
   await addExchange(userIdInteger, "before the sign-up", { created_at: new Date(Date.now() - 86400000).toISOString() });
@@ -122,8 +122,8 @@ test("deleting the memory deletes the gaps", async () => {
   const signupResponse = await getApiResponse("/api/signup", "POST", { username: "gap_user_2", password: "correct horse battery staple" });
   const cookieString = signupResponse.headers.get("set-cookie").split(";")[0];
   const userIdInteger = testDatabase.prepare("SELECT id FROM users WHERE username = 'gap_user_2'").get().id;
-  const getUserGapList = () => testDatabase.prepare("SELECT decision FROM decision_gap WHERE user_id = ? ORDER BY id").all(userIdInteger).map(({ decision }) => decision);
-  await addDecisionGapRowList(env, { toolString: "review_code_changes", gapStringList: ["new"], userIdInteger });
+  const getUserGapList = () => testDatabase.prepare("SELECT decision FROM decision_gap WHERE user_id = ? ORDER BY id").all(userIdInteger).map(({ decision: decisionString }) => decisionString);
+  await addDecisionGapRowList(testWorkerEnvironment, { toolString: "review_code_changes", gapStringList: ["new"], userIdInteger });
   assert.deepEqual(getUserGapList(), ["new"]);
   assert.equal((await getApiResponse("/api/memory", "DELETE", null, cookieString)).status, 204);
   assert.deepEqual(getUserGapList(), []);

@@ -78,15 +78,15 @@
 <script>
   const chatMessageList = [];
   const getApiDict = async (pathString, methodString = "GET", bodyDict) => {
-    const response = await fetch(pathString, { method: methodString, headers: { "Content-Type": "application/json" }, body: bodyDict && JSON.stringify(bodyDict) });
-    const resultDict = await response.json();
+    const apiResponse = await fetch(pathString, { method: methodString, headers: { "Content-Type": "application/json" }, body: bodyDict && JSON.stringify(bodyDict) });
+    const resultDict = await apiResponse.json();
     document.getElementById("message").textContent = resultDict.errorString || "";
-    return response.ok ? resultDict : null;
+    return apiResponse.ok ? resultDict : null;
   };
   const showUsage = async () => {
-    const response = await fetch("/api/usage");
-    if (!response.ok) return;
-    const { dayInteger, usageRowList, totalCostMicrodollarInteger, trialDict, isKeySet, largestCallPromptTokenInteger, contextWindowTokenInteger, projectCountInteger } = await response.json();
+    const usageResponse = await fetch("/api/usage");
+    if (!usageResponse.ok) return;
+    const { dayInteger, usageRowList, totalCostMicrodollarInteger, trialDict, isKeySet, largestCallPromptTokenInteger, contextWindowTokenInteger, projectCountInteger } = await usageResponse.json();
     const getDollarString = (microdollarInteger) => (microdollarInteger > 0 && microdollarInteger < 10000 ? "<$0.01" : `$${(microdollarInteger / 1000000).toFixed(2)}`);
     const getRowElement = (labelString, countIntegerList, microdollarInteger, prefixString = "") => {
       const rowElement = document.createElement("tr");
@@ -109,13 +109,13 @@
     document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls at /mcp/account.` : `Nothing in the last ${dayInteger} days yet.`;
   };
   const showGithub = async () => {
-    const response = await fetch("/api/github");
-    document.getElementById("github").hidden = !response.ok && response.status !== 502;
-    if (!response.ok) {
-      if (response.status === 502) document.getElementById("github-status").textContent = (await response.json()).errorString;
+    const githubResponse = await fetch("/api/github");
+    document.getElementById("github").hidden = !githubResponse.ok && githubResponse.status !== 502;
+    if (!githubResponse.ok) {
+      if (githubResponse.status === 502) document.getElementById("github-status").textContent = (await githubResponse.json()).errorString;
       return;
     }
-    const { isConnected, githubLoginString, repositoryNameList } = await response.json();
+    const { isConnected, githubLoginString, repositoryNameList } = await githubResponse.json();
     document.getElementById("github-status").textContent = isConnected ? `connected as @${githubLoginString}` : "";
     document.getElementById("github-hint").hidden = isConnected;
     document.getElementById("github-repos").replaceChildren(...repositoryNameList.map((repositoryNameString) => Object.assign(document.createElement("li"), { textContent: repositoryNameString })));
@@ -124,10 +124,10 @@
     document.getElementById("github-uninstall").hidden = !isConnected;
   };
   const showJira = async () => {
-    const response = await fetch("/api/jira");
-    document.getElementById("jira").hidden = !response.ok;
-    if (!response.ok) return;
-    const { isConnected, siteNameList } = await response.json();
+    const jiraResponse = await fetch("/api/jira");
+    document.getElementById("jira").hidden = !jiraResponse.ok;
+    if (!jiraResponse.ok) return;
+    const { isConnected, siteNameList } = await jiraResponse.json();
     document.getElementById("jira-status").textContent = isConnected ? `connected: ${siteNameList.join(", ")}` : "";
     document.getElementById("jira-hint").hidden = isConnected;
     document.getElementById("jira-connect").hidden = isConnected;
@@ -159,40 +159,40 @@
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
     document.getElementById("delete-key").hidden = !meDict.isKeySet;
   };
-  document.getElementById("auth-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const formData = new FormData(event.target);
-    const pathString = event.submitter.dataset.action === "signup" ? "/api/signup" : "/api/login";
+  document.getElementById("auth-form").addEventListener("submit", async (authSubmitEvent) => {
+    authSubmitEvent.preventDefault();
+    const formData = new FormData(authSubmitEvent.target);
+    const pathString = authSubmitEvent.submitter.dataset.action === "signup" ? "/api/signup" : "/api/login";
     showMe(await getApiDict(pathString, "POST", { username: formData.get("username"), password: formData.get("password") }));
   });
-  document.getElementById("key-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const meDict = await getApiDict("/api/anthropic-key", "PUT", { anthropicKey: new FormData(event.target).get("anthropicKey") });
-    if (meDict) { event.target.reset(); showMe(meDict); }
+  document.getElementById("key-form").addEventListener("submit", async (keySubmitEvent) => {
+    keySubmitEvent.preventDefault();
+    const meDict = await getApiDict("/api/anthropic-key", "PUT", { anthropicKey: new FormData(keySubmitEvent.target).get("anthropicKey") });
+    if (meDict) { keySubmitEvent.target.reset(); showMe(meDict); }
   });
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
   document.getElementById("github-disconnect").addEventListener("click", async () => { await fetch("/api/github", { method: "DELETE" }); showGithub(); });
   document.getElementById("jira-disconnect").addEventListener("click", async () => { await fetch("/api/jira", { method: "DELETE" }); showJira(); });
   document.getElementById("delete-memory").addEventListener("click", async () => {
-    const response = await fetch("/api/memory", { method: "DELETE" });
-    if (response.status === 401) { showMe(null); return; }
-    document.getElementById("message").textContent = response.ok ? "Deleted." : "Couldn't delete. Try again.";
+    const memoryDeleteResponse = await fetch("/api/memory", { method: "DELETE" });
+    if (memoryDeleteResponse.status === 401) { showMe(null); return; }
+    document.getElementById("message").textContent = memoryDeleteResponse.ok ? "Deleted." : "Couldn't delete. Try again.";
   });
   document.getElementById("logout").addEventListener("click", async () => { await getApiDict("/api/logout", "POST"); showMe(null); });
-  document.getElementById("chat-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
+  document.getElementById("chat-form").addEventListener("submit", async (chatSubmitEvent) => {
+    chatSubmitEvent.preventDefault();
     const statusElement = document.getElementById("status");
-    const messageString = new FormData(event.target).get("message").trim();
+    const messageString = new FormData(chatSubmitEvent.target).get("message").trim();
     if (!messageString) return;
     chatMessageList.push({ role: "user", content: messageString });
     addChatLine("user", messageString);
-    event.target.reset();
+    chatSubmitEvent.target.reset();
     statusElement.textContent = "thinking…";
-    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageList: chatMessageList }) });
-    const resultDict = await response.json();
+    const chatResponse = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageList: chatMessageList }) });
+    const resultDict = await chatResponse.json();
     statusElement.textContent = "";
-    if (response.status === 401) { showMe(null); return; }
-    if (!response.ok) { chatMessageList.pop(); statusElement.textContent = resultDict.errorString; return; }
+    if (chatResponse.status === 401) { showMe(null); return; }
+    if (!chatResponse.ok) { chatMessageList.pop(); statusElement.textContent = resultDict.errorString; return; }
     chatMessageList.push({ role: "assistant", content: resultDict.replyString });
     addChatLine("assistant", resultDict.replyString);
     showUsage();
@@ -200,12 +200,12 @@
   const ERROR_MESSAGE_DICT = { google: "Google sign-in didn't go through. Try again.", google_off: "Google sign-in isn't switched on yet.", too_many: "Too many tries. Wait a minute.", github: "GitHub didn't connect. Try again.", github_off: "GitHub isn't switched on yet.", jira: "Jira didn't connect. Try again.", jira_off: "Jira isn't switched on yet." };
   const errorCodeString = new URLSearchParams(location.search).get("error");
   if (errorCodeString) document.getElementById("message").textContent = ERROR_MESSAGE_DICT[errorCodeString] || "";
-  document.getElementById("delete-account").addEventListener("click", async (event) => {
-    if (event.target.dataset.isArmed !== "true") { event.target.dataset.isArmed = "true"; event.target.textContent = "click again to delete for good"; return; }
+  document.getElementById("delete-account").addEventListener("click", async (deleteClickEvent) => {
+    if (deleteClickEvent.target.dataset.isArmed !== "true") { deleteClickEvent.target.dataset.isArmed = "true"; deleteClickEvent.target.textContent = "click again to delete for good"; return; }
     if (await getApiDict("/api/account", "DELETE")) { showMe(null); document.getElementById("message").textContent = "Account deleted."; }
   });
-  fetch("/api/auth/providers").then((response) => response.json()).then((providerDict) => { document.getElementById("google").hidden = !providerDict.isGoogleEnabled; });
-  fetch("/api/me").then((response) => response.ok ? response.json() : null).then(showMe);
+  fetch("/api/auth/providers").then((providerResponse) => providerResponse.json()).then((providerDict) => { document.getElementById("google").hidden = !providerDict.isGoogleEnabled; });
+  fetch("/api/me").then((accountResponse) => accountResponse.ok ? accountResponse.json() : null).then(showMe);
 </script>
 </body>
 </html>

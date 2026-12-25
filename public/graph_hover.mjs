@@ -94,20 +94,20 @@ export class GraphHover {
     return { titleString: decisionPath.getStepTitleString(stepIdString), visitList: getStepVisitList(callRowList, stepIdString) };
   }
 
-  #runLater(run, millisecondInteger = LEAVE_MILLISECOND_INTEGER) {
+  #runLater(runDelayedCallback, millisecondInteger = LEAVE_MILLISECOND_INTEGER) {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(run, millisecondInteger);
+    this.#timer = setTimeout(runDelayedCallback, millisecondInteger);
   }
 
-  #showBubble({ x, y }) {
+  #showBubble({ x: pointerXNumber, y: pointerYNumber }) {
     const { titleString, visitList } = this.#openHoverDict;
     this.#bubbleElement.replaceChildren(getElement("strong", "", titleString), ...(visitList.length ? this.#getVisitElementList(visitList) : [getElement("span", "text-secondary", "No prompt in this view came through here.")]));
     this.#bubbleElement.disabled = !visitList.length;
     this.#bubbleElement.hidden = false;
-    const { left, top } = this.#graphElement.getBoundingClientRect();
+    const { left: graphLeftNumber, top: graphTopNumber } = this.#graphElement.getBoundingClientRect();
     const { offsetWidth, offsetHeight } = this.#bubbleElement;
-    this.#bubbleElement.style.left = `${getFittingInteger(left + x, offsetWidth, window.innerWidth)}px`;
-    this.#bubbleElement.style.top = `${getFittingInteger(top + y, offsetHeight, window.innerHeight)}px`;
+    this.#bubbleElement.style.left = `${getFittingInteger(graphLeftNumber + pointerXNumber, offsetWidth, window.innerWidth)}px`;
+    this.#bubbleElement.style.top = `${getFittingInteger(graphTopNumber + pointerYNumber, offsetHeight, window.innerHeight)}px`;
   }
 
   #getVisitElementList(visitList) {

@@ -87,10 +87,10 @@ function getAesKey(secretString) {
   return crypto.subtle.importKey("raw", getBytesFromBase64(secretString), "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-function getBase64String(bytes) {
-  return btoa(String.fromCharCode(...bytes));
+function getBase64String(sourceUint8Array) {
+  return btoa(String.fromCharCode(...sourceUint8Array));
 }
 
 function getBytesFromBase64(base64String) {
-  return Uint8Array.from(atob(base64String), (character) => character.charCodeAt(0));
+  return Uint8Array.from(atob(base64String), (binaryCharacterString) => binaryCharacterString.charCodeAt(0));
 }

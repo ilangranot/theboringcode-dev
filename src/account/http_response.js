@@ -19,9 +19,9 @@ export function getCookieString(request, cookieNameString) {
  * @returns {Response} a 302
  */
 export function getRedirectResponse(locationString, ...cookieStringList) {
-  const headers = new Headers({ Location: locationString, "Cache-Control": "no-store" });
-  for (const cookieString of cookieStringList) headers.append("Set-Cookie", cookieString);
-  return new Response(null, { status: 302, headers });
+  const redirectHeaders = new Headers({ Location: locationString, "Cache-Control": "no-store" });
+  for (const cookieString of cookieStringList) redirectHeaders.append("Set-Cookie", cookieString);
+  return new Response(null, { status: 302, headers: redirectHeaders });
 }
 
 /**

@@ -19,59 +19,59 @@ await addSessionLogRow("anon:reader", 5, {});
 await addSessionLogRow("anon:old-reviewer", 8 * 24 * 60, { review_finding_count: 2, is_clean_review: 0 });
 
 test("without STATS_API_TOKEN the route is 404", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`, getEnvDict({ STATS_API_TOKEN: undefined }));
-  assert.equal(response.status, 404);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`, getEnvDict({ STATS_API_TOKEN: undefined }));
+  assert.equal(statsResponse.status, 404);
 });
 
 test("a wrong token is 401", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions", "Bearer wrong-token");
-  assert.equal(response.status, 401);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions", "Bearer wrong-token");
+  assert.equal(statsResponse.status, 401);
 });
 
 test("a missing Authorization header is 401", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions", null);
-  assert.equal(response.status, 401);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions", null);
+  assert.equal(statsResponse.status, 401);
 });
 
 test("days=0 is 400", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions?days=0", `Bearer ${TOKEN_STRING}`);
-  assert.equal(response.status, 400);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=0", `Bearer ${TOKEN_STRING}`);
+  assert.equal(statsResponse.status, 400);
 });
 
 test("days=abc is 400", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions?days=abc", `Bearer ${TOKEN_STRING}`);
-  assert.equal(response.status, 400);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=abc", `Bearer ${TOKEN_STRING}`);
+  assert.equal(statsResponse.status, 400);
 });
 
 test("days=366 is 400", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions?days=366", `Bearer ${TOKEN_STRING}`);
-  assert.equal(response.status, 400);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=366", `Bearer ${TOKEN_STRING}`);
+  assert.equal(statsResponse.status, 400);
 });
 
 test("the right token gets uncached JSON", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`);
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "application/json");
-  assert.equal(response.headers.get("cache-control"), "no-store");
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions", `Bearer ${TOKEN_STRING}`);
+  assert.equal(statsResponse.status, 200);
+  assert.equal(statsResponse.headers.get("content-type"), "application/json");
+  assert.equal(statsResponse.headers.get("cache-control"), "no-store");
 });
 
 test("the query counts only sessions with a review, per day, from session_log", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`);
-  assert.deepEqual(await response.json(), { rows: [{ day: SESSION_DAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`);
+  assert.deepEqual(await statsResponse.json(), { rows: [{ day: SESSION_DAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
 });
 
 test("a session older than the days window is left out", async () => {
-  const response = await getStatsResponse("/api/stats/review-sessions?days=30", `Bearer ${TOKEN_STRING}`);
-  assert.equal((await response.json()).rows.length, 2);
+  const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=30", `Bearer ${TOKEN_STRING}`);
+  assert.equal((await statsResponse.json()).rows.length, 2);
 });
 
 function getEnvDict(overrideDict = {}) {
   return { DB: SHARED_DB, STATS_API_TOKEN: TOKEN_STRING, ...overrideDict };
 }
 
-function getStatsResponse(pathString, authorizationString, env = getEnvDict()) {
+function getStatsResponse(pathString, authorizationString, testWorkerEnvironment = getEnvDict()) {
   const headerDict = authorizationString ? { Authorization: authorizationString } : {};
-  return getAccountApiResponse(new Request(`https://theboringcode.dev${pathString}`, { headers: headerDict }), env);
+  return getAccountApiResponse(new Request(`https://theboringcode.dev${pathString}`, { headers: headerDict }), testWorkerEnvironment);
 }
 
 async function addSessionLogRow(visitorKeyString, minuteAgoInteger, reviewDict) {

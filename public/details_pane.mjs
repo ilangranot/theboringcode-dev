@@ -17,7 +17,7 @@ export class DetailsPane {
   constructor(dialogElement, { onShowInGraph }) {
     this.dialogElement = dialogElement;
     this.onShowInGraph = onShowInGraph;
-    dialogElement.addEventListener("click", ({ target }) => { if (target === dialogElement || target.closest("[data-pane=close]")) dialogElement.close(); });
+    dialogElement.addEventListener("click", ({ target: clickedElement }) => { if (clickedElement === dialogElement || clickedElement.closest("[data-pane=close]")) dialogElement.close(); });
   }
 
   /**

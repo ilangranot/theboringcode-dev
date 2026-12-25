@@ -6,24 +6,24 @@ import { unstable_startWorker } from "wrangler";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 const TEST_TRIAL_KEY_STRING = "sk-ant-test-trial-key-not-real-000000";
-let worker;
+let siteWorker;
 
 before(async () => {
-  worker = await unstable_startWorker({
+  siteWorker = await unstable_startWorker({
     config: "wrangler.jsonc",
     bindings: { KEY_ENCRYPTION_SECRET: { type: "plain_text", value: randomBytes(32).toString("base64") }, TRIAL_ANTHROPIC_API_KEY: { type: "plain_text", value: TEST_TRIAL_KEY_STRING } },
     dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: "theboringcode.dev", secure: true } },
   });
-  await worker.ready;
+  await siteWorker.ready;
 });
-after(() => worker?.dispose());
+after(() => siteWorker?.dispose());
 
 test("a new account starts with $1.50 of trial when the trial key is set", async () => {
-  const signupResponse = await worker.fetch(`${SITE_URL_STRING}/api/signup`, {
+  const signupResponse = await siteWorker.fetch(`${SITE_URL_STRING}/api/signup`, {
     method: "POST", headers: { "Content-Type": "application/json", Origin: SITE_URL_STRING, "CF-Connecting-IP": `10.7.${randomBytes(2).join(".")}` },
     body: JSON.stringify({ username: `trial_${randomBytes(5).toString("hex")}`, password: "correct horse battery staple" }),
   });
   assert.equal((await signupResponse.json()).trialLeftCentInteger, 150);
-  const meDict = await (await worker.fetch(`${SITE_URL_STRING}/api/me`, { headers: { Cookie: signupResponse.headers.get("set-cookie").split(";")[0] } })).json();
+  const meDict = await (await siteWorker.fetch(`${SITE_URL_STRING}/api/me`, { headers: { Cookie: signupResponse.headers.get("set-cookie").split(";")[0] } })).json();
   assert.equal(meDict.trialLeftCentInteger, 150);
 });

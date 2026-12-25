@@ -102,43 +102,43 @@ export class DecisionGraph {
     const foundKeySet = getKeySet(this.#pickedWalkList.filter(({ isPass }) => !isPass));
     const passKeySet = getKeySet(this.#pickedWalkList.filter(({ isPass }) => isPass));
     const maxCountInteger = Math.max(...Object.values(this.#stepCountDict), 1);
-    this.#edgeDataSet.update(this.#edgeDataSet.get().map(({ id }) => {
-      const countInteger = this.#stepCountDict[id];
-      const styleDict = { width: getWidthNumber(countInteger, maxCountInteger), color: getEdgeColorDict({ isTaken: Boolean(countInteger), isFound: foundKeySet.has(id), isPass: passKeySet.has(id), isAnyPicked: this.#pickedWalkList.length > 0 }) };
-      return { id, ...styleDict, ...this.#getHighlightedEdgeStyleDict(id, styleDict) };
+    this.#edgeDataSet.update(this.#edgeDataSet.get().map(({ id: edgeIdString }) => {
+      const countInteger = this.#stepCountDict[edgeIdString];
+      const styleDict = { width: getWidthNumber(countInteger, maxCountInteger), color: getEdgeColorDict({ isTaken: Boolean(countInteger), isFound: foundKeySet.has(edgeIdString), isPass: passKeySet.has(edgeIdString), isAnyPicked: this.#pickedWalkList.length > 0 }) };
+      return { id: edgeIdString, ...styleDict, ...this.#getHighlightedEdgeStyleDict(edgeIdString, styleDict) };
     }));
     this.#setNodeStyles(foundKeySet, passKeySet);
   }
 
-  #getHighlightedEdgeStyleDict(edgeIdString, { width, color }) {
+  #getHighlightedEdgeStyleDict(edgeIdString, { width: edgeWidthNumber, color: edgeColorDict }) {
     if (!this.#highlightKeySet) return {};
-    if (this.#highlightKeySet.has(edgeIdString)) return { width: Math.max(width, MIN_HIGHLIGHT_WIDTH_NUMBER), color: { ...getSteadyColorDict(COLOR_DICT.picked), opacity: 1 } };
-    return { color: { ...color, opacity: DIM_OPACITY_NUMBER } };
+    if (this.#highlightKeySet.has(edgeIdString)) return { width: Math.max(edgeWidthNumber, MIN_HIGHLIGHT_WIDTH_NUMBER), color: { ...getSteadyColorDict(COLOR_DICT.picked), opacity: 1 } };
+    return { color: { ...edgeColorDict, opacity: DIM_OPACITY_NUMBER } };
   }
 
   #getNodeIdSet(keySet) {
-    return new Set(this.#edgeDataSet.get().filter(({ id }) => keySet.has(id)).flatMap(({ from, to }) => [from, to]));
+    return new Set(this.#edgeDataSet.get().filter(({ id: edgeIdString }) => keySet.has(edgeIdString)).flatMap(({ from: fromNodeIdString, to: toNodeIdString }) => [fromNodeIdString, toNodeIdString]));
   }
 
   #setNodeStyles(foundKeySet, passKeySet) {
     const [foundIdSet, passIdSet, takenIdSet] = [foundKeySet, passKeySet, new Set(Object.keys(this.#stepCountDict))].map((keySet) => this.#getNodeIdSet(keySet));
     const highlightIdSet = this.#highlightKeySet && this.#getNodeIdSet(this.#highlightKeySet);
     this.#pickedNodeIdList = [...(foundIdSet.size ? foundIdSet : passIdSet)];
-    this.#nodeDataSet.update(this.#nodeDataSet.get().map(({ id, kindString, fullLabelString }) => {
-      const isDim = Boolean(highlightIdSet) && !highlightIdSet.has(id);
-      const isLabelled = highlightIdSet ? !isDim : foundIdSet.has(id) || kindString === "tree";
-      const isPicked = highlightIdSet ? !isDim : foundIdSet.has(id) || passIdSet.has(id);
-      return { id, label: isLabelled ? fullLabelString : undefined, opacity: isDim ? DIM_OPACITY_NUMBER : 1, color: isPicked ? COLOR_DICT.picked : takenIdSet.has(id) ? COLOR_DICT.node : COLOR_DICT.quiet,
+    this.#nodeDataSet.update(this.#nodeDataSet.get().map(({ id: nodeIdString, kindString, fullLabelString }) => {
+      const isDim = Boolean(highlightIdSet) && !highlightIdSet.has(nodeIdString);
+      const isLabelled = highlightIdSet ? !isDim : foundIdSet.has(nodeIdString) || kindString === "tree";
+      const isPicked = highlightIdSet ? !isDim : foundIdSet.has(nodeIdString) || passIdSet.has(nodeIdString);
+      return { id: nodeIdString, label: isLabelled ? fullLabelString : undefined, opacity: isDim ? DIM_OPACITY_NUMBER : 1, color: isPicked ? COLOR_DICT.picked : takenIdSet.has(nodeIdString) ? COLOR_DICT.node : COLOR_DICT.quiet,
         font: { size: kindString === "tree" ? 32 : 26 } };
     }));
   }
 
   #addPointerEvents({ onHover, onLeave, onClick }) {
-    this.#network.on("hoverNode", ({ node, pointer }) => onHover(node, pointer.DOM));
-    this.#network.on("hoverEdge", ({ edge, pointer }) => onHover(edge, pointer.DOM));
+    this.#network.on("hoverNode", ({ node: hoveredNodeIdString, pointer: pointerDict }) => onHover(hoveredNodeIdString, pointerDict.DOM));
+    this.#network.on("hoverEdge", ({ edge: hoveredEdgeIdString, pointer: pointerDict }) => onHover(hoveredEdgeIdString, pointerDict.DOM));
     ["blurNode", "blurEdge", "dragStart"].forEach((eventString) => this.#network.on(eventString, onLeave));
-    this.#network.on("click", ({ pointer }) => {
-      const stepIdString = this.#network.getNodeAt(pointer.DOM) ?? this.#network.getEdgeAt(pointer.DOM);
+    this.#network.on("click", ({ pointer: pointerDict }) => {
+      const stepIdString = this.#network.getNodeAt(pointerDict.DOM) ?? this.#network.getEdgeAt(pointerDict.DOM);
       if (stepIdString) onClick(stepIdString);
     });
   }

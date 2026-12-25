@@ -69,217 +69,217 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID and ASSETS
+ * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
-export async function getAccountApiResponse(request, env, sessionDict) {
+export async function getAccountApiResponse(request, workerEnvironment, sessionDict) {
   const routeKeyString = `${request.method} ${new URL(request.url).pathname}`;
   const accountRouteHandler = ROUTE_HANDLER_DICT[routeKeyString];
   const otherRouteHandler = OTHER_ROUTE_HANDLER_DICT[routeKeyString];
   if (!accountRouteHandler && !otherRouteHandler) return getJsonResponse({ errorString: "Not found." }, 404);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return getJsonResponse({ errorString: "Cross-site request refused." }, 403);
-  schemaPromise ??= getSchemaReadyPromise(env);
+  schemaPromise ??= getSchemaReadyPromise(workerEnvironment);
   await schemaPromise;
-  if (accountRouteHandler) return accountRouteHandler(request, env, sessionDict);
-  return otherRouteHandler(request, env, await getSessionUserRow(request, env));
+  if (accountRouteHandler) return accountRouteHandler(request, workerEnvironment, sessionDict);
+  return otherRouteHandler(request, workerEnvironment, await getSessionUserRow(request, workerEnvironment));
 }
 
 /**
  * Finds the signed-in user from the session cookie.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB
+ * @param {object} workerEnvironment Worker env with DB
  * @returns {Promise<object|null>} the user row, or null when not signed in
  */
-export async function getSignedInUserRow(request, env) {
-  schemaPromise ??= getSchemaReadyPromise(env);
+export async function getSignedInUserRow(request, workerEnvironment) {
+  schemaPromise ??= getSchemaReadyPromise(workerEnvironment);
   await schemaPromise;
-  return getSessionUserRow(request, env);
+  return getSessionUserRow(request, workerEnvironment);
 }
 
 /**
  * Loads an account for a signed-in MCP connection, with its Anthropic key decrypted.
  *
- * @param {object} env Worker env with DB and KEY_ENCRYPTION_SECRET
+ * @param {object} workerEnvironment Worker env with DB and KEY_ENCRYPTION_SECRET
  * @param {number} userIdInteger the user's id
  * @returns {Promise<{userIdInteger: number, usernameString: string, apiKeyString: string|null, trialApiKeyString: string|null}|null>} the account with
  *   its own key and, if it has trial left, our trial key; or null if it was deleted
  */
-export async function getAccountDictByUserId(env, userIdInteger) {
-  schemaPromise ??= getSchemaReadyPromise(env);
+export async function getAccountDictByUserId(workerEnvironment, userIdInteger) {
+  schemaPromise ??= getSchemaReadyPromise(workerEnvironment);
   await schemaPromise;
-  const userRow = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
+  const userRow = await workerEnvironment.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userIdInteger).first();
   if (!userRow) return null;
-  const apiKeyString = userRow.anthropic_key_ciphertext && env.KEY_ENCRYPTION_SECRET
-    ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET) : null;
-  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(env, userRow) };
+  const apiKeyString = userRow.anthropic_key_ciphertext && workerEnvironment.KEY_ENCRYPTION_SECRET
+    ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, workerEnvironment.KEY_ENCRYPTION_SECRET) : null;
+  return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(workerEnvironment, userRow) };
 }
 
-async function postSignupResponse(request, env) {
+async function postSignupResponse(request, workerEnvironment) {
   const { username: usernameString = "", password: passwordString = "" } = await request.json();
-  if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
+  if (!(await isAllowedByRateLimit(request, workerEnvironment))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
   if (!USERNAME_REGEX.test(usernameString)) return getJsonResponse({ errorString: "Username: 3 to 32 of a-z, 0-9, _ or -." }, 400);
   if (passwordString.length < MIN_PASSWORD_LENGTH_INTEGER || passwordString.length > 128) return getJsonResponse({ errorString: `Password: ${MIN_PASSWORD_LENGTH_INTEGER} to 128 characters. A few random words work well.` }, 400);
   const { hashString, saltString } = await getPasswordHashDict(passwordString);
-  const insertResult = await env.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, created_at) VALUES (${NEW_USER_ID_STRING}, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING`)
+  const insertResult = await workerEnvironment.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, created_at) VALUES (${NEW_USER_ID_STRING}, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING`)
     .bind(usernameString, hashString, saltString, new Date().toISOString()).run();
   if (!insertResult.meta.changes) return getJsonResponse({ errorString: "That username is taken." }, 409);
-  return getSessionResponse(env, insertResult.meta.last_row_id, getMeDict(env, { username: usernameString }), 201);
+  return getSessionResponse(workerEnvironment, insertResult.meta.last_row_id, getMeDict(workerEnvironment, { username: usernameString }), 201);
 }
 
-async function postLoginResponse(request, env) {
+async function postLoginResponse(request, workerEnvironment) {
   const { username: usernameString = "", password: passwordString = "" } = await request.json();
-  if (!(await isAllowedByRateLimit(request, env))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
-  const userRow = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(usernameString).first();
+  if (!(await isAllowedByRateLimit(request, workerEnvironment))) return getJsonResponse({ errorString: "Too many tries. Wait a minute." }, 429);
+  const userRow = await workerEnvironment.DB.prepare("SELECT * FROM users WHERE username = ?").bind(usernameString).first();
   if (!userRow?.password_hash || !(await isPasswordMatching(passwordString, userRow.password_hash, userRow.password_salt))) return getJsonResponse({ errorString: "Wrong username or password." }, 401);
-  return getSessionResponse(env, userRow.id, getMeDict(env, userRow), 200);
+  return getSessionResponse(workerEnvironment, userRow.id, getMeDict(workerEnvironment, userRow), 200);
 }
 
-async function postLogoutResponse(request, env) {
+async function postLogoutResponse(request, workerEnvironment) {
   const tokenString = getSessionTokenString(request);
-  if (tokenString) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await getTokenHashString(tokenString)).run();
+  if (tokenString) await workerEnvironment.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await getTokenHashString(tokenString)).run();
   return getJsonResponse({ isLoggedOut: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
 
-async function getMeResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
-  return userRow ? getJsonResponse(getMeDict(env, userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
+async function getMeResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
+  return userRow ? getJsonResponse(getMeDict(workerEnvironment, userRow)) : getJsonResponse({ errorString: "Not signed in." }, 401);
 }
 
-async function getUsageResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
+async function getUsageResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  return getJsonResponse(await getUsageDict(env, userRow));
+  return getJsonResponse(await getUsageDict(workerEnvironment, userRow));
 }
 
-async function putAnthropicKeyResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
+async function putAnthropicKeyResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  if (!env.KEY_ENCRYPTION_SECRET) return getJsonResponse({ errorString: "Saving keys isn't switched on yet." }, 503);
+  if (!workerEnvironment.KEY_ENCRYPTION_SECRET) return getJsonResponse({ errorString: "Saving keys isn't switched on yet." }, 503);
   const { anthropicKey: apiKeyString = "" } = await request.json();
   if (!/^sk-ant-[\w-]{20,200}$/.test(apiKeyString)) return getJsonResponse({ errorString: "That doesn't look like an Anthropic API key (sk-ant-…)." }, 400);
-  if (!(await isAnthropicKeyWorking(apiKeyString, env))) return getJsonResponse({ errorString: "Anthropic didn't accept that key." }, 400);
+  if (!(await isAnthropicKeyWorking(apiKeyString, workerEnvironment))) return getJsonResponse({ errorString: "Anthropic didn't accept that key." }, 400);
   const keyHintString = `…${apiKeyString.slice(-4)}`;
-  await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = ?, anthropic_key_hint = ? WHERE id = ?")
-    .bind(await getEncryptedKeyString(apiKeyString, userRow.id, env.KEY_ENCRYPTION_SECRET), keyHintString, userRow.id).run();
-  return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: true, keyHintString });
+  await workerEnvironment.DB.prepare("UPDATE users SET anthropic_key_ciphertext = ?, anthropic_key_hint = ? WHERE id = ?")
+    .bind(await getEncryptedKeyString(apiKeyString, userRow.id, workerEnvironment.KEY_ENCRYPTION_SECRET), keyHintString, userRow.id).run();
+  return getJsonResponse({ ...getMeDict(workerEnvironment, userRow), isKeySet: true, keyHintString });
 }
 
-async function deleteAnthropicKeyResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
+async function deleteAnthropicKeyResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  await env.DB.prepare("UPDATE users SET anthropic_key_ciphertext = NULL, anthropic_key_hint = NULL WHERE id = ?").bind(userRow.id).run();
-  return getJsonResponse({ ...getMeDict(env, userRow), isKeySet: false, keyHintString: null });
+  await workerEnvironment.DB.prepare("UPDATE users SET anthropic_key_ciphertext = NULL, anthropic_key_hint = NULL WHERE id = ?").bind(userRow.id).run();
+  return getJsonResponse({ ...getMeDict(workerEnvironment, userRow), isKeySet: false, keyHintString: null });
 }
 
-async function deleteMemoryResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
+async function deleteMemoryResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  await deleteMemoryByUserId(env, userRow.id);
-  await deleteDecisionGapsByUserId(env, userRow.id);
-  await deleteReceivedPromptsByUserId(env, userRow.id);
+  await deleteMemoryByUserId(workerEnvironment, userRow.id);
+  await deleteDecisionGapsByUserId(workerEnvironment, userRow.id);
+  await deleteReceivedPromptsByUserId(workerEnvironment, userRow.id);
   return new Response(null, { status: 204 });
 }
 
-async function postChatResponse(request, env, sessionDict) {
+async function postChatResponse(request, workerEnvironment, sessionDict) {
   sessionDict.isLoggedBeforeResponse = true;
-  const userRow = await getSessionUserRow(request, env);
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  const trialApiKeyString = userRow.anthropic_key_ciphertext ? null : getTrialApiKeyString(env, userRow);
+  const trialApiKeyString = userRow.anthropic_key_ciphertext ? null : getTrialApiKeyString(workerEnvironment, userRow);
   if (!userRow.anthropic_key_ciphertext && !trialApiKeyString) return getJsonResponse({ errorString: "Add your Anthropic key first." }, 400);
   const { messageList = [] } = await request.json();
-  const historyMessageList = messageList.slice(-20).filter((message) => ["user", "assistant"].includes(message.role) && typeof message.content === "string");
+  const historyMessageList = messageList.slice(-20).filter((chatMessageDict) => ["user", "assistant"].includes(chatMessageDict.role) && typeof chatMessageDict.content === "string");
   const lastMessage = historyMessageList.pop();
   if (lastMessage?.role !== "user" || !lastMessage.content.trim()) return getJsonResponse({ errorString: "Send a message." }, 400);
   sessionDict.promptString = getReceivedPromptString(lastMessage.content);
-  const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, env.KEY_ENCRYPTION_SECRET);
+  const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, workerEnvironment.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
-    const { replyString, usage, coverageString } = await getDecidedReplyDict(env, "talk_to_theboringcode",
-      { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(env, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
-    addInteractionDataPoint(env, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage, coverageString });
-    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(env, userRow.id, usage);
+    const { replyString, usage: claudeUsageDict, coverageString } = await getDecidedReplyDict(workerEnvironment, "talk_to_theboringcode",
+      { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(workerEnvironment, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
+    addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage: claudeUsageDict, coverageString });
+    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(workerEnvironment, userRow.id, claudeUsageDict);
     if (!replyString) return getJsonResponse({ errorString: "No answer this time. Send it again." }, 502);
     sessionDict.answerString = isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString;
     return getJsonResponse({ replyString: sessionDict.answerString });
-  } catch (error) {
-    addInteractionDataPoint(env, { ...interactionDict, outcomeString: "fallback_error" });
-    return getJsonResponse({ errorString: `Anthropic: ${error.message || error}` }, 502);
+  } catch (agentError) {
+    addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: "fallback_error" });
+    return getJsonResponse({ errorString: `Anthropic: ${agentError.message || agentError}` }, 502);
   }
 }
 
-async function deleteAccountResponse(request, env) {
-  const userRow = await getSessionUserRow(request, env);
+async function deleteAccountResponse(request, workerEnvironment) {
+  const userRow = await getSessionUserRow(request, workerEnvironment);
   if (!userRow) return getJsonResponse({ errorString: "Not signed in." }, 401);
-  await deleteMemoryByUserId(env, userRow.id);
-  await deleteDecisionGapsByUserId(env, userRow.id);
-  await deleteReceivedPromptsByUserId(env, userRow.id);
-  await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id),
-    env.DB.prepare("INSERT OR IGNORE INTO deleted_user (id) VALUES (?)").bind(userRow.id)]);
+  await deleteMemoryByUserId(workerEnvironment, userRow.id);
+  await deleteDecisionGapsByUserId(workerEnvironment, userRow.id);
+  await deleteReceivedPromptsByUserId(workerEnvironment, userRow.id);
+  await workerEnvironment.DB.batch([workerEnvironment.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userRow.id), workerEnvironment.DB.prepare("DELETE FROM users WHERE id = ?").bind(userRow.id),
+    workerEnvironment.DB.prepare("INSERT OR IGNORE INTO deleted_user (id) VALUES (?)").bind(userRow.id)]);
   return getJsonResponse({ isDeleted: true }, 200, { "Set-Cookie": `${SESSION_COOKIE_STRING}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
 
-async function getProvidersResponse(request, env) {
-  return getJsonResponse({ isGoogleEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
+async function getProvidersResponse(request, workerEnvironment) {
+  return getJsonResponse({ isGoogleEnabled: Boolean(workerEnvironment.GOOGLE_CLIENT_ID && workerEnvironment.GOOGLE_CLIENT_SECRET) });
 }
 
-async function getGoogleStartResponse(request, env) {
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return getRedirectResponse("/account?error=google_off");
-  if (!(await isAllowedByRateLimit(request, env))) return getRedirectResponse("/account?error=too_many");
-  const { authUrlString, flowString } = await getGoogleStartDict(env.GOOGLE_CLIENT_ID, `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}`);
+async function getGoogleStartResponse(request, workerEnvironment) {
+  if (!workerEnvironment.GOOGLE_CLIENT_ID || !workerEnvironment.GOOGLE_CLIENT_SECRET) return getRedirectResponse("/account?error=google_off");
+  if (!(await isAllowedByRateLimit(request, workerEnvironment))) return getRedirectResponse("/account?error=too_many");
+  const { authUrlString, flowString } = await getGoogleStartDict(workerEnvironment.GOOGLE_CLIENT_ID, `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}`);
   return getRedirectResponse(authUrlString, `${GOOGLE_FLOW_COOKIE_STRING}=${flowString}; Path=${GOOGLE_CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
 }
 
-async function getGoogleCallbackResponse(request, env) {
+async function getGoogleCallbackResponse(request, workerEnvironment) {
   const clearFlowCookieString = `${GOOGLE_FLOW_COOKIE_STRING}=; Path=${GOOGLE_CALLBACK_PATH_STRING}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
-  const clientDict = { clientIdString: env.GOOGLE_CLIENT_ID, clientSecretString: env.GOOGLE_CLIENT_SECRET, redirectUrlString: `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}` };
-  const identityDict = env.GOOGLE_CLIENT_ID && await getGoogleIdentityDict(new URL(request.url).searchParams, getCookieString(request, GOOGLE_FLOW_COOKIE_STRING), clientDict);
+  const clientDict = { clientIdString: workerEnvironment.GOOGLE_CLIENT_ID, clientSecretString: workerEnvironment.GOOGLE_CLIENT_SECRET, redirectUrlString: `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH_STRING}` };
+  const identityDict = workerEnvironment.GOOGLE_CLIENT_ID && await getGoogleIdentityDict(new URL(request.url).searchParams, getCookieString(request, GOOGLE_FLOW_COOKIE_STRING), clientDict);
   if (!identityDict) return getRedirectResponse("/account?error=google", clearFlowCookieString);
-  const userRow = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
-    ?? await getNewGoogleUserRow(env, identityDict);
+  const userRow = await workerEnvironment.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(identityDict.googleSubString).first()
+    ?? await getNewGoogleUserRow(workerEnvironment, identityDict);
   const nextPathString = decodeURIComponent(getCookieString(request, NEXT_COOKIE_STRING) || "");
   const locationString = nextPathString.startsWith("/authorize?") ? nextPathString : "/account";
-  return getRedirectResponse(locationString, clearFlowCookieString, `${NEXT_COOKIE_STRING}=; Path=/; Secure; SameSite=Lax; Max-Age=0`, await getSessionCookieString(env, userRow.id));
+  return getRedirectResponse(locationString, clearFlowCookieString, `${NEXT_COOKIE_STRING}=; Path=/; Secure; SameSite=Lax; Max-Age=0`, await getSessionCookieString(workerEnvironment, userRow.id));
 }
 
-async function getNewGoogleUserRow(env, identityDict) {
+async function getNewGoogleUserRow(workerEnvironment, identityDict) {
   const baseUsernameString = (identityDict.emailString || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24).padEnd(3, "_");
   for (let tryInteger = 0; tryInteger < 5; tryInteger++) {
     const usernameString = tryInteger ? `${baseUsernameString}-${crypto.getRandomValues(new Uint16Array(1))[0]}` : baseUsernameString;
-    const insertResult = await env.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, google_sub, email, created_at) VALUES (${NEW_USER_ID_STRING}, ?, '', '', ?, ?, ?) ON CONFLICT DO NOTHING`)
+    const insertResult = await workerEnvironment.DB.prepare(`INSERT INTO users (id, username, password_hash, password_salt, google_sub, email, created_at) VALUES (${NEW_USER_ID_STRING}, ?, '', '', ?, ?, ?) ON CONFLICT DO NOTHING`)
       .bind(usernameString, identityDict.googleSubString, identityDict.emailString, new Date().toISOString()).run();
-    if (insertResult.meta.changes) return env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(insertResult.meta.last_row_id).first();
+    if (insertResult.meta.changes) return workerEnvironment.DB.prepare("SELECT * FROM users WHERE id = ?").bind(insertResult.meta.last_row_id).first();
   }
   throw new Error("Couldn't find a free username.");
 }
 
-async function getSchemaReadyPromise(env) {
-  await env.DB.batch(SCHEMA_STATEMENT_LIST.map((statementString) => env.DB.prepare(statementString)));
+async function getSchemaReadyPromise(workerEnvironment) {
+  await workerEnvironment.DB.batch(SCHEMA_STATEMENT_LIST.map((statementString) => workerEnvironment.DB.prepare(statementString)));
   for (const statementString of SCHEMA_CHANGE_STATEMENT_LIST) {
     try {
-      await env.DB.prepare(statementString).run();
-    } catch (error) {
-      if (!/duplicate column/i.test(error.message)) throw error;
+      await workerEnvironment.DB.prepare(statementString).run();
+    } catch (schemaError) {
+      if (!/duplicate column/i.test(schemaError.message)) throw schemaError;
     }
   }
 }
 
-async function getSessionResponse(env, userIdInteger, meDict, statusInteger) {
-  return getJsonResponse(meDict, statusInteger, { "Set-Cookie": await getSessionCookieString(env, userIdInteger) });
+async function getSessionResponse(workerEnvironment, userIdInteger, meDict, statusInteger) {
+  return getJsonResponse(meDict, statusInteger, { "Set-Cookie": await getSessionCookieString(workerEnvironment, userIdInteger) });
 }
 
-async function getSessionCookieString(env, userIdInteger) {
+async function getSessionCookieString(workerEnvironment, userIdInteger) {
   const tokenString = getNewSessionTokenString();
   const expiresDate = new Date(Date.now() + SESSION_DAY_INTEGER * 86400000);
-  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(await getTokenHashString(tokenString), userIdInteger, expiresDate.toISOString()).run();
+  await workerEnvironment.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(await getTokenHashString(tokenString), userIdInteger, expiresDate.toISOString()).run();
   return `${SESSION_COOKIE_STRING}=${tokenString}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAY_INTEGER * 86400}`;
 }
 
-async function getSessionUserRow(request, env) {
+async function getSessionUserRow(request, workerEnvironment) {
   const tokenString = getSessionTokenString(request);
   if (!tokenString) return null;
-  return env.DB.prepare("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?")
+  return workerEnvironment.DB.prepare("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?")
     .bind(await getTokenHashString(tokenString), new Date().toISOString()).first();
 }
 
@@ -287,12 +287,12 @@ function getSessionTokenString(request) {
   return getCookieString(request, SESSION_COOKIE_STRING);
 }
 
-async function isAllowedByRateLimit(request, env) {
-  return !env.AUTH_RATE_LIMITER || (await env.AUTH_RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" })).success;
+async function isAllowedByRateLimit(request, workerEnvironment) {
+  return !workerEnvironment.AUTH_RATE_LIMITER || (await workerEnvironment.AUTH_RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" })).success;
 }
 
-async function isAnthropicKeyWorking(apiKeyString, env) {
-  if (env.ANTHROPIC_KEY_CHECK === "skip") return true;
+async function isAnthropicKeyWorking(apiKeyString, workerEnvironment) {
+  if (workerEnvironment.ANTHROPIC_KEY_CHECK === "skip") return true;
   try {
     await new Anthropic({ apiKey: apiKeyString }).models.list({ limit: 1 });
     return true;
@@ -301,8 +301,8 @@ async function isAnthropicKeyWorking(apiKeyString, env) {
   }
 }
 
-function getMeDict(env, userRow) {
-  const trialLeftCentInteger = env.TRIAL_ANTHROPIC_API_KEY ? Math.floor(getTrialLeftMicrodollarInteger(userRow) / 10000) : 0;
-  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger, isAdmin: isAdminRow(env, userRow), isOwner: isOwnerRow(env, userRow) };
+function getMeDict(workerEnvironment, userRow) {
+  const trialLeftCentInteger = workerEnvironment.TRIAL_ANTHROPIC_API_KEY ? Math.floor(getTrialLeftMicrodollarInteger(userRow) / 10000) : 0;
+  return { usernameString: userRow.username, isKeySet: Boolean(userRow.anthropic_key_ciphertext), keyHintString: userRow.anthropic_key_hint || null, trialLeftCentInteger, isAdmin: isAdminRow(workerEnvironment, userRow), isOwner: isOwnerRow(workerEnvironment, userRow) };
 }
 

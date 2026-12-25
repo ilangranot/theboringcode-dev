@@ -10,36 +10,36 @@ const SCOPE_STRING = "mcp";
  * Answers GET and POST /authorize.
  *
  * @param {Request} request the HTTP request
- * @param {object} env Worker env with DB and ASSETS
+ * @param {object} workerEnvironment Worker env with DB and ASSETS
  * @param {OAuthHelpers} oauthHelpers the authorization server's helpers, which parse and complete the client's request
  * @returns {Promise<Response>} the consent page, a redirect, or an error page
  */
-export async function getAuthorizeResponse(request, env, oauthHelpers) {
+export async function getAuthorizeResponse(request, workerEnvironment, oauthHelpers) {
   try {
-    const userRow = await getSignedInUserRow(request, env);
+    const userRow = await getSignedInUserRow(request, workerEnvironment);
     if (!userRow) {
       const authorizeUrl = new URL(request.url);
       return Response.redirect(`${authorizeUrl.origin}/account?next=${encodeURIComponent(authorizeUrl.pathname + authorizeUrl.search)}`, 302);
     }
-    return request.method === "POST" ? await getDecisionResponse(request, oauthHelpers, userRow) : await getConsentPageResponse(request, env, oauthHelpers, userRow);
-  } catch (error) {
-    if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
-    if (error instanceof AuthorizationError || error instanceof CimdFetchError) {
-      const messageString = error instanceof AuthorizationError ? error.description : "This app could not be verified.";
+    return request.method === "POST" ? await getDecisionResponse(request, oauthHelpers, userRow) : await getConsentPageResponse(request, workerEnvironment, oauthHelpers, userRow);
+  } catch (authorizeError) {
+    if (authorizeError instanceof AuthorizationError && authorizeError.redirectTo) return Response.redirect(authorizeError.redirectTo, 302);
+    if (authorizeError instanceof AuthorizationError || authorizeError instanceof CimdFetchError) {
+      const messageString = authorizeError instanceof AuthorizationError ? authorizeError.description : "This app could not be verified.";
       return getHtmlResponse(`<p>${getEscapedString(messageString)}</p><p>Start again from your agent.</p>`, 400);
     }
-    throw error;
+    throw authorizeError;
   }
 }
 
-async function getConsentPageResponse(request, env, oauthHelpers, userRow) {
+async function getConsentPageResponse(request, workerEnvironment, oauthHelpers, userRow) {
   const authRequest = await oauthHelpers.parseAuthRequest(request);
   const consentDict = await oauthHelpers.describeConsent(authRequest);
-  const consent = await oauthHelpers.beginConsent(authRequest);
+  const startedConsentDict = await oauthHelpers.beginConsent(authRequest);
   const clientNameString = getEscapedString(consentDict.clientName);
   const keyLineString = userRow.anthropic_key_ciphertext
     ? `Reviews and answers will run on your Anthropic key (${getEscapedString(userRow.anthropic_key_hint || "")}), billed to you.`
-    : getTrialApiKeyString(env, userRow)
+    : getTrialApiKeyString(workerEnvironment, userRow)
       ? `You have no Anthropic key saved, so it runs on your free trial of our agent, then gets free-fallback answers. <a href="/account">Add a key</a> to keep our agent after that.`
       : `You have no Anthropic key saved, so it gets free-fallback answers. <a href="/account">Add a key</a> first if you want our agent.`;
   const bodyString = `
@@ -50,31 +50,31 @@ async function getConsentPageResponse(request, env, oauthHelpers, userRow) {
     ${consentDict.redirectIsLoopback ? "<p><strong>This sends access to an app on your computer.</strong> Continue only if you just started connecting from it.</p>" : ""}
     <p>${keyLineString}</p>
     <form method="post">
-      <input type="hidden" name="handle" value="${getEscapedString(consent.handle)}">
+      <input type="hidden" name="handle" value="${getEscapedString(startedConsentDict.handle)}">
       <p><button name="decision" value="approve">allow</button> <button name="decision" value="deny">deny</button></p>
     </form>`;
-  const response = getHtmlResponse(bodyString, 200);
-  for (const [nameString, valueString] of consent.headers) response.headers.append(nameString, valueString);
-  return response;
+  const consentPageResponse = getHtmlResponse(bodyString, 200);
+  for (const [nameString, valueString] of startedConsentDict.headers) consentPageResponse.headers.append(nameString, valueString);
+  return consentPageResponse;
 }
 
 async function getDecisionResponse(request, oauthHelpers, userRow) {
   const formData = await request.formData();
   const handleString = String(formData.get("handle"));
   if (formData.get("decision") !== "approve") {
-    const denied = await oauthHelpers.denyConsent(request, handleString);
-    return new Response(null, { status: 302, headers: denied.headers });
+    const deniedConsentDict = await oauthHelpers.denyConsent(request, handleString);
+    return new Response(null, { status: 302, headers: deniedConsentDict.headers });
   }
-  const approved = await oauthHelpers.approveConsent(request, handleString, { scope: [SCOPE_STRING] });
+  const approvedConsentDict = await oauthHelpers.approveConsent(request, handleString, { scope: [SCOPE_STRING] });
   const { redirectTo } = await oauthHelpers.completeAuthorization({
-    request: approved.request,
+    request: approvedConsentDict.request,
     userId: String(userRow.id),
     metadata: {},
-    scope: approved.request.scope,
+    scope: approvedConsentDict.request.scope,
     props: { userIdInteger: userRow.id },
   });
-  approved.headers.set("Location", redirectTo);
-  return new Response(null, { status: 302, headers: approved.headers });
+  approvedConsentDict.headers.set("Location", redirectTo);
+  return new Response(null, { status: 302, headers: approvedConsentDict.headers });
 }
 
 function getHtmlResponse(bodyString, statusInteger) {
@@ -85,5 +85,5 @@ function getHtmlResponse(bodyString, statusInteger) {
 }
 
 function getEscapedString(valueString) {
-  return String(valueString).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  return String(valueString).replace(/[&<>"']/g, (unsafeCharacterString) => `&#${unsafeCharacterString.charCodeAt(0)};`);
 }

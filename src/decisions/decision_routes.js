@@ -13,7 +13,7 @@ const VISITOR_KEY_REGEX = /^(user:\d+|anon:[0-9a-f]{16})$/;
 const CALL_ID_REGEX = /^\d{1,15}$/;
 const EPOCH_STRING = new Date(0).toISOString();
 
-// account_routes.js looks routes up here too, when its own don't match; each handler gets (request, env, userRow).
+// account_routes.js looks routes up here too, when its own don't match; each handler gets (request, workerEnvironment, userRow).
 export const DECISION_ROUTE_HANDLER_DICT = {
   "GET /api/decisions": getDecisionsResponse,
   "GET /api/decisions/answer": getAnswerResponse,
@@ -21,48 +21,48 @@ export const DECISION_ROUTE_HANDLER_DICT = {
   "GET /api/decisions/visitor": getVisitorResponse,
 };
 
-async function getDecisionsResponse(request, env, userRow) {
+async function getDecisionsResponse(request, workerEnvironment, userRow) {
   if (!userRow) return getNotSignedInResponse();
   const queryParams = new URL(request.url).searchParams;
-  const isAdmin = isAdminRow(env, userRow);
+  const isAdmin = isAdminRow(workerEnvironment, userRow);
   const refusedResponse = getRefusedFilterResponse(queryParams, isAdmin);
   if (refusedResponse) return refusedResponse;
-  const resultDict = await getDecisionResultDict(env, getFilterDict(queryParams, userRow));
-  const { testCallInteger, ...factDict } = await getViewFactDict(env, userRow, getWindowStartString(queryParams));
+  const resultDict = await getDecisionResultDict(workerEnvironment, getFilterDict(queryParams, userRow));
+  const { testCallInteger, ...factDict } = await getViewFactDict(workerEnvironment, userRow, getWindowStartString(queryParams));
   return getJsonResponse({ ...resultDict, isAdmin, factDict: isAdmin ? { ...factDict, testCallInteger } : factDict });
 }
 
-async function getHistoryResponse(request, env, userRow) {
+async function getHistoryResponse(request, workerEnvironment, userRow) {
   if (!userRow) return getNotSignedInResponse();
   const queryParams = new URL(request.url).searchParams;
-  const refusedResponse = getRefusedFilterResponse(queryParams, isAdminRow(env, userRow));
+  const refusedResponse = getRefusedFilterResponse(queryParams, isAdminRow(workerEnvironment, userRow));
   if (refusedResponse) return refusedResponse;
   const beforeIdString = queryParams.get("before") ?? String(Number.MAX_SAFE_INTEGER);
   if (!/^\d{1,16}$/.test(beforeIdString)) return getJsonResponse({ errorString: "before: a call's id." }, 400);
   const callerKindString = queryParams.get("from") ?? "all";
   if (!CALLER_KIND_LIST.includes(callerKindString)) return getJsonResponse({ errorString: `from: ${CALLER_KIND_LIST.join(", ")}.` }, 400);
   const pageFilterDict = { callerKindString, isMcpIncluded: queryParams.get("mcp") !== "0", beforeIdInteger: Number(beforeIdString) };
-  return getJsonResponse(await getExchangePageDict(env, getFilterDict(queryParams, userRow), pageFilterDict));
+  return getJsonResponse(await getExchangePageDict(workerEnvironment, getFilterDict(queryParams, userRow), pageFilterDict));
 }
 
-async function getAnswerResponse(request, env, userRow) {
+async function getAnswerResponse(request, workerEnvironment, userRow) {
   if (!userRow) return getNotSignedInResponse();
   const callIdString = new URL(request.url).searchParams.get("id") ?? "";
   if (!CALL_ID_REGEX.test(callIdString)) return getJsonResponse({ errorString: "id: a call's id." }, 400);
-  return getJsonResponse({ answerString: await getReceivedAnswerString(env, { sessionLogIdInteger: Number(callIdString), userIdInteger: isAdminRow(env, userRow) ? null : userRow.id }) });
+  return getJsonResponse({ answerString: await getReceivedAnswerString(workerEnvironment, { sessionLogIdInteger: Number(callIdString), userIdInteger: isAdminRow(workerEnvironment, userRow) ? null : userRow.id }) });
 }
 
-async function getVisitorResponse(request, env, userRow) {
+async function getVisitorResponse(request, workerEnvironment, userRow) {
   if (!userRow) return getNotSignedInResponse();
   const queryParams = new URL(request.url).searchParams;
   const visitorKeyString = queryParams.get("key") ?? "";
   const isMine = visitorKeyString === `user:${userRow.id}`;
   if (!VISITOR_KEY_REGEX.test(visitorKeyString)) return getJsonResponse({ errorString: "key: a visitor's key." }, 400);
-  if (!isMine && !isAdminRow(env, userRow)) return getJsonResponse({ errorString: "Only admins see other visitors." }, 403);
+  if (!isMine && !isAdminRow(workerEnvironment, userRow)) return getJsonResponse({ errorString: "Only admins see other visitors." }, 403);
   const periodDict = { periodStartString: getIsoString(queryParams.get("from"), 0), periodEndString: getIsoString(queryParams.get("to"), Date.now()) };
   // The log outlives a deleted account, and ids were once handed out again, so nothing from before the sign-up is shown.
-  const accountDict = await getVisitorAccountDict(env, visitorKeyString);
-  const detailsDict = await getVisitorDetailsDict(env, { visitorKeyString, startString: accountDict?.signUpString ?? EPOCH_STRING, siteOriginString: new URL(request.url).origin }, periodDict);
+  const accountDict = await getVisitorAccountDict(workerEnvironment, visitorKeyString);
+  const detailsDict = await getVisitorDetailsDict(workerEnvironment, { visitorKeyString, startString: accountDict?.signUpString ?? EPOCH_STRING, siteOriginString: new URL(request.url).origin }, periodDict);
   return detailsDict ? getJsonResponse({ ...detailsDict, accountDict }) : getJsonResponse({ errorString: "Nothing is logged for this visitor." }, 404);
 }
 

@@ -16,14 +16,14 @@ const ACTIVITY_COLUMN_STRING = "id AS idInteger, created_at AS createdAtString, 
 /**
  * Gets a visitor's profile and what they did.
  *
- * @param {object} env Worker env with DB
+ * @param {object} workerEnvironment Worker env with DB
  * @param {{visitorKeyString: string, startString: string, siteOriginString: string}} visitorDict the visitor's key, the time before which nothing is shown (ISO), and our origin, which doesn't count as a referrer
  * @param {{periodStartString: string, periodEndString: string}} periodDict the period to list the activity of (ISO times)
  * @returns {Promise<object|null>} totalDict, originDict, clientDict, languageString, refererString, toolRowList, pageRowList and activityRowList (newest first, at most 200); null when the log has no such visitor
  */
-export async function getVisitorDetailsDict(env, { visitorKeyString, startString, siteOriginString }, { periodStartString, periodEndString }) {
-  await getSchemaReadyPromise(env);
-  const getStatement = (columnString, restString, ...valueList) => env.DB.prepare(`SELECT ${columnString} FROM session_log WHERE ${VISITOR_CONDITION_STRING} ${restString}`).bind(visitorKeyString, startString, ...valueList);
+export async function getVisitorDetailsDict(workerEnvironment, { visitorKeyString, startString, siteOriginString }, { periodStartString, periodEndString }) {
+  await getSchemaReadyPromise(workerEnvironment);
+  const getStatement = (columnString, restString, ...valueList) => workerEnvironment.DB.prepare(`SELECT ${columnString} FROM session_log WHERE ${VISITOR_CONDITION_STRING} ${restString}`).bind(visitorKeyString, startString, ...valueList);
   const totalDict = await getStatement(TOTAL_COLUMN_STRING, "").first();
   if (!totalDict.requestInteger) return null;
   const [originDict, clientDict, languageRow, refererRow, toolResult, pageResult, activityResult] = await Promise.all([
@@ -42,13 +42,13 @@ export async function getVisitorDetailsDict(env, { visitorKeyString, startString
 /**
  * Gets what we know about a signed-in visitor's account.
  *
- * @param {object} env Worker env with DB
+ * @param {object} workerEnvironment Worker env with DB
  * @param {string} visitorKeyString the visitor's key, e.g. "user:1"
  * @returns {Promise<{signUpString: string, isGoogleInteger: number, isOwnKeyInteger: number, isGithubInteger: number, isJiraInteger: number}|null>} the account, or null when the visitor has none or deleted it
  */
-export async function getVisitorAccountDict(env, visitorKeyString) {
+export async function getVisitorAccountDict(workerEnvironment, visitorKeyString) {
   const [kindString, idString] = visitorKeyString.split(":");
   if (kindString !== "user") return null;
-  return env.DB.prepare("SELECT created_at AS signUpString, google_sub IS NOT NULL AS isGoogleInteger, anthropic_key_hint IS NOT NULL AS isOwnKeyInteger, "
+  return workerEnvironment.DB.prepare("SELECT created_at AS signUpString, google_sub IS NOT NULL AS isGoogleInteger, anthropic_key_hint IS NOT NULL AS isOwnKeyInteger, "
     + "EXISTS (SELECT 1 FROM github_connection WHERE user_id = users.id) AS isGithubInteger, EXISTS (SELECT 1 FROM jira_connection WHERE user_id = users.id) AS isJiraInteger FROM users WHERE id = ?").bind(Number(idString)).first();
 }

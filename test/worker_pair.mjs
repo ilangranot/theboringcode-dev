@@ -28,9 +28,9 @@ export async function getStartedWorkerPair(bindingDict = {}) {
 // Both are ready before wrangler has connected them; until then the website answers 503 for the MCP Worker.
 async function waitUntilConnected(siteWorker) {
   for (let tryInteger = 0; tryInteger < MAX_CONNECT_TRY_INTEGER; tryInteger++) {
-    const response = await siteWorker.fetch("https://theboringcode.dev/mcp", { method: "POST" });
-    await response.text();
-    if (response.status !== 503) return;
+    const mcpResponse = await siteWorker.fetch("https://theboringcode.dev/mcp", { method: "POST" });
+    await mcpResponse.text();
+    if (mcpResponse.status !== 503) return;
     await wait(CONNECT_WAIT_MILLISECOND_INTEGER);
   }
   throw new Error("The website's Worker never reached the MCP Worker.");
