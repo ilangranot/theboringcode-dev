@@ -1,7 +1,10 @@
 // Integration tests: boots the real Worker locally (wrangler's unstable_startWorker) and fetches its routes.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { unstable_startWorker } from "wrangler";
+import { getValidTorahStore } from "theboringcode-mcp/scripts/ontology/torah_graph.mjs";
+import { getPrincipleMarkdownList, getWholeTorahMarkdownString } from "theboringcode-mcp/src/agent/torah_markdown.js";
 
 const SITE_URL_STRING = "https://theboringcode.dev";
 const PREFIX_STRING = "PREFIX t: <https://theboringcode.dev/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> ";
@@ -97,6 +100,18 @@ test("each principle and the graph files are served with their types", async () 
     assert.equal(pageResponse.status, 200, pathString);
     assert.match(pageResponse.headers.get("content-type"), typeRegExp, pathString);
   }
+});
+
+test("the Torah's pages are rendered from the graph, and the build writes no file for them", async () => {
+  const getPageString = async (pathString) => (await siteWorker.fetch(`${SITE_URL_STRING}${pathString}`)).text();
+  const torahStore = await getValidTorahStore();
+  const wholeTorahString = getWholeTorahMarkdownString(torahStore);
+  assert.equal(await getPageString("/the_torah.md"), wholeTorahString);
+  for (const { fileNameString, markdownString } of getPrincipleMarkdownList(torahStore)) assert.equal(await getPageString(`/the_torah/${fileNameString}`), markdownString);
+  const llmsFullString = await getPageString("/llms-full.txt");
+  ["# The Boring Code Dev", wholeTorahString.split("# The Torah\n")[1], "# The Torah as a graph", "# Why Claude Code ignores your CLAUDE.md"].forEach((partString) => assert.ok(llmsFullString.includes(partString), partString.slice(0, 40)));
+  assert.equal((await siteWorker.fetch(`${SITE_URL_STRING}/the_torah/99_nope.md`)).status, 404);
+  ["the_torah.md", "the_torah", "llms-full.txt"].forEach((fileNameString) => assert.equal(existsSync(`public/${fileNameString}`), false, fileNameString));
 });
 
 test("www and http redirect to https://theboringcode.dev", async () => {
