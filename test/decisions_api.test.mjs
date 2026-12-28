@@ -14,7 +14,7 @@ const { addReceivedPromptRow } = await import("theboringcode-mcp/src/session_log
 const PASSWORD_STRING = "correct horse battery staple";
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
-const testWorkerEnvironment = { DB: testDatabaseBinding, GRAPH_WALK: "on", OWNER_USER_ID: "1", KEY_ENCRYPTION_SECRET: "x".repeat(44) };
+const testWorkerEnvironment = { DB: testDatabaseBinding, GRAPH_WALK: "on", OWNER_USER_ID: "1", SITE_ORIGIN: SITE_ORIGIN_STRING, KEY_ENCRYPTION_SECRET: "x".repeat(44) };
 const getApiResponse = (pathString, methodString, bodyDict, cookieString = "") => getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}${pathString}`, {
   method: methodString, headers: { "Content-Type": "application/json", Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), testWorkerEnvironment, {});
 // The first account is the owner's.
@@ -164,6 +164,43 @@ test("a visitor's details never hold an IP address; a user sees their own, only 
   assert.equal((await getVisitorResponse("anon:x", ownerCookieString)).status, 400);
   assert.equal((await getVisitorResponse("anon:ffffffffffffffff", ownerCookieString)).status, 404);
   assert.equal((await getVisitorResponse(visitorKeyString)).status, 401);
+});
+
+test("only admins see the people who visited; crawlers, our own tests and the owner's own visits are left out, and no IP address is shown", async () => {
+  const insertRow = getRowInserter();
+  const browserDict = { user_agent: "Mozilla/5.0 (Macintosh) Safari/605", as_organization: "Example Net", country: "DE", city: "Berlin", ip: "198.51.100.7", http_method: "GET" };
+  const insertVisit = (visitorKeyString, columnDict = {}) => ["/", "/api/me"].forEach((pathString) => insertRow({ ...browserDict, visitor_key: visitorKeyString, session_type: pathString === "/" ? "page_view" : "account_api", path: pathString, ...columnDict }));
+  insertVisit("anon:aaaaaaaaaaaaaaa1");
+  insertRow({ ...browserDict, visitor_key: "anon:aaaaaaaaaaaaaaa1", session_type: "page_view", path: "/account", referer: "https://www.news.example/item", created_at: new Date(Date.now() + 1000).toISOString() });
+  insertRow({ ...browserDict, visitor_key: "anon:aaaaaaaaaaaaaaa2", session_type: "page_view", path: "/" });
+  insertVisit("anon:aaaaaaaaaaaaaaa3", { user_agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" });
+  insertVisit("anon:aaaaaaaaaaaaaaa4", { is_notrack: 1 });
+  insertVisit(`user:${ownerUserIdInteger}`, { ip: "198.51.100.99" });
+  insertVisit("anon:aaaaaaaaaaaaaaa5", { ip: "198.51.100.99" });
+  const { cookieString, userIdInteger } = await getSignedUpDict("people_user");
+  insertRow({ visitor_key: `user:${userIdInteger}`, session_type: "mcp_account", mcp_tool: "review_code_changes" });
+  const peopleString = await (await getApiResponse("/api/decisions/people", "GET", null, ownerCookieString)).text();
+  const { personList, signedUpInteger, connectedInteger, reviewedInteger } = JSON.parse(peopleString);
+  assert.ok(!peopleString.includes("198.51.100"));
+  assert.deepEqual(personList.map(({ visitorKeyString, sourceString, cityString, pathStringList }) => [visitorKeyString, sourceString, cityString, pathStringList]), [["anon:aaaaaaaaaaaaaaa1", "news.example", "Berlin", ["/", "/account"]]]);
+  assert.ok(signedUpInteger >= 1 && connectedInteger >= 1 && reviewedInteger >= 1);
+  assert.equal((await getApiResponse("/api/decisions/people", "GET", null, cookieString)).status, 403);
+  assert.equal((await getApiResponse("/api/decisions/people", "GET")).status, 401);
+  assert.equal((await getApiResponse("/api/decisions/people?days=5", "GET", null, ownerCookieString)).status, 400);
+});
+
+test("a chat on our key gets the Torah's closest rules without calling Claude", async () => {
+  const { cookieString } = await getSignedUpDict("chat_user");
+  Object.assign(testWorkerEnvironment, { TRIAL_ANTHROPIC_API_KEY: "sk-ant-test-key", OUR_KEY_TOOLS: "review_code_changes" });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => assert.fail("Claude was called");
+  try {
+    const { replyString } = await (await getApiResponse("/api/chat", "POST", { messageList: [{ role: "user", content: "How do I name a list?" }] }, cookieString)).json();
+    assert.match(replyString, /someDataTypeList[\s\S]*\(From the Torah's rules, without AI\./);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete testWorkerEnvironment.TRIAL_ANTHROPIC_API_KEY;
+  }
 });
 
 function getRowInserter() {

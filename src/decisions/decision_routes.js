@@ -2,6 +2,7 @@
 import { getJsonResponse } from "../account/http_response.js";
 import { isAdminRow } from "../account/user_role.js";
 import { getDecisionResultDict } from "./decision_results.js";
+import { getHumanVisitorDict } from "./human_visitors.js";
 import { CALLER_KIND_LIST, getExchangePageDict } from "./message_history.js";
 import { getReceivedAnswerString } from "./received_answer.js";
 import { getViewFactDict } from "./view_facts.js";
@@ -18,6 +19,7 @@ export const DECISION_ROUTE_HANDLER_DICT = {
   "GET /api/decisions": getDecisionsResponse,
   "GET /api/decisions/answer": getAnswerResponse,
   "GET /api/decisions/history": getHistoryResponse,
+  "GET /api/decisions/people": getPeopleResponse,
   "GET /api/decisions/visitor": getVisitorResponse,
 };
 
@@ -50,6 +52,13 @@ async function getAnswerResponse(request, workerEnvironment, userRow) {
   const callIdString = new URL(request.url).searchParams.get("id") ?? "";
   if (!CALL_ID_REGEX.test(callIdString)) return getJsonResponse({ errorString: "id: a call's id." }, 400);
   return getJsonResponse({ answerString: await getReceivedAnswerString(workerEnvironment, { sessionLogIdInteger: Number(callIdString), userIdInteger: isAdminRow(workerEnvironment, userRow) ? null : userRow.id }) });
+}
+
+async function getPeopleResponse(request, workerEnvironment, userRow) {
+  if (!userRow) return getNotSignedInResponse();
+  if (!isAdminRow(workerEnvironment, userRow)) return getJsonResponse({ errorString: "Only admins see the visitors." }, 403);
+  const queryParams = new URL(request.url).searchParams;
+  return getRefusedFilterResponse(queryParams, true) ?? getJsonResponse(await getHumanVisitorDict(workerEnvironment, getWindowStartString(queryParams)));
 }
 
 async function getVisitorResponse(request, workerEnvironment, userRow) {

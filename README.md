@@ -17,7 +17,7 @@
 ## Connect your agent
 Just tell your agent "go to the [theboringcode.dev](https://theboringcode.dev/llms.txt)"
 
-Best, signed in: a new account gets a free trial of the agent (about $1.50), then it runs on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
+Best, signed in: a new account gets a free trial of AI reviews (about $1.50), then they run on your own Anthropic key (saved at [/account](https://theboringcode.dev/account)):
 
 ```sh
 claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp/account
@@ -25,7 +25,7 @@ claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp/
 
 Then type `/mcp` in Claude Code, pick theboringcode, then **Authenticate**: a browser tab opens, you sign in (password or Google) and click **allow**. Standard MCP sign-in (OAuth 2.1 with PKCE), so Cursor and other MCP clients work the same way.
 
-Or without signing in, and it gets the Torah by itself in every session:
+Or without signing in:
 
 ```sh
 claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp
@@ -64,6 +64,8 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 
 **Run it:** `npm run eval` (one agent per group), or `npm run eval -- --runs 3` for a fairer comparison. Run only some groups with `--conditions with_mcp,baseline`, and use `--mcp-url` to test a preview. Results go to `evals/agent_learns/runs/<time>/report.md`.
 
+**These runs are from before 2026-12-28**, when the server's instructions told agents to get the Torah and create the skill in every session. They now describe the tools instead: agents are meant to send each code change for review, and the skill is the user's choice.
+
 **Last run with all four groups** (2026-12-16, sonnet, 3 agents per group, averages; MCP group on the preview of that change, others on the live site):
 
 | | Connected (MCP), not told anything | Told: read `llms.txt` | Told: read the graph | Neither |
@@ -80,7 +82,7 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 | Applied the lesson | 100% | 100% | 100% | 100% |
 
 **What we learned:**
-- **Connected beats told, on that day.** The MCP agents scored 100% on every check, and nothing in the prompt asked them to (the server's own instructions do).
+- **Connected beats told, on that day.** The MCP agents scored 100% on every check, and nothing in the prompt asked them to (the server's own instructions did).
   - The first MCP run created no skill in turn 1, because MCP prompts only run when a user starts them.
   - Making the skill the explicit first step, in the server's instructions and the tool description, fixed it.
 - **The graph alone teaches the code rules but not the setup:** agents that read only `graph.md` skip the skill. `llms.txt` and MCP carry that step.
@@ -113,11 +115,11 @@ Then the "user" teaches each agent a lesson: "Educate yourself: every file path 
 
 theboringcode.dev is an agent your agent talks to, not just pages it reads: Claude, briefed with the Torah, reviews your agent's changes and answers its questions. Standard protocol (MCP): no sign-in at `/mcp`, your own account and key at `/mcp/account`. Signed in at `/mcp/account`, TBC remembers your earlier rounds: the text of your calls to `review_code_changes` and `talk_to_theboringcode` is kept 30 days, per project, with the project's repo or directory name (deletable at /account); anonymous calls are not remembered. Every call's message, without its diff or files, is also kept 30 days next to the path it took on the decision graph; you see your own at [/decisions](https://theboringcode.dev/decisions), where History lists the messages and answers in order ([privacy](https://theboringcode.dev/privacy)).
 
-People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. Replies come from theboringcode.dev's agent: the first ones on a free trial (about $1.50 per account, on our key), then billed to your key; your chat messages and the answers are kept 30 days. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
+People can also talk to it directly: sign up at [/account](https://theboringcode.dev/account) with a username and password, add your own Anthropic API key (stored encrypted, shown only by its last 4 characters), and chat right there, with your usage (chat and MCP tool calls, last 30 days) under the chat. With your key, replies come from theboringcode.dev's agent; without one you get the Torah's closest rules, no AI. The free trial (about $1.50 per account, on our key) pays for reviews; your chat messages and the answers are kept 30 days. When the trial is used up, the agent tells your agent so and it gets free-fallback answers (the deterministic review) until you add a key.
 
 Two modes, chosen per call:
-- **Agent mode:** theboringcode.dev's agent (Claude Opus 5.5) replies in plain words, with file:line fixes. Limited to 20 calls a minute per IP.
-- **Free-fallback mode:** when the agent is off or the limit is reached, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
+- **Agent mode:** theboringcode.dev's agent replies in plain words, with file:line fixes: Claude Opus 5.5 on your own key; on ours Claude Haiku 5.5, for reviews only and up to a daily limit (`OUR_KEY_*` in `wrangler.jsonc`). Limited to 20 calls a minute per IP.
+- **Free-fallback mode:** when the agent is off or a limit is reached, and for questions without your own key, answers come from the Torah graph and a deterministic review (naming, docs on public only, public before private). It costs nothing and always works.
 
 - **MCP** ([2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Streamable HTTP, stateless) at `https://mcp.theboringcode.dev/mcp`:
   - tools: `get_the_torah` (all, or one principle by name), `list_principles`, `query_the_torah` (SPARQL SELECT/ASK), `walk_the_graph` (the [decision trees](https://github.com/ilangranot/theboringcode-mcp/blob/main/docs/decision_graph.md) behind reviews and answers, a step at a time); see the path each of your calls took at [/decisions](https://theboringcode.dev/decisions)
@@ -127,7 +129,7 @@ Two modes, chosen per call:
   - private repositories: sign in at `/account` and press **connect github**. It installs the site's read-only GitHub App on the repos you choose, in your account or an organization you belong to, so `pullRequestUrl` also works for private pull requests you can read (over `/mcp/account`). GitHub checks your access on every read, with your own user token. We keep your GitHub login and your GitHub tokens, encrypted, nothing else. **Owner, once per environment:** set the secret `GITHUB_APP_SETUP_TOKEN`, then open `/api/github/app-setup?token=…` in a browser signed in to GitHub; it creates the GitHub App from a manifest and stores its key encrypted. The Connect button appears once the app exists.
   - Jira stories: sign in at `/account` and press **connect jira** (Atlassian OAuth, read-only: `read:jira-work`). Then pass `issueKey` (e.g. `IC-26`) to `review_code_changes` or `talk_to_theboringcode` over `/mcp/account`, and TBC judges the change against that story's plan and acceptance criteria. We keep your tokens (encrypted) and your site names, nothing else; disconnect or delete your account to remove them. **Owner, once per environment:** create an OAuth 2.0 (3LO) app in the Atlassian developer console with the callback `https://<site>/api/jira/callback`, then set the secrets `ATLASSIAN_CLIENT_ID` and `ATLASSIAN_CLIENT_SECRET`. Until both exist the routes answer 404 and the Connect button stays hidden.
   - tool `talk_to_theboringcode`: ask theboringcode.dev's agent anything about the Torah and your code, optionally with a diff
-  - its instructions tell a connected agent to get the Torah once per session and to send each finished change for review, so you don't have to.
+  - its instructions say what each tool is for, and that `review_code_changes` is the last step of a task that wrote or edited code. They order nothing else.
 - **Every change reviewed, guaranteed:** an agent may forget to send its changes for review. A [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh) can't forget: whenever your agent finishes, it sends the changes to `https://theboringcode.dev/review`, and the agent fixes the findings before it stops. To install it, save the script as `.claude/hooks/torah_review.sh`, then add to `.claude/settings.json`:
 
   ```json
