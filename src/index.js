@@ -2,7 +2,7 @@
 // serve Markdown to agents that ask for it, the Torah's pages rendered from its graph, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Analytics: Cloudflare Web Analytics adds its cookieless script to every HTML page (this site only; Grafana has the MCP server).
-// Our own visits stay out of it: /?notrack sets the tbc_notrack cookie in that browser and /?track removes it; Cloudflare adds no script to a no-transform page.
+// Staging and our own visits stay out of it: /?notrack sets the tbc_notrack cookie in that browser and /?track removes it; Cloudflare adds no script to a no-transform page.
 // Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 // Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "theboringcode-mcp/src/sparql/sparql_endpoint.js";
@@ -92,7 +92,7 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
       htmlPageResponse.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       htmlPageResponse.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       htmlPageResponse.headers.set("Vary", "Accept");
-      if (isNotrackRequest(request)) htmlPageResponse.headers.append("Cache-Control", "no-transform");
+      if (isNotrackRequest(request) || workerEnvironment.ENVIRONMENT_NAME === "staging") htmlPageResponse.headers.append("Cache-Control", "no-transform");
       return htmlPageResponse;
     }
     return assetResponse;

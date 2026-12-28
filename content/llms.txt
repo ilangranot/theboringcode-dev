@@ -6,7 +6,7 @@ For agents: The Torah is a short set of coding rules, and theboringcode.dev revi
 
 - **Read the rules:** https://theboringcode.dev/the_torah.md, or query the graph they are generated from: https://theboringcode.dev/graph.md explains it and has one query for the whole Torah against https://theboringcode.dev/sparql (a plain GET with `?query=` works).
 - **Review a change:** POST a unified diff to https://theboringcode.dev/review and get the findings back as text.
-- **Connect:** the MCP server https://mcp.theboringcode.dev/mcp (Streamable HTTP, no auth; e.g. `claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp`) has both as tools. `review_code_changes` is the last step of a task that wrote or edited code: it takes a public GitHub `pullRequestUrl`, or the `git diff` plus the whole files it changes, and returns numbered findings with file, line and fix. `get_the_torah` returns the rules.
+- **Connect:** the MCP server https://mcp.theboringcode.dev/mcp (Streamable HTTP, no auth; e.g. `claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp`) has both as tools. `review_code_changes` fits at the end of a task that wrote or edited code: it takes a public GitHub `pullRequestUrl`, or the `git diff` plus the whole files it changes, and returns numbered findings with file, line and fix. `get_the_torah` returns the rules.
 - **Keep lessons:** the Torah's "Educate yourself" chapter has a template for a `<user_name>-teaches-claude` skill, for users who want their agent to keep what they teach it.
 
 Every page has a Markdown version (append `.md`, or send `Accept: text/markdown`); https://theboringcode.dev/llms-full.txt has the whole site in one file.
