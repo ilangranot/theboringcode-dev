@@ -1,5 +1,5 @@
 // The /decisions dashboard: the prompts TBC got, by visitor and session, and the path each one took on the decision graph (public/decision_graph.mjs).
-// Its other tabs: the history of messages (history_log.mjs) and, for the owner, the admins (admin_list.mjs).
+// Its other tabs: the history of messages (history_log.mjs), for admins the people who visited the website (people_report.mjs) and, for the owner, the admins (admin_list.mjs).
 import { showAdminList } from "./admin_list.mjs";
 import { DecisionGraph } from "./decision_graph.mjs";
 import { getCallDetailString, getCallKindString, getPromptLabelString, getTimeString, getToolLabelString } from "./decision_labels.mjs";
@@ -9,6 +9,7 @@ import { DetailsPane } from "./details_pane.mjs";
 import { GraphHover } from "./graph_hover.mjs";
 import { HistoryLog } from "./history_log.mjs";
 import { getElement } from "./page_element.mjs";
+import { showPeopleReport } from "./people_report.mjs";
 import { startTabs } from "./page_tabs.mjs";
 import { getViewFactList, showViewFacts } from "./view_facts.mjs";
 import { markPicked, showVisitorList } from "./visitor_list.mjs";
@@ -23,8 +24,10 @@ const historyLog = new HistoryLog(document.getElementById("history-log"), docume
 const TAB_LOADER_DICT = {
   decisions: showDashboard,
   history: () => historyLog.show({ queryString: `${getFilterQueryString()}${getHistoryFilterString()}`, isEveryone: isEveryoneShown() }),
+  people: () => showPeopleReport(Number(filterForm.days.value)),
   admins: () => showAdminList(document.getElementById("account-rows"), document.getElementById("admin-message")),
 };
+let isAdminSignedIn = false;
 let openTabString;
 let shownQueryString;
 let resultDict;
@@ -45,7 +48,8 @@ async function startPage() {
   const accountResponse = await fetch("/api/me");
   if (!accountResponse.ok) return showNotice(getSignInNodeList());
   const { isAdmin, isOwner } = await accountResponse.json();
-  filterForm.scope.hidden = !isAdmin;
+  isAdminSignedIn = isAdmin;
+  document.querySelector("[data-tab=people]").hidden = !isAdmin;
   document.querySelector("[data-tab=admins]").hidden = !isOwner;
   document.getElementById("tabs").hidden = false;
   startTabs(document.getElementById("tabs"), (tabString) => { openTabString = tabString; showFilters(); TAB_LOADER_DICT[tabString](); });
@@ -53,7 +57,8 @@ async function startPage() {
 
 function showFilters() {
   filterForm.hidden = openTabString === "admins";
-  document.getElementById("tests-filter").hidden = !isEveryoneShown();
+  filterForm.scope.hidden = !isAdminSignedIn || openTabString === "people";
+  document.getElementById("tests-filter").hidden = !isEveryoneShown() || openTabString === "people";
 }
 
 function getFilterQueryString() {

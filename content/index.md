@@ -1,6 +1,6 @@
 ---
 title: The Boring Code Dev
-description: Coding rules your AI agent fetches by itself, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Source available.
+description: Coding rules for your AI agent, and a review of every change it makes. For Claude Code, Cursor and any MCP client. Source available.
 url: https://theboringcode.dev/
 ---
 
@@ -38,7 +38,7 @@ Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
 ## Talk to our agent
 
-[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat) on your free trial, then add your Anthropic key
+[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat): the Torah's closest rules for free, our agent's own words with your Anthropic key
 
 ## The Torah
 

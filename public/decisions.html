@@ -35,6 +35,7 @@
         <div class="nav nav-tabs mb-3" id="tabs" role="tablist" hidden>
           <button class="nav-link" type="button" role="tab" data-tab="decisions">Decisions</button>
           <button class="nav-link" type="button" role="tab" data-tab="history">History</button>
+          <button class="nav-link" type="button" role="tab" data-tab="people" hidden>Visitors</button>
           <button class="nav-link" type="button" role="tab" data-tab="admins" hidden>Admins</button>
         </div>
         <section id="history-panel" role="tabpanel" aria-label="History" hidden>
@@ -48,6 +49,11 @@
             <div class="text-center pt-3"><button class="btn btn-sm" type="button" id="show-older" hidden>Show older</button></div>
             <div class="log" id="history-log" tabindex="0"></div>
           </div>
+        </section>
+        <section id="people-panel" role="tabpanel" aria-label="Visitors" hidden>
+          <p class="text-secondary">People who opened the website in a real browser. Crawlers, our own tests and your own visits are left out. For page speed and visits by day, see <a href="https://dash.cloudflare.com/?to=/:account/web-analytics">Cloudflare Web Analytics</a>.</p>
+          <div class="card" id="people-notice" role="status"><div class="card-body text-center py-6" id="people-notice-text">Loading…</div></div>
+          <div class="row row-cards" id="people-report" hidden></div>
         </section>
         <section id="admins-panel" role="tabpanel" aria-label="Admins" hidden>
           <div class="card">
