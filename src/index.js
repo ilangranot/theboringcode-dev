@@ -1,9 +1,8 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
 // serve Markdown to agents that ask for it, the Torah's pages rendered from its graph, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
-// Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
-// and .ttl (agents, no JS) and /sparql are sent server-side via the GA4 Measurement Protocol. MCP and /review calls never go to GA: Grafana has them.
-// Our own visits stay out of GA: /?notrack sets the tbc_notrack cookie in that browser; /?track removes it.
+// Analytics: Cloudflare Web Analytics adds its cookieless script to every HTML page (this site only; Grafana has the MCP server).
+// Staging and our own visits stay out of it: /?notrack sets the tbc_notrack cookie in that browser and /?track removes it; Cloudflare adds no script to a no-transform page.
 // Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
 // Hourly cron: expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "theboringcode-mcp/src/sparql/sparql_endpoint.js";
@@ -74,10 +73,7 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
   if (AUTHORIZATION_SERVER_PATH_LIST.includes(requestUrl.pathname)) return getAuthorizationServer(workerEnvironment).fetch(request, workerEnvironment, executionContext);
   if (requestUrl.pathname === "/chat") return Response.redirect(`${requestUrl.origin}/account#chat`, 301);
   if (requestUrl.pathname === "/ontology") return Response.redirect(`${requestUrl.origin}/ontology/ontology.ttl`, 303);
-  if (requestUrl.pathname === "/sparql") {
-    executionContext.waitUntil(sendAgentFetchEvent(request, requestUrl, workerEnvironment));
-    return getSparqlResponse(request, workerEnvironment);
-  }
+  if (requestUrl.pathname === "/sparql") return getSparqlResponse(request, workerEnvironment);
 
   // Content negotiation: agents sending `Accept: text/markdown` get the .md twin.
   const acceptHeaderString = request.headers.get("accept") || "";
@@ -96,7 +92,8 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
       htmlPageResponse.headers.append("Link", `<${markdownTwinPathString}>; rel="alternate"; type="text/markdown"`);
       htmlPageResponse.headers.append("Link", '</llms.txt>; rel="describedby"; type="text/plain"');
       htmlPageResponse.headers.set("Vary", "Accept");
-      return getHtmlResponseWithGoogleTag(request, htmlPageResponse, workerEnvironment);
+      if (isNotrackRequest(request) || workerEnvironment.ENVIRONMENT_NAME === "staging") htmlPageResponse.headers.append("Cache-Control", "no-transform");
+      return htmlPageResponse;
     }
     return assetResponse;
   }
@@ -104,47 +101,5 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
   agentFileResponse.headers.set("Content-Type", CONTENT_TYPE_BY_EXTENSION_DICT[fileExtensionString]);
   agentFileResponse.headers.set("Access-Control-Allow-Origin", "*");
   agentFileResponse.headers.set("Vary", "Accept");
-  executionContext.waitUntil(sendAgentFetchEvent(request, requestUrl, workerEnvironment));
   return agentFileResponse;
-}
-
-/**
- * Injects the GA4 gtag.js snippet into the page's <head>.
- * @param {Request} request the incoming request
- * @param {Response} htmlResponse the HTML page response
- * @param {object} workerEnvironment Worker env with GA_MEASUREMENT_ID
- * @returns {Response} the page with the Google tag, or unchanged if no measurement id is set or the visitor opted out
- */
-function getHtmlResponseWithGoogleTag(request, htmlResponse, workerEnvironment) {
-  if (!workerEnvironment.GA_MEASUREMENT_ID || isNotrackRequest(request)) return htmlResponse;
-  const googleTagHtmlString = `<script async src="https://www.googletagmanager.com/gtag/js?id=${workerEnvironment.GA_MEASUREMENT_ID}"></script>`
-    + `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${workerEnvironment.GA_MEASUREMENT_ID}');</script>`;
-  return new HTMLRewriter().on("head", { element: (headElement) => headElement.append(googleTagHtmlString, { html: true }) }).transform(htmlResponse);
-}
-
-/**
- * Sends an `agent_fetch` event to GA4 for a Markdown/text fetch (agents don't run gtag.js).
- * One GA user per user agent, so each agent/crawler counts once.
- * @param {Request} request the incoming request
- * @param {URL} fetchedUrl the resolved asset url
- * @param {object} workerEnvironment Worker env with GA_MEASUREMENT_ID and GA_API_SECRET
- * @returns {Promise<void>}
- */
-async function sendAgentFetchEvent(request, fetchedUrl, workerEnvironment) {
-  if (!workerEnvironment.GA_MEASUREMENT_ID || !workerEnvironment.GA_API_SECRET || isNotrackRequest(request)) return;
-  const userAgentString = request.headers.get("user-agent") || "unknown";
-  const userAgentHashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(userAgentString));
-  const userAgentHashView = new DataView(userAgentHashBuffer);
-  const clientIdString = `${userAgentHashView.getUint32(0)}.${userAgentHashView.getUint32(4)}`;
-  const eventBodyString = JSON.stringify({
-    client_id: clientIdString,
-    user_location: { country_id: request.cf?.country, region_id: request.cf?.regionCode && `${request.cf.country}-${request.cf.regionCode}` },
-    events: [{ name: "agent_fetch", params: {
-      page_location: fetchedUrl.toString().slice(0, 100),
-      user_agent: userAgentString.slice(0, 100),
-      accept: (request.headers.get("accept") || "").slice(0, 100),
-      engagement_time_msec: 1,
-    } }],
-  });
-  await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${workerEnvironment.GA_MEASUREMENT_ID}&api_secret=${workerEnvironment.GA_API_SECRET}`, { method: "POST", body: eventBodyString });
 }

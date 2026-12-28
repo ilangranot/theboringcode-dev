@@ -7,7 +7,7 @@ import { getUsageRowListByUserId } from "theboringcode-mcp/src/session_log/sessi
 const USAGE_DAY_INTEGER = 30;
 
 /**
- * Returns what an account used of our agent over the last 30 days, and the most it cost (priced at the dearest model a reply may come from).
+ * Returns what an account used of our agent over the last 30 days, and the most it cost (on an own key, priced at the dearest model a reply may come from; else at the model our key uses).
  *
  * @param {object} workerEnvironment Worker env with DB, and TRIAL_ANTHROPIC_API_KEY when the trial is on
  * @param {object} userRow the account's users row
@@ -16,7 +16,7 @@ const USAGE_DAY_INTEGER = 30;
 export async function getUsageDict(workerEnvironment, userRow) {
   const usageRowList = (await getUsageRowListByUserId(workerEnvironment, userRow.id, USAGE_DAY_INTEGER)).map((usageRowDict) => ({ ...usageRowDict, costMicrodollarInteger: getCostMicrodollarInteger({
     input_tokens: usageRowDict.inputTokenInteger, output_tokens: usageRowDict.outputTokenInteger,
-    cache_read_input_tokens: usageRowDict.cacheReadTokenInteger, cache_creation_input_tokens: usageRowDict.cacheWriteTokenInteger }) }));
+    cache_read_input_tokens: usageRowDict.cacheReadTokenInteger, cache_creation_input_tokens: usageRowDict.cacheWriteTokenInteger }, userRow.anthropic_key_ciphertext ? undefined : workerEnvironment.OUR_KEY_MODEL) }));
   const isTrialShown = Boolean(workerEnvironment.TRIAL_ANTHROPIC_API_KEY) && !userRow.anthropic_key_ciphertext;
   return {
     dayInteger: USAGE_DAY_INTEGER,

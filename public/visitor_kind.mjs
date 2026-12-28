@@ -2,7 +2,7 @@
 const BOT_REGEX = /bot|crawl|spider|slurp|probe|scan|preview|headless|scrapy|free-test/i;
 const SCRIPT_REGEX = /curl|wget|python|node|httpclient|go-http|^$/i;
 const BROWSER_REGEX = /^Mozilla\//;
-const DATA_CENTER_REGEX = /google|amazon|microsoft|oracle|digitalocean|hetzner|ovh|linode|akamai|alibaba|tencent|contabo|vultr|cloud|hosting|datacenter|data center/i;
+const DATA_CENTER_REGEX = /google|amazon|microsoft|oracle|digitalocean|hetzner|ovh|linode|akamai|alibaba|tencent|contabo|vultr|cloud|hosting|datacenter|data center|palo alto networks|hostroyale|logicweb|m247/i;
 const CLAUDE_REGEX = /^anthropic/i;
 
 /**

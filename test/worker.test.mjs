@@ -169,14 +169,15 @@ function getSparqlResponseByQuery(queryString) {
   return siteWorker.fetch(`${SITE_URL_STRING}/sparql?${new URLSearchParams({ query: queryString })}`);
 }
 
-test("?notrack keeps a browser out of Google Analytics until ?track", async () => {
-  const getTaggedBoolean = async (receivedResponse) => (await receivedResponse.text()).includes("googletagmanager.com");
-  assert.equal(await getTaggedBoolean(await siteWorker.fetch(`${SITE_URL_STRING}/`)), true);
+test("no page loads Google Analytics; ?notrack keeps a browser out of Cloudflare's analytics until ?track", async () => {
+  for (const pathString of ["/", "/account", "/graph", "/privacy"]) assert.doesNotMatch(await (await siteWorker.fetch(`${SITE_URL_STRING}${pathString}`)).text(), /googletagmanager|google-analytics|gtag\(/);
+  const isScriptRefused = (receivedResponse) => /no-transform/.test(receivedResponse.headers.get("cache-control"));
+  assert.equal(isScriptRefused(await siteWorker.fetch(`${SITE_URL_STRING}/`)), false);
   const notrackResponse = await siteWorker.fetch(`${SITE_URL_STRING}/?notrack`);
   assert.match(notrackResponse.headers.get("set-cookie"), /^tbc_notrack=1;/);
-  assert.equal(await getTaggedBoolean(notrackResponse), false);
-  assert.equal(await getTaggedBoolean(await siteWorker.fetch(`${SITE_URL_STRING}/`, { headers: { cookie: "tbc_notrack=1" } })), false);
+  assert.equal(isScriptRefused(notrackResponse), true);
+  assert.equal(isScriptRefused(await siteWorker.fetch(`${SITE_URL_STRING}/`, { headers: { cookie: "tbc_notrack=1" } })), true);
   const trackResponse = await siteWorker.fetch(`${SITE_URL_STRING}/?track`, { headers: { cookie: "tbc_notrack=1" } });
   assert.match(trackResponse.headers.get("set-cookie"), /^tbc_notrack=; Max-Age=0/);
-  assert.equal(await getTaggedBoolean(trackResponse), true);
+  assert.equal(isScriptRefused(trackResponse), false);
 });

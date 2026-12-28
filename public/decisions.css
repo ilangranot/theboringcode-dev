@@ -47,6 +47,13 @@
 .bubble { position: fixed; z-index: 10; display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 16px)); padding: 10px 12px; font-size: 13px; text-align: left; color: var(--tblr-body-color); background: var(--tblr-bg-surface, #1f2937); border: 1px solid var(--picked); border-radius: 6px; }
 .bubble > .prompt-text { -webkit-line-clamp: 3; }
 .bubble-more { color: var(--picked); }
+.day-chart { display: flex; align-items: stretch; gap: 2px; height: 180px; border-bottom: 1px solid var(--tblr-border-color); }
+.day-column { display: flex; flex: 1; align-items: flex-end; min-width: 0; }
+.day-column:hover { background: var(--tblr-active-bg); }
+.day-bar { display: block; width: 100%; max-width: 24px; margin: 0 auto; background: var(--taken); border-radius: 4px 4px 0 0; }
+.count-row + .count-row { margin-top: 12px; }
+.count-track { height: 6px; margin-top: 4px; background: var(--tblr-active-bg); border-radius: 3px; }
+.count-bar { display: block; height: 100%; background: var(--taken); border-radius: 3px; }
 @media (max-width: 991px) {
   .log-line { grid-template-columns: 130px 1fr; }
   .log-text { grid-column: 1 / -1; }

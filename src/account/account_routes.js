@@ -8,7 +8,9 @@ import { getGoogleIdentityDict, getGoogleStartDict } from "./google_identity.js"
 import { deleteMemoryByUserId, getSignedInMemoryString } from "theboringcode-mcp/src/agent/tbc_memory.js";
 import { getUsageDict } from "./usage.js";
 import { deleteDecisionGapsByUserId } from "theboringcode-mcp/src/decisions/decision_gap.js";
-import { getDecidedReplyDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
+import { getDecidedReplyDict, getRuleCoverageDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
+import { addOurSpend, isOurBudgetLeft, isToolOnOurKey } from "theboringcode-mcp/src/agent/our_key.js";
+import { getMatchingRuleString } from "theboringcode-mcp/src/agent/torah_source.js";
 import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theboringcode-mcp/src/session_log/received_prompt.js";
 import { ADMIN_ROUTE_HANDLER_DICT } from "./admin_routes.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
@@ -18,6 +20,8 @@ import { DECISION_ROUTE_HANDLER_DICT } from "../decisions/decision_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 import { isAdminRow, isOwnerRow } from "./user_role.js";
 
+const CHAT_TOOL_STRING = "talk_to_theboringcode";
+const NO_AI_NOTE_STRING = "(From the Torah's rules, without AI. Save your own Anthropic key on this page and our agent answers in its own words.)";
 const SESSION_COOKIE_STRING = "tbc_session";
 const GOOGLE_FLOW_COOKIE_STRING = "tbc_google_flow";
 // Where to go after signing in, when an MCP client sent the user to /authorize first; set by /account.
@@ -196,10 +200,17 @@ async function postChatResponse(request, workerEnvironment, sessionDict) {
   const apiKeyString = trialApiKeyString || await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, workerEnvironment.KEY_ENCRYPTION_SECRET);
   const interactionDict = { surfaceString: "chat", toolString: "chat", callerString: trialApiKeyString ? "trial" : "own_key", startMillisecondInteger: Date.now(), sessionDict };
   try {
-    const { replyString, usage: claudeUsageDict, coverageString } = await getDecidedReplyDict(workerEnvironment, "talk_to_theboringcode",
-      { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(workerEnvironment, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
+    if (trialApiKeyString && !(isToolOnOurKey(workerEnvironment, CHAT_TOOL_STRING) && await isOurBudgetLeft(workerEnvironment))) {
+      sessionDict.answerString = `${await getMatchingRuleString(workerEnvironment, lastMessage.content)}\n\n${NO_AI_NOTE_STRING}`;
+      addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: "tool", coverageString: getRuleCoverageDict(workerEnvironment, []).coverageString });
+      return getJsonResponse({ replyString: sessionDict.answerString });
+    }
+    const modelString = trialApiKeyString ? workerEnvironment.OUR_KEY_MODEL : undefined;
+    const { replyString, usage: claudeUsageDict, coverageString } = await getDecidedReplyDict(workerEnvironment, CHAT_TOOL_STRING,
+      { messageString: lastMessage.content, apiKeyString, modelString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(workerEnvironment, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
     addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage: claudeUsageDict, coverageString });
-    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(workerEnvironment, userRow.id, claudeUsageDict);
+    if (trialApiKeyString) await addOurSpend(workerEnvironment, claudeUsageDict);
+    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(workerEnvironment, userRow.id, claudeUsageDict, modelString);
     if (!replyString) return getJsonResponse({ errorString: "No answer this time. Send it again." }, 502);
     sessionDict.answerString = isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString;
     return getJsonResponse({ replyString: sessionDict.answerString });

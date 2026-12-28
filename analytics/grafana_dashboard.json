@@ -688,7 +688,7 @@
     },
     {
       "id": 6,
-      "title": "Estimated cost on our key, USD (Opus 5.5: $4 in, $20 out, $0.20 cache read, $5 cache write per million tokens)",
+      "title": "Estimated cost on our key, USD (Haiku 5.5: $0.10 in, $0.50 out, $0.01 cache read, $0.125 cache write per million tokens)",
       "type": "timeseries",
       "gridPos": {
         "x": 16,
@@ -703,7 +703,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * (double1 * 4 + double2 * 20 + double3 * 0.2 + double4 * 5)) / 1000000 AS usd FROM ${dataset} WHERE $timeFilter AND blob5 = 'tracked' AND blob3 IN ('anonymous', 'trial') GROUP BY t ORDER BY t",
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * (double1 * 0.1 + double2 * 0.5 + double3 * 0.01 + double4 * 0.125)) / 1000000 AS usd FROM ${dataset} WHERE $timeFilter AND blob5 = 'tracked' AND blob3 IN ('anonymous', 'trial') GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -720,7 +720,7 @@
         },
         "overrides": []
       },
-      "description": "Estimated Anthropic cost on our key (anonymous and trial callers)."
+      "description": "Estimated Anthropic cost on our key (anonymous and trial callers). Before 2026-12-28 it was Opus 5.5, about 40 times these prices."
     },
     {
       "id": 2,
