@@ -1,5 +1,5 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
+// serve Markdown to agents that ask for it, the Torah's pages rendered from its graph, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Google Analytics: gtag.js is injected into every HTML page; .md/.txt fetches
 // and .ttl (agents, no JS) and /sparql are sent server-side via the GA4 Measurement Protocol. MCP and /review calls never go to GA: Grafana has them.
@@ -17,6 +17,7 @@ import { deleteExpiredMemory } from "theboringcode-mcp/src/agent/tbc_memory.js";
 import { unlinkExpiredDecisionGaps } from "theboringcode-mcp/src/decisions/decision_gap.js";
 import { getAuthorizationServer } from "./account/authorization_server.js";
 import { getVisitorDict } from "./session_log/visitor.js";
+import { getTorahPageString } from "./pages/torah_page.js";
 
 export { AccountService } from "./account/account_service.js";
 
@@ -86,7 +87,8 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
     requestUrl.pathname = markdownTwinPathString;
   }
 
-  const assetResponse = await workerEnvironment.ASSETS.fetch(new Request(requestUrl, request));
+  const torahPageString = await getTorahPageString(requestUrl.pathname, workerEnvironment);
+  const assetResponse = torahPageString ? new Response(torahPageString) : await workerEnvironment.ASSETS.fetch(new Request(requestUrl, request));
   const fileExtensionString = requestUrl.pathname.match(/\.(md|txt|ttl)$/)?.[0];
   if (!fileExtensionString || !assetResponse.ok) {
     if (assetResponse.headers.get("content-type")?.startsWith("text/html")) {
