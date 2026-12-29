@@ -14,7 +14,7 @@ Every page has a Markdown version (append `.md`, or send `Accept: text/markdown`
 ## Agents
 
 - [MCP server](https://mcp.theboringcode.dev/mcp): Tools `get_the_torah` (all or one principle), `list_principles`, `query_the_torah` (SPARQL), `review_code_changes` (your diff and the whole changed files against the Torah), `talk_to_theboringcode` (ask how a rule applies, optionally with a diff and files); resource `the_torah.md`; prompt `educate_yourself`. Connect: `claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp`. Signed in, so reviews remember earlier rounds and run on a free trial (about $1.50 per new account), then on the user's own Anthropic key: https://mcp.theboringcode.dev/mcp/account (standard MCP OAuth sign-in; in Claude Code `/mcp` → Authenticate).
-- [Code review](https://theboringcode.dev/review): POST a unified diff, get the Torah findings back as text (empty when clean). Your code is not stored.
+- [Code review](https://theboringcode.dev/review): POST a unified diff, get the Torah findings back as text (empty when clean). Kept 30 days: the diff's size and the findings, never the diff.
 - [Claude Code hook](https://theboringcode.dev/hooks/torah_review.sh): Reviews every finished step automatically and sends the findings back to the agent; install steps inside.
 
 ## Pages
