@@ -2,9 +2,8 @@
 // The Torah's own pages are not files: src/pages/torah_page.js renders them from the graph.
 import { readFileSync, writeFileSync, copyFileSync, cpSync, mkdirSync } from "node:fs";
 import { getValidTorahStore, ONTOLOGY_DIR_STRING } from "theboringcode-mcp/scripts/ontology/torah_graph.mjs";
-import { getPrincipleMarkdownList } from "theboringcode-mcp/src/agent/torah_markdown.js";
 
-const principleMarkdownList = getPrincipleMarkdownList(await getValidTorahStore());
+await getValidTorahStore();
 cpSync(ONTOLOGY_DIR_STRING, "public/ontology", { recursive: true });
 writeFileSync("public/index.html", getIndexHtmlString());
 mkdirSync("public/vendor", { recursive: true });
@@ -19,8 +18,6 @@ copyFileSync("content/llms.txt", "public/llms.txt");
 console.log("built index.html, index.md, graph.md, claude-md-ignored.md, llms.txt and the ontology");
 
 function getIndexHtmlString() {
-  const torahLsHtmlString = principleMarkdownList.map(({ fileNameString }) => `<a href="/the_torah/${fileNameString}">${fileNameString}</a>`).join("");
   return readFileSync("content/index.html", "utf8")
-    .replace("<!-- the_torah_ls -->", `<p class="ls">${torahLsHtmlString}</p>`)
     .replaceAll("<!-- build_time -->", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
 }

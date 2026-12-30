@@ -40,11 +40,22 @@ Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
 [Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat): the Torah's closest rules for free, our agent's own words with your Anthropic key
 
+## MCP tools
+
+Your agent can read the rules before it writes code. When the code works, it sends the change for review, fixes the findings and sends it again until the review is clean.
+
+- `review_code_changes` reviews a diff or a GitHub pull request against the Torah and returns numbered findings with file, line and fix.
+- `get_the_torah` returns the rules for boring code: all of them, or one principle.
+- `talk_to_theboringcode` answers a question about how a rule applies to your code.
+- `list_principles` lists the titles of the Torah's principles.
+- `query_the_torah` runs a SPARQL query on the graph that holds the rules.
+- `walk_the_graph` shows the decisions behind a review, one step at a time.
+
 ## The Torah
 
 The principles of writing boring code: [the_torah.md](https://theboringcode.dev/the_torah.md)
 
-See the knowledge graph: [theboringcode.dev/graph](https://theboringcode.dev/graph.md)
+The rules live only in a knowledge graph: [theboringcode.dev/graph](https://theboringcode.dev/graph.md)
 
 ## GitHub
 
@@ -53,3 +64,5 @@ See the knowledge graph: [theboringcode.dev/graph](https://theboringcode.dev/gra
 ## Status
 
 Public. More soon.
+
+Member of the NVIDIA Inception program and AWS Activate. Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/?q=theboringcode).
