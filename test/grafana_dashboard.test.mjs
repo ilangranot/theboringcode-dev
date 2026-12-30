@@ -29,3 +29,15 @@ test("every review panel on the stats dataset counts only reviews (blob11 not em
     }
   }
 });
+
+test("our own traffic is only in the Synthetics section, the last one", () => {
+  const syntheticsRowDict = dashboardDict.panels.findLast((panelDict) => panelDict.type === "row");
+  assert.match(syntheticsRowDict.title, /^Synthetics/);
+  for (const { id: panelIdInteger, gridPos: gridDict, targets: targetDictList } of chartDictList) {
+    for (const { query: queryString } of targetDictList.filter(({ query }) => query && !/blob1 = 'registered_users'/.test(query))) {
+      const isSynthetics = gridDict.y > syntheticsRowDict.gridPos.y;
+      assert.equal(/blob5 = 'notrack'/.test(queryString), isSynthetics, `panel ${panelIdInteger}`);
+      if (!isSynthetics) assert.match(queryString, /_stats\b/.test(queryString) ? /blob5 = 'tracked' AND blob10 != 'user:1'/ : /blob5 = 'tracked'/, `panel ${panelIdInteger}`);
+    }
+  }
+});
