@@ -65,4 +65,4 @@ The rules live only in a knowledge graph: [theboringcode.dev/graph](https://theb
 
 Public. More soon.
 
-Member of the NVIDIA Inception program and AWS Activate. Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/?q=theboringcode).
+Member of the NVIDIA Inception program and AWS Activate. Listed in the [Claude directory](https://claude.ai/directory/connectors/theboringcode), the official [MCP Registry](https://registry.modelcontextprotocol.io/?q=theboringcode), [Glama](https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode), [mcpservers.org](https://mcpservers.org/servers/ilangranot/theboringcode-dev), [TensorBlock](https://www.tensorblock.co/mcp/servers/github-ilangranot-theboringcode-dev-e6a52d8b) and [Grok Build Directory](https://grok-build.directory/plugins/the-boring-code).
