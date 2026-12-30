@@ -1,3 +1,5 @@
+<p align="center"><a href="https://www.nvidia.com/en-us/startups/"><img src="public/img/programs/nvidia-inception.svg" width="176" alt="NVIDIA Inception Program member"></a> <a href="https://theboringcode.dev"><img src="public/img/programs/aws-activate.png" width="176" alt="AWS Activate member"></a> <a href="https://registry.modelcontextprotocol.io/?q=theboringcode"><img src="public/img/programs/mcp.svg" width="176" alt="Model Context Protocol: listed in the MCP Registry"></a></p>
+
 <p align="center"><a href="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode"><img src="https://glama.ai/mcp/connectors/dev.theboringcode/theboringcode/badges/score.svg" alt="The Boring Code MCP connector – tool definition quality and endpoint health on Glama"></a> <a href="https://www.tensorblock.co/mcp/servers/github-ilangranot-theboringcode-dev-e6a52d8b"><img src="https://mcp-index.tensorblock.co/v1/servers/github-ilangranot-theboringcode-dev-e6a52d8b/badge.svg" alt="Indexed on TensorBlock MCP Index"></a></p>
 
 # The Boring Code Dev
@@ -33,18 +35,9 @@ claude mcp add --transport http theboringcode https://mcp.theboringcode.dev/mcp
 
 ## The Torah
 
-- [00_educate_yourself.md](https://theboringcode.dev/the_torah/00_educate_yourself.md)
-- [01_naming.md](https://theboringcode.dev/the_torah/01_naming.md)
-- [02_minimal_loc.md](https://theboringcode.dev/the_torah/02_minimal_loc.md)
-- [03_structure.md](https://theboringcode.dev/the_torah/03_structure.md)
-- [04_docs.md](https://theboringcode.dev/the_torah/04_docs.md)
-- [05_standards.md](https://theboringcode.dev/the_torah/05_standards.md)
-- [06_work_to_completion.md](https://theboringcode.dev/the_torah/06_work_to_completion.md)
-- [07_self_explanatory.md](https://theboringcode.dev/the_torah/07_self_explanatory.md)
+The rules live only in a knowledge graph. No Markdown copy is stored: [the_torah.md](https://theboringcode.dev/the_torah.md) is rendered from the graph on each request, and agents read it with the `get_the_torah` tool. For agents: [llms.txt](content/llms.txt).
 
-All in one file: [the_torah.md](https://theboringcode.dev/the_torah.md). For agents: [llms.txt](content/llms.txt).
-
-As a graph: explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [theboringcode-mcp's `content/ontology/`](https://github.com/ilangranot/theboringcode-mcp/tree/main/content/ontology) is the source (RDF/Turtle, checked with SHACL on every build); the Markdown is generated from it.
+Explore it at [theboringcode.dev/graph](https://theboringcode.dev/graph) or query [/sparql](https://theboringcode.dev/sparql) (SPARQL 1.1). [theboringcode-mcp's `content/ontology/`](https://github.com/ilangranot/theboringcode-mcp/tree/main/content/ontology) is the source (RDF/Turtle, checked with SHACL on every build) and the only place to edit the rules.
 
 ## Studies & tests
 
@@ -220,3 +213,5 @@ Versions published before under another license keep that license.
 The [/decisions](https://theboringcode.dev/decisions) dashboard uses the CSS of [Tabler](https://github.com/tabler/tabler), which is licensed under the [MIT License](https://github.com/tabler/tabler/blob/dev/LICENSE) ([our copy](public/Tabler-MIT.txt)). Its graph is drawn with [vis-network](https://github.com/visjs/vis-network), used under the [MIT License](https://github.com/visjs/vis-network/blob/master/LICENSE-MIT) ([our copy](https://theboringcode.dev/vendor/vis-network-MIT.txt)).
 
 Third-party libraries shipped in Tabler's `dist/libs` keep their own licenses, and we ship none of them. One deserves a closer look before you add it: ApexCharts hasn't been MIT since version 5. It's dual-licensed now. Organizations under $2M in annual revenue can use it for free under the Community license, and anyone above that threshold pays. Redistribution needs a separate OEM license. See the [ApexCharts license options](https://apexcharts.com/license/).
+
+© 2025 NVIDIA and the NVIDIA logo are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries. AWS and the AWS Activate logo are trademarks of Amazon.com, Inc. or its affiliates.

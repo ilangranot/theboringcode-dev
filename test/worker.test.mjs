@@ -1,7 +1,7 @@
 // Integration tests: boots the real Worker locally (wrangler's unstable_startWorker) and fetches its routes.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { unstable_startWorker } from "wrangler";
 import { getValidTorahStore } from "theboringcode-mcp/scripts/ontology/torah_graph.mjs";
 import { getPrincipleMarkdownList, getWholeTorahMarkdownString } from "theboringcode-mcp/src/agent/torah_markdown.js";
@@ -114,6 +114,15 @@ test("the Torah's pages are rendered from the graph, and the build writes no fil
   ["the_torah.md", "the_torah", "llms-full.txt"].forEach((fileNameString) => assert.equal(existsSync(`public/${fileNameString}`), false, fileNameString));
 });
 
+test("the home page and its Markdown twin name exactly the MCP server's tools", async () => {
+  const mcpServerSourceString = readFileSync("node_modules/theboringcode-mcp/src/agent/mcp_server.js", "utf8");
+  const mcpToolNameList = getFirstGroupList(mcpServerSourceString, /registerTool\("(\w+)"/g);
+  const homePageResponse = await siteWorker.fetch(`${SITE_URL_STRING}/`);
+  const homeMarkdownResponse = await siteWorker.fetch(`${SITE_URL_STRING}/index.md`);
+  assert.deepEqual(getFirstGroupList(await homePageResponse.text(), /<dt><code>(\w+)<\/code>/g), mcpToolNameList);
+  assert.deepEqual(getFirstGroupList(await homeMarkdownResponse.text(), /^- `(\w+)`/gm), mcpToolNameList);
+});
+
 test("www and http redirect to https://theboringcode.dev", async () => {
   for (const [hostnameString, isSecure] of [["www.theboringcode.dev", true], ["theboringcode.dev", false]]) {
     const originWorker = await getStartedWorkerByOrigin(hostnameString, isSecure);
@@ -123,6 +132,10 @@ test("www and http redirect to https://theboringcode.dev", async () => {
     assert.equal(pageResponse.headers.get("location"), `${SITE_URL_STRING}/graph`);
   }
 });
+
+function getFirstGroupList(textString, patternRegExp) {
+  return [...textString.matchAll(patternRegExp)].map((patternMatch) => patternMatch[1]).sort();
+}
 
 async function getStartedWorkerByOrigin(hostnameString, isSecure) {
   const startedWorker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false, persist: false, origin: { hostname: hostnameString, secure: isSecure } } });

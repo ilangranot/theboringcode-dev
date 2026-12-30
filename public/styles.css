@@ -28,9 +28,10 @@ a:hover { text-decoration-color: var(--fg); }
   .logo { width: 128px; height: 128px; border-radius: 21px; }
 }
 ::selection { background: var(--fg); color: var(--bg); }
-.ls { display: flex; flex-wrap: wrap; gap: .1rem 2.5ch; }
-.ls a { text-decoration: none; }
-.ls a:hover { text-decoration: underline; }
+.tools { margin: 1rem 0 0; }
+.tools dd { margin: .15rem 0 .8rem; }
+.programs { display: flex; flex-wrap: wrap; margin: .5rem -8px; }
+.programs img { display: block; }
 .torah section { scroll-margin-top: 1rem; }
 .torah h1 { font-size: 1.25em; line-height: 1.4; margin: .6rem 0 .8rem; }
 .torah h2 { font-size: 1em; margin: .6rem 0 .4rem; color: var(--dim); }
