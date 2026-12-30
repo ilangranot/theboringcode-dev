@@ -1,0 +1,26 @@
+name: live check
+# Every 6 hours, and on demand: both deployed sites still sign people up and in, and every endpoint answers the right people. GitHub emails a failure.
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+# Least privilege: the checks only read the repo's tests.
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        origin: ["https://staging.theboringcode.dev", "https://theboringcode.dev"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - run: npm run test:live
+        env:
+          LIVE_SITE_ORIGIN: ${{ matrix.origin }}

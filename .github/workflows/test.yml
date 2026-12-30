@@ -43,3 +43,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: cff3bb4ff8def71a13a2ac6f2b82bb53
           command: ${{ github.ref_name == 'main' && 'deploy' || 'deploy --env staging' }}
+      # Cloudflare takes up to a minute to serve a new version everywhere, so wait for this build's timestamp first.
+      - run: |
+          BUILD_TIME=$(grep -oP 'id="updated" datetime="\K[^"]+' public/index.html)
+          for TRY in $(seq 36); do curl -s "$LIVE_SITE_ORIGIN/?notrack" | grep -qF "$BUILD_TIME" && exec npm run test:live; sleep 5; done
+          echo "$LIVE_SITE_ORIGIN never served the build of $BUILD_TIME"; exit 1
+        env:
+          LIVE_SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
