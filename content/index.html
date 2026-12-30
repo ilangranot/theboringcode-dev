@@ -79,14 +79,33 @@
   </section>
 
   <section>
-    <p class="cmd"><span class="p">&gt;</span> ls the_torah/</p>
-    <!-- the_torah_ls -->
-    <p class="gap">See the knowledge graph: <a href="/graph">theboringcode.dev/graph</a></p>
+    <p class="cmd"><span class="p">&gt;</span> ls mcp/tools/</p>
+    <p>Your agent can read the rules before it writes code. When the code works, it sends the change for review, fixes the findings and sends it again until the review is clean.</p>
+    <dl class="tools">
+      <dt><code>review_code_changes</code></dt><dd>reviews a diff or a GitHub pull request against the Torah and returns numbered findings with file, line and fix.</dd>
+      <dt><code>get_the_torah</code></dt><dd>returns the rules for boring code: all of them, or one principle.</dd>
+      <dt><code>talk_to_theboringcode</code></dt><dd>answers a question about how a rule applies to your code.</dd>
+      <dt><code>list_principles</code></dt><dd>lists the titles of the Torah's principles.</dd>
+      <dt><code>query_the_torah</code></dt><dd>runs a SPARQL query on the graph that holds the rules.</dd>
+      <dt><code>walk_the_graph</code></dt><dd>shows the decisions behind a review, one step at a time.</dd>
+    </dl>
+    <p class="gap">The rules live only in a knowledge graph: <a href="/graph">theboringcode.dev/graph</a></p>
   </section>
 
   <section>
     <p class="cmd"><span class="p">&gt;</span> status</p>
     <p><span class="ok">●</span> public. more soon. <span class="cursor" aria-hidden="true"></span></p>
+  </section>
+
+  <section>
+    <p class="cmd"><span class="p">&gt;</span> ls programs/</p>
+    <p>Member of the NVIDIA Inception program and AWS Activate. Listed in the official MCP Registry.</p>
+    <p class="programs">
+      <a href="https://www.nvidia.com/en-us/startups/"><img src="/img/programs/nvidia-inception.svg" width="160" height="69" alt="NVIDIA Inception Program member"></a>
+      <img src="/img/programs/aws-activate.png" width="160" height="69" alt="AWS Activate member">
+      <a href="https://registry.modelcontextprotocol.io/?q=theboringcode"><img src="/img/programs/mcp.svg" width="160" height="69" alt="Model Context Protocol: listed in the MCP Registry"></a>
+    </p>
+    <p class="hint">© 2025 NVIDIA and the NVIDIA logo are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries. AWS and the AWS Activate logo are trademarks of Amazon.com, Inc. or its affiliates.</p>
   </section>
 </main>
 <footer>© <span id="y">2026-2027</span> theboringcode.dev · <a href="https://github.com/ilangranot/theboringcode-dev/blob/main/LICENSE">Business Source License 1.1</a> · <a href="/privacy">privacy</a> · last updated <time id="updated" datetime="<!-- build_time -->"><!-- build_time --></time></footer>
