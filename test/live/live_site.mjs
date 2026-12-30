@@ -1,8 +1,9 @@
-// Calls the deployed site that LIVE_SITE_ORIGIN names, staging by default. Every call is marked as our own traffic.
+// Calls the deployed site that LIVE_SITE_ORIGIN names, staging by default. Every call is marked as our own traffic, and its referrer labels it as a live check in Grafana's Synthetics section.
 import { setTimeout as wait } from "node:timers/promises";
 
 export const SITE_ORIGIN_STRING = process.env.LIVE_SITE_ORIGIN || "https://staging.theboringcode.dev";
 const NOTRACK_COOKIE_STRING = "tbc_notrack=1";
+const LIVE_CHECK_REFERRER_URL_STRING = "https://live-check.theboringcode.dev/";
 const TIMEOUT_MILLISECOND_INTEGER = 20000;
 const RATE_LIMIT_MILLISECOND_INTEGER = 61000;
 
@@ -34,7 +35,7 @@ export async function getSiteResponse(endpointString, { bodyDict = {}, cookieStr
  */
 export function getLiveResponse(urlString, requestDict = {}) {
   const cookieString = [NOTRACK_COOKIE_STRING, requestDict.headers?.Cookie].filter(Boolean).join("; ");
-  return fetch(urlString, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MILLISECOND_INTEGER), ...requestDict, headers: { ...requestDict.headers, Cookie: cookieString } });
+  return fetch(urlString, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MILLISECOND_INTEGER), ...requestDict, headers: { ...requestDict.headers, Referer: LIVE_CHECK_REFERRER_URL_STRING, Cookie: cookieString } });
 }
 
 /**

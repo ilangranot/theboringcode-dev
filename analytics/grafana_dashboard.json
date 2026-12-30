@@ -52,7 +52,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) are left out everywhere; visitor and page panels also leave out bots and 4xx. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record; the session panels read it through `/api/stats/review-sessions`. Source: `analytics/grafana_dashboard.json` in the site repo, edit there, not here."
+        "content": "**What this answers:** is The Boring Code Dev used, do people come back, does TBC help (how often a review finds the code clean), and is it healthy and affordable. Our own calls (`?notrack`) and the owner's account are left out everywhere (the agent panels leave out only `?notrack` calls) and shown apart at the end, under Synthetics; visitor and page panels also leave out bots and 4xx. Analytics Engine samples, so counts are close, not exact; D1 `session_log` is the full record; the session panels read it through `/api/stats/review-sessions`. Source: `analytics/grafana_dashboard.json` in the site repo, edit there, not here."
       }
     },
     {
@@ -86,7 +86,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' AND double1 < 400 AND blob6 = 'person'",
+          "query": "SELECT COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob10 != '' AND double1 < 400 AND blob6 = 'person'",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -135,7 +135,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT COUNT() AS returning_visitors FROM (SELECT blob10, COUNT(DISTINCT toStartOfInterval(timestamp, INTERVAL '1' DAY)) AS days FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY blob10) WHERE days > 1",
+          "query": "SELECT COUNT() AS returning_visitors FROM (SELECT blob10, COUNT(DISTINCT toStartOfInterval(timestamp, INTERVAL '1' DAY)) AS days FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY blob10) WHERE days > 1",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -184,7 +184,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT SUM(_sample_interval) AS reviews FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != ''",
+          "query": "SELECT SUM(_sample_interval) AS reviews FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob11 != ''",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -233,7 +233,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != '' HAVING SUM(_sample_interval) > 0",
+          "query": "SELECT SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob11 != '' HAVING SUM(_sample_interval) > 0",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -297,7 +297,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY t, kind ORDER BY t",
+          "query": "SELECT $timeSeries AS t, if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, COUNT(DISTINCT blob10) AS visitors FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob10 != '' AND blob6 = 'person' AND double1 < 400 GROUP BY t, kind ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -375,7 +375,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != '' GROUP BY t ORDER BY t",
+          "query": "SELECT $timeSeries AS t, SUM(if(blob11 = 'clean', _sample_interval, 0)) / SUM(_sample_interval) * 100 AS clean_percent FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob11 != '' GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -413,7 +413,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double2) / SUM(_sample_interval) AS findings FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != '' GROUP BY t ORDER BY t",
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double2) / SUM(_sample_interval) AS findings FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob11 != '' GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -450,7 +450,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, substring(blob10, 1, 16) AS visitor, SUM(_sample_interval) AS rounds, SUM(if(blob11 = 'clean', _sample_interval, 0)) AS clean_rounds, SUM(_sample_interval * double2) AS findings FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob11 != '' GROUP BY blob10 ORDER BY rounds DESC LIMIT 20",
+          "query": "SELECT if(startsWith(blob10, 'user:'), 'signed in', 'anonymous') AS kind, substring(blob10, 1, 16) AS visitor, SUM(_sample_interval) AS rounds, SUM(if(blob11 = 'clean', _sample_interval, 0)) AS clean_rounds, SUM(_sample_interval * double2) AS findings FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'tracked' AND blob10 != 'user:1' AND blob11 != '' GROUP BY blob10 ORDER BY rounds DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -812,7 +812,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT blob2 AS page, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND double1 < 400 AND blob6 = 'person' GROUP BY blob2 ORDER BY views DESC LIMIT 20",
+          "query": "SELECT blob2 AS page, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 AND blob6 = 'person' GROUP BY blob2 ORDER BY views DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -842,7 +842,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT blob3 AS referrer, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND double1 < 400 AND blob6 = 'person' AND blob3 != '' GROUP BY blob3 ORDER BY views DESC LIMIT 20",
+          "query": "SELECT blob3 AS referrer, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 AND blob6 = 'person' AND blob3 != '' GROUP BY blob3 ORDER BY views DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -872,7 +872,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT blob4 AS country, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND double1 < 400 AND blob6 = 'person' GROUP BY blob4 ORDER BY views DESC LIMIT 20",
+          "query": "SELECT blob4 AS country, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 AND blob6 = 'person' GROUP BY blob4 ORDER BY views DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -902,7 +902,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT blob9 AS client, blob1 AS endpoint, SUM(_sample_interval) AS connections FROM ${dataset}_stats WHERE $timeFilter AND blob1 IN ('mcp', 'mcp_account') AND blob7 = 'initialize' AND blob5 = 'tracked' GROUP BY blob9, blob1 ORDER BY connections DESC LIMIT 20",
+          "query": "SELECT blob9 AS client, blob1 AS endpoint, SUM(_sample_interval) AS connections FROM ${dataset}_stats WHERE $timeFilter AND blob1 IN ('mcp', 'mcp_account') AND blob7 = 'initialize' AND blob5 = 'tracked' AND blob10 != 'user:1' GROUP BY blob9, blob1 ORDER BY connections DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -932,7 +932,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT blob2 AS file, blob6 AS visitor, SUM(_sample_interval) AS reads FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'agent_fetch' AND blob5 = 'tracked' AND double1 < 400 GROUP BY blob2, blob6 ORDER BY reads DESC LIMIT 20",
+          "query": "SELECT blob2 AS file, blob6 AS visitor, SUM(_sample_interval) AS reads FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'agent_fetch' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 GROUP BY blob2, blob6 ORDER BY reads DESC LIMIT 20",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -962,7 +962,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND double1 < 400 AND blob6 = 'person'",
+          "query": "SELECT SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 AND blob6 = 'person'",
           "rawQuery": true,
           "format": "table",
           "dateTimeType": "DATETIME",
@@ -1001,7 +1001,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, blob6 AS visitor, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND double1 < 400 GROUP BY t, blob6 ORDER BY t",
+          "query": "SELECT $timeSeries AS t, blob6 AS visitor, SUM(_sample_interval) AS views FROM ${dataset}_stats WHERE $timeFilter AND blob1 = 'page_view' AND blob5 = 'tracked' AND blob10 != 'user:1' AND double1 < 400 GROUP BY t, blob6 ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -1031,7 +1031,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "SELECT $timeSeries AS t, blob1 AS type, SUM(_sample_interval) AS requests FROM ${dataset}_stats WHERE $timeFilter AND blob1 != 'registered_users' AND blob5 = 'tracked' GROUP BY t, blob1 ORDER BY t",
+          "query": "SELECT $timeSeries AS t, blob1 AS type, SUM(_sample_interval) AS requests FROM ${dataset}_stats WHERE $timeFilter AND blob1 != 'registered_users' AND blob5 = 'tracked' AND blob10 != 'user:1' GROUP BY t, blob1 ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeType": "DATETIME",
@@ -1090,7 +1090,7 @@
           "options": {}
         }
       ],
-      "description": "Registered accounts, counted hourly."
+      "description": "Registered accounts, the owner's left out from 2026-12-30, counted hourly."
     },
     {
       "id": 8,
@@ -1120,7 +1120,7 @@
           }
         }
       ],
-      "description": "Registered accounts over time."
+      "description": "Registered accounts, the owner's left out from 2026-12-30 over time."
     },
     {
       "id": 116,
@@ -1209,6 +1209,127 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 119,
+      "type": "row",
+      "title": "Synthetics: our own automation and use (never counted above)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 110,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 120,
+      "title": "Synthetics: our requests over time, by source",
+      "description": "Live checks (after every deploy and every 6 hours), our reviews through /review (pull requests, hooks), the owner's signed-in account, and our other visits and tests. Live checks have their own label from 2026-12-30; before, they are under other.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 111,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "SELECT $timeSeries AS t, if(blob3 = 'live-check.theboringcode.dev', 'live checks', if(blob1 = 'review', 'our reviews (/review)', if(blob10 = 'user:1', 'owner, signed in', 'our other visits and tests'))) AS source, SUM(_sample_interval) AS requests FROM ${dataset}_stats WHERE $timeFilter AND blob1 != 'registered_users' AND (blob5 = 'notrack' OR blob10 = 'user:1') GROUP BY t, source ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None in this time range"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 121,
+      "title": "Synthetics: our requests by source",
+      "description": "The same sources in total, with the requests the site failed (5xx) and when each was last seen.",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 111,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "SELECT if(blob3 = 'live-check.theboringcode.dev', 'live checks', if(blob1 = 'review', 'our reviews (/review)', if(blob10 = 'user:1', 'owner, signed in', 'our other visits and tests'))) AS source, SUM(_sample_interval) AS requests, SUM(if(double1 >= 500, _sample_interval, 0)) AS server_errors, MAX(timestamp) AS last_seen FROM ${dataset}_stats WHERE $timeFilter AND blob1 != 'registered_users' AND (blob5 = 'notrack' OR blob10 = 'user:1') GROUP BY source ORDER BY requests DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None in this time range"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 122,
+      "title": "Synthetics: what the live checks got, by endpoint",
+      "description": "Every endpoint the live checks call and the status it answered. 4xx is often the right answer (a visitor must be refused); whether a run passed is in GitHub Actions, workflow live check.",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 119,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "SELECT blob2 AS endpoint, double1 AS status, SUM(_sample_interval) AS requests, MAX(timestamp) AS last_seen FROM ${dataset}_stats WHERE $timeFilter AND blob5 = 'notrack' AND blob3 = 'live-check.theboringcode.dev' GROUP BY endpoint, status ORDER BY status DESC, requests DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None in this time range"
+        },
+        "overrides": []
+      }
     }
   ]
 }
