@@ -16,6 +16,7 @@ await getSchemaReadyPromise({ DB: SHARED_DB });
 await addSessionLogRow("anon:reviewer", 20, { review_finding_count: 3, is_clean_review: 0 });
 await addSessionLogRow("anon:reviewer", 10, { review_finding_count: 0, is_clean_review: 1 });
 await addSessionLogRow("anon:reader", 5, {});
+await addSessionLogRow("user:1", 5, { review_finding_count: 4, is_clean_review: 0 });
 await addSessionLogRow("anon:old-reviewer", 8 * 24 * 60, { review_finding_count: 2, is_clean_review: 0 });
 
 test("without STATS_API_TOKEN the route is 404", async () => {
@@ -55,7 +56,7 @@ test("the right token gets uncached JSON", async () => {
   assert.equal(statsResponse.headers.get("cache-control"), "no-store");
 });
 
-test("the query counts only sessions with a review, per day, from session_log", async () => {
+test("the query counts only sessions with a review, per day, from session_log, without the owner's", async () => {
   const statsResponse = await getStatsResponse("/api/stats/review-sessions?days=7", `Bearer ${TOKEN_STRING}`);
   assert.deepEqual(await statsResponse.json(), { rows: [{ day: SESSION_DAY_STRING, session_count: 1, clean_session_count: 1, average_round_count: 2 }] });
 });
@@ -66,7 +67,7 @@ test("a session older than the days window is left out", async () => {
 });
 
 function getEnvDict(overrideDict = {}) {
-  return { DB: SHARED_DB, STATS_API_TOKEN: TOKEN_STRING, ...overrideDict };
+  return { DB: SHARED_DB, STATS_API_TOKEN: TOKEN_STRING, OWNER_USER_ID: "1", ...overrideDict };
 }
 
 function getStatsResponse(pathString, authorizationString, testWorkerEnvironment = getEnvDict()) {
