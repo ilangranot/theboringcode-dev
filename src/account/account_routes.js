@@ -67,6 +67,8 @@ const ROUTE_HANDLER_DICT = {
   "GET /api/auth/google/start": getGoogleStartResponse,
   [`GET ${GOOGLE_CALLBACK_PATH_STRING}`]: getGoogleCallbackResponse,
 };
+// Every endpoint, as "GET /api/me"; test/live_endpoint_list.test.mjs keeps the live checks complete with it.
+export const ENDPOINT_STRING_LIST = Object.keys({ ...ROUTE_HANDLER_DICT, ...OTHER_ROUTE_HANDLER_DICT });
 let schemaPromise;
 
 /**

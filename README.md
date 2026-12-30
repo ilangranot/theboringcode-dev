@@ -163,6 +163,7 @@ Pin `@main` to a commit SHA, or lock it with `gh actions-lock`, as the Torah's S
 npm install
 npm run dev      # build + local site at http://localhost:8787 (graph at /graph)
 npm test         # build + tests with coverage: the graph's rules and every Worker route
+npm run test:live # the deployed staging site: every page and endpoint, signed out and as a throwaway account; LIVE_SITE_ORIGIN=https://theboringcode.dev for production. Runs after every deploy and every 6 hours
 npm run build    # content/ and the Torah from theboringcode-mcp → public/
 npm run eval     # fresh agents with and without the site, graded (more runs: npm run eval -- --runs 3)
 npm run deploy   # build + deploy by hand; normally not needed: after the tests pass, develop deploys itself to https://staging.theboringcode.dev and main to https://theboringcode.dev (GitHub Actions)
