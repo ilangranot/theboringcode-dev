@@ -16,6 +16,8 @@ import { ADMIN_ROUTE_HANDLER_DICT } from "./admin_routes.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
+import { TOKEN_USAGE_ROUTE_HANDLER_DICT } from "../stats/token_usage.js";
+import { CONTROL_PANEL_ROUTE_HANDLER_DICT } from "../contributions/control_panel_routes.js";
 import { DECISION_ROUTE_HANDLER_DICT } from "../decisions/decision_routes.js";
 import { getCookieString, getJsonResponse, getRedirectResponse } from "./http_response.js";
 import { isAdminRow, isOwnerRow } from "./user_role.js";
@@ -51,7 +53,7 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
 ];
 // A new account's id: one more than any account ever had. SQLite would hand a deleted account's id out again, and with it the owner's role and the agents still connected to that id.
 const NEW_USER_ID_STRING = "(SELECT MAX(id) + 1 FROM (SELECT id FROM users UNION ALL SELECT id FROM deleted_user))";
-const OTHER_ROUTE_HANDLER_DICT = { ...ADMIN_ROUTE_HANDLER_DICT, ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT };
+const OTHER_ROUTE_HANDLER_DICT = { ...ADMIN_ROUTE_HANDLER_DICT, ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT, ...TOKEN_USAGE_ROUTE_HANDLER_DICT, ...CONTROL_PANEL_ROUTE_HANDLER_DICT };
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
   "POST /api/login": postLoginResponse,

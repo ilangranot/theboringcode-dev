@@ -12,3 +12,4 @@ evals/*/runs/
 __pycache__/
 public/ontology/
 public/vendor/
+public/cp/
