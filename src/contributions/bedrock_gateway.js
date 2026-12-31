@@ -20,7 +20,7 @@ const CALL_PATH_REGEX = /\/model\/(?:global|us)\.anthropic\.([a-z0-9-]+)\/(invok
  *
  * @param {Request} request Claude Code's Bedrock request, with the session's model token as its bearer token
  * @param {object} workerEnvironment Worker env with DB and BEDROCK_API_KEY
- * @param {object} executionContext the Worker's context, which keeps counting when the agent hangs up
+ * @param {object} executionContext the Worker's context, which keeps a call going for up to 30 seconds after the agent hangs up
  * @returns {Promise<Response>} Bedrock's answer, whole or as an event stream, as it was asked for; 401 without a valid token, 403 for another model or once a limit is reached
  */
 export async function getBedrockGatewayResponse(request, workerEnvironment, executionContext) {
@@ -31,24 +31,28 @@ export async function getBedrockGatewayResponse(request, workerEnvironment, exec
   if (request.method !== "POST" || !modelString || !isAgentModel(modelString)) return getJsonResponse({ message: "Not a model of contributions.json." }, 403);
   const refusalString = getCallRefusalString(await getSpendDict(workerEnvironment), sessionRow);
   if (refusalString) return getJsonResponse({ message: refusalString }, 403);
-  // The call is finished and counted even when the agent hangs up.
-  const answerPromise = getCountedAnswerDict(workerEnvironment, sessionRow.id, modelString, await request.arrayBuffer());
+  const requestBuffer = await request.arrayBuffer();
+  const answerPromise = getAnswerDict(workerEnvironment, modelString, requestBuffer).then(async (answerDict) => {
+    if (answerDict.messageDict) await addSessionUsage(workerEnvironment, sessionRow.id, modelString, answerDict.messageDict.usage);
+    return answerDict;
+  });
   executionContext.waitUntil(answerPromise.catch(() => {}));
   const { errorResponse, messageDict } = await answerPromise;
   if (errorResponse) return errorResponse;
   return actionString === "invoke" ? getJsonResponse(messageDict) : new Response(getEventStreamByteArray(messageDict), { headers: { "Content-Type": "application/vnd.amazon.eventstream", "x-amzn-bedrock-content-type": "application/json" } });
 }
 
-async function getCountedAnswerDict(workerEnvironment, sessionIdInteger, modelString, requestBuffer) {
+async function getAnswerDict(workerEnvironment, modelString, requestBuffer) {
   const bedrockResponse = await fetch(`${BEDROCK_URL_STRING}/model/global.anthropic.${modelString}/invoke`, {
     method: "POST", headers: { Authorization: `Bearer ${workerEnvironment.BEDROCK_API_KEY}`, "Content-Type": "application/json" }, body: requestBuffer });
-  if (!bedrockResponse.ok) return { errorResponse: bedrockResponse };
-  const messageDict = await bedrockResponse.json();
-  const microdollarInteger = getCostMicrodollarInteger(messageDict.usage, modelString);
+  return bedrockResponse.ok ? { messageDict: await bedrockResponse.json() } : { errorResponse: bedrockResponse };
+}
+
+async function addSessionUsage(workerEnvironment, sessionIdInteger, modelString, claudeUsageDict) {
+  const microdollarInteger = getCostMicrodollarInteger(claudeUsageDict, modelString);
   await workerEnvironment.DB.prepare("UPDATE contribution_session SET microdollar = microdollar + ?, token_count = token_count + ?, call_count = call_count + 1 WHERE id = ?")
-    .bind(microdollarInteger, getTokenCountInteger(messageDict.usage), sessionIdInteger).run();
-  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, modelString, { ...messageDict.usage, cost_microdollar: microdollarInteger });
-  return { messageDict };
+    .bind(microdollarInteger, getTokenCountInteger(claudeUsageDict), sessionIdInteger).run();
+  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, modelString, { ...claudeUsageDict, cost_microdollar: microdollarInteger });
 }
 
 function getTokenCountInteger(claudeUsageDict) {

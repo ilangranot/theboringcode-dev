@@ -10,7 +10,7 @@ import type { ChangeRunner, Contribution, Issue, RepositoryRow } from "@/lib/pan
 type IssueSheetProps = { repositoryRow: RepositoryRow | null; contributionList: Contribution[]; onClose: () => void; onChange: ChangeRunner }
 
 /**
- * A repo's open, unassigned issues from GitHub; starting one queues both sessions.
+ * A repo's open, unassigned GitHub issues without a linked pull request; starting one queues both sessions.
  *
  * @param props.repositoryRow the repo; null closes the sheet
  * @param props.contributionList the contributions, newest first

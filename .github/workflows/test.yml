@@ -47,10 +47,10 @@ jobs:
       # Cloudflare takes up to a minute to serve a new version everywhere, and mixes it with the old one until then: wait until it served this build's timestamp 6 times in a row.
       - run: |
           BUILD_TIME=$(grep -oP 'id="updated" datetime="\K[^"]+' public/index.html)
-          SERVED=0
+          SERVED_IN_A_ROW_COUNT=0
           for TRY in $(seq 60); do
-            if curl -s "$LIVE_SITE_ORIGIN/?notrack" | grep -qF "$BUILD_TIME"; then SERVED=$((SERVED + 1)); else SERVED=0; fi
-            [ $SERVED -ge 6 ] && exec npm run test:live
+            if curl -s "$LIVE_SITE_ORIGIN/?notrack" | grep -qF "$BUILD_TIME"; then SERVED_IN_A_ROW_COUNT=$((SERVED_IN_A_ROW_COUNT + 1)); else SERVED_IN_A_ROW_COUNT=0; fi
+            [ $SERVED_IN_A_ROW_COUNT -ge 6 ] && exec npm run test:live
             sleep 3
           done
           echo "$LIVE_SITE_ORIGIN never kept serving the build of $BUILD_TIME"; exit 1

@@ -40,12 +40,12 @@ function getEventDictList({ content: blockDictList, stop_reason: stopReasonStrin
   ];
 }
 
-function getBlockEventDictList(blockDict, index) {
+function getBlockEventDictList(blockDict, blockIndexInteger) {
   const { startDict, deltaDictList } = BLOCK_PART_DICT_BY_TYPE[blockDict.type]?.(blockDict) ?? { startDict: {}, deltaDictList: [] };
   return [
-    { type: "content_block_start", index, content_block: { ...blockDict, ...startDict } },
-    ...deltaDictList.map((delta) => ({ type: "content_block_delta", index, delta })),
-    { type: "content_block_stop", index },
+    { type: "content_block_start", index: blockIndexInteger, content_block: { ...blockDict, ...startDict } },
+    ...deltaDictList.map((deltaDict) => ({ type: "content_block_delta", index: blockIndexInteger, delta: deltaDict })),
+    { type: "content_block_stop", index: blockIndexInteger },
   ];
 }
 
@@ -55,11 +55,11 @@ function getEventByteArray(eventDict) {
   const eventView = new DataView(eventByteArray.buffer);
   eventView.setUint32(0, eventByteArray.length);
   eventView.setUint32(4, HEADER_BYTE_LIST.length);
-  eventView.setUint32(8, getChecksumInteger(eventByteArray.subarray(0, 8)));
+  eventView.setUint32(8, getCrc32ChecksumInteger(eventByteArray.subarray(0, 8)));
   eventByteArray.set(HEADER_BYTE_LIST, PRELUDE_BYTE_INTEGER);
   eventByteArray.set(contentByteArray, PRELUDE_BYTE_INTEGER + HEADER_BYTE_LIST.length);
   const checksumOffsetInteger = eventByteArray.length - CHECKSUM_BYTE_INTEGER;
-  eventView.setUint32(checksumOffsetInteger, getChecksumInteger(eventByteArray.subarray(0, checksumOffsetInteger)));
+  eventView.setUint32(checksumOffsetInteger, getCrc32ChecksumInteger(eventByteArray.subarray(0, checksumOffsetInteger)));
   return eventByteArray;
 }
 
@@ -67,8 +67,7 @@ function getBase64String(textString) {
   return btoa(Array.from(textEncoder.encode(textString), (byteInteger) => String.fromCharCode(byteInteger)).join(""));
 }
 
-// CRC-32, as in zip files.
-function getChecksumInteger(byteArray) {
+function getCrc32ChecksumInteger(byteArray) {
   let checksumInteger = 0xffffffff;
   for (const byteInteger of byteArray) {
     checksumInteger ^= byteInteger;
