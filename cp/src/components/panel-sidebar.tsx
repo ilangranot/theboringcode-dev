@@ -1,4 +1,3 @@
-// The panel's sections, from shadcn's dashboard block.
 import type { ComponentProps } from "react"
 import { FolderGitIcon, GaugeIcon, GitPullRequestIcon, LayoutDashboardIcon } from "lucide-react"
 
@@ -13,6 +12,13 @@ export const SECTION_LIST = [
 
 export type SectionKey = (typeof SECTION_LIST)[number]["key"]
 
+/**
+ * The panel's sections, from shadcn's dashboard block.
+ *
+ * @param props.sectionKey the open section
+ * @param props.usernameString who is signed in
+ * @param props.sidebarProps passed on to shadcn's Sidebar
+ */
 export function PanelSidebar({ sectionKey, usernameString, ...sidebarProps }: ComponentProps<typeof Sidebar> & { sectionKey: SectionKey; usernameString: string }) {
   const { setOpenMobile } = useSidebar()
   return (

@@ -1,9 +1,14 @@
-// One session's facts: what it is doing or did, in numbers.
 import { StatusBadge } from "@/components/status-badge"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getDollarString, getMinuteString, getTestString } from "@/lib/panel-format"
 import { ARM_LABEL_DICT, type SessionRow } from "@/lib/panel-types"
 
+/**
+ * One session's facts: what it is doing or did, in numbers.
+ *
+ * @param props.sessionRow the session
+ * @param props.scoreInteger the judge's score; null before the comparison
+ */
 export function SessionCard({ sessionRow, scoreInteger }: { sessionRow: SessionRow; scoreInteger: number | null }) {
   const factList: [string, string][] = [
     ["Judge's score", scoreInteger === null ? "–" : `${scoreInteger} of 10`],
@@ -23,7 +28,7 @@ export function SessionCard({ sessionRow, scoreInteger }: { sessionRow: SessionR
       <CardContent className="flex flex-col gap-3">
         {sessionRow.activity && <p className="truncate font-mono text-xs" title={sessionRow.activity}>{sessionRow.activity}</p>}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {factList.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="text-right tabular-nums">{value}</dd></div>)}
+          {factList.map(([labelString, valueString]) => <div key={labelString} className="contents"><dt className="text-muted-foreground">{labelString}</dt><dd className="text-right tabular-nums">{valueString}</dd></div>)}
         </dl>
         {sessionRow.summary && <p className="max-h-40 overflow-y-auto border-t pt-3 whitespace-pre-wrap text-muted-foreground">{sessionRow.summary}</p>}
       </CardContent>

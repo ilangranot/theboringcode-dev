@@ -1,4 +1,3 @@
-// contributions.json as it is deployed, next to what is used of it.
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -7,6 +6,11 @@ import type { Overview } from "@/lib/panel-types"
 
 const CONTROL_FILE_URL_STRING = "https://github.com/ilangranot/theboringcode-dev/blob/develop/contributions.json"
 
+/**
+ * contributions.json as it is deployed, next to what is used of it.
+ *
+ * @param props.overview the panel's data
+ */
 export function LimitTable({ overview: { settingDict, spendDict } }: { overview: Overview }) {
   const limitList: [string, string, string][] = [
     ["Agents may run", settingDict.isOn ? "Yes" : "No", spendDict.isPaused ? "Paused here" : "Not paused"],

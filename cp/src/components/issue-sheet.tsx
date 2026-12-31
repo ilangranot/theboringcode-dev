@@ -1,4 +1,3 @@
-// A repo's open, unassigned issues from GitHub; starting one queues both sessions.
 import { useEffect, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -10,6 +9,14 @@ import type { ChangeRunner, Contribution, Issue, RepositoryRow } from "@/lib/pan
 
 type IssueSheetProps = { repositoryRow: RepositoryRow | null; contributionList: Contribution[]; onClose: () => void; onChange: ChangeRunner }
 
+/**
+ * A repo's open, unassigned issues from GitHub; starting one queues both sessions.
+ *
+ * @param props.repositoryRow the repo; null closes the sheet
+ * @param props.contributionList the contributions, newest first
+ * @param props.onClose called when it closes
+ * @param props.onChange runs a change and reloads
+ */
 export function IssueSheet({ repositoryRow, contributionList, onClose, onChange }: IssueSheetProps) {
   const [issueList, setIssueList] = useState<Issue[] | null>(null)
   const [errorString, setErrorString] = useState("")
@@ -19,7 +26,7 @@ export function IssueSheet({ repositoryRow, contributionList, onClose, onChange 
     if (fullNameString) getIssueList(fullNameString).then(setIssueList, (loadError: Error) => setErrorString(loadError.message))
   }, [fullNameString])
   const isStarted = (issue: Issue) => contributionList.some((contribution) => contribution.repository_id === repositoryRow?.id && contribution.issue_number === issue.number && contribution.status !== "stopped" && contribution.status !== "failed")
-  const shownList = issueList?.filter((issue) => `${issue.title} ${issue.labels.map(({ name }) => name).join(" ")}`.toLowerCase().includes(searchString.toLowerCase()))
+  const shownIssueList = issueList?.filter((issue) => `${issue.title} ${issue.labels.map(({ name }) => name).join(" ")}`.toLowerCase().includes(searchString.toLowerCase()))
   return (
     <Sheet open={Boolean(repositoryRow)} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
@@ -28,9 +35,9 @@ export function IssueSheet({ repositoryRow, contributionList, onClose, onChange 
         <div className="flex-1 overflow-y-auto px-4 pb-4">
           {errorString && <p role="alert" className="text-destructive">{errorString}</p>}
           {!issueList && !errorString && <p className="text-muted-foreground">Loading…</p>}
-          {shownList?.length === 0 && <p className="text-muted-foreground">No such issue.</p>}
+          {shownIssueList?.length === 0 && <p className="text-muted-foreground">No such issue.</p>}
           <ul className="divide-y">
-            {repositoryRow && shownList?.map((issue) => (
+            {repositoryRow && shownIssueList?.map((issue) => (
               <li key={issue.number} className="flex items-start gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <a className="font-medium hover:underline" href={issue.html_url} target="_blank" rel="noreferrer">{issue.title}</a>

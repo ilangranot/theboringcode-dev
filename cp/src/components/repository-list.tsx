@@ -1,4 +1,3 @@
-// The repos we contribute to: pick an issue of one, or add another.
 import { useState } from "react"
 
 import { IssueSheet } from "@/components/issue-sheet"
@@ -7,6 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ChangeRunner, Overview, RepositoryRow } from "@/lib/panel-types"
 
+/**
+ * The repos we contribute to: pick an issue of one, or add another.
+ *
+ * @param props.overview the panel's data
+ * @param props.onChange runs a change and reloads
+ */
 export function RepositoryList({ overview, onChange }: { overview: Overview; onChange: ChangeRunner }) {
   const [openRepositoryRow, setOpenRepositoryRow] = useState<RepositoryRow | null>(null)
   return (

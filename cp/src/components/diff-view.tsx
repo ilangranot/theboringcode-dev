@@ -1,6 +1,10 @@
-// A unified diff with its added and removed lines colored.
 const LINE_CLASS_LIST: [string, string][] = [["+++", "text-muted-foreground"], ["---", "text-muted-foreground"], ["diff ", "mt-3 font-semibold"], ["@@", "text-with-tbc"], ["+", "bg-green-500/15"], ["-", "bg-red-500/15"]]
 
+/**
+ * A unified diff with its added and removed lines colored.
+ *
+ * @param props.diffString the diff; empty for none
+ */
 export function DiffView({ diffString }: { diffString: string }) {
   if (!diffString) return <p className="py-6 text-center text-muted-foreground">No change to show.</p>
   return (

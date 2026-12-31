@@ -1,4 +1,3 @@
-// The section's name, whether agents may start now, and the switch that stops everything.
 import { PauseIcon, PlayIcon } from "lucide-react"
 
 import { SECTION_LIST, type SectionKey } from "@/components/panel-sidebar"
@@ -8,6 +7,13 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import type { Overview } from "@/lib/panel-types"
 
+/**
+ * The section's name, whether agents may start now, and the switch that stops everything.
+ *
+ * @param props.sectionKey the open section
+ * @param props.overview the panel's data
+ * @param props.onPause called with true to pause and false to resume
+ */
 export function PanelHeader({ sectionKey, overview, onPause }: { sectionKey: SectionKey; overview: Overview | null; onPause: (isPaused: boolean) => void }) {
   const isPaused = overview?.spendDict.isPaused
   return (

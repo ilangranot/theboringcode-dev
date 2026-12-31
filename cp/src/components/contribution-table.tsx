@@ -1,4 +1,3 @@
-// Every contribution, newest first; a row opens its two sessions.
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -6,6 +5,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getCostDollarNumber, getDollarString, getTestString } from "@/lib/panel-format"
 import { ARM_LABEL_DICT, type Arm, type Contribution, type Overview } from "@/lib/panel-types"
 
+/**
+ * Every contribution, newest first; a row opens its two sessions.
+ *
+ * @param props.overview the panel's data
+ * @param props.onOpen called with the id of the contribution to open
+ */
 export function ContributionTable({ overview, onOpen }: { overview: Overview; onOpen: (contributionIdInteger: number) => void }) {
   const { contributionList, repositoryRowList } = overview
   const getFullNameString = (contribution: Contribution) => repositoryRowList.find(({ id }) => id === contribution.repository_id)?.full_name

@@ -1,4 +1,3 @@
-// The control panel: which section is open (kept in the address), and the overview it reloads every 10 seconds.
 import { useCallback, useEffect, useState, type CSSProperties } from "react"
 import { toast } from "sonner"
 
@@ -18,6 +17,9 @@ import type { Overview } from "@/lib/panel-types"
 
 const RELOAD_MILLISECOND_INTEGER = 10000
 
+/**
+ * The control panel: which section is open (kept in the address), and the overview it reloads every 10 seconds.
+ */
 export function ControlPanel() {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [errorString, setErrorString] = useState("")

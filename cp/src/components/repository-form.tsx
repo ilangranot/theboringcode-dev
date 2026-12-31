@@ -1,4 +1,3 @@
-// Adds a repo, or changes one that is already there under the same name.
 import { useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -17,6 +16,11 @@ const FIELD_LIST = [
   { name: "policyUrl", label: "Link to its contributing guide", placeholder: "https://github.com/owner/name/blob/main/CONTRIBUTING.md" },
 ]
 
+/**
+ * Adds a repo, or changes one that is already there under the same name.
+ *
+ * @param props.onChange runs a change and reloads
+ */
 export function RepositoryForm({ onChange }: { onChange: ChangeRunner }) {
   const [isAiWelcome, setIsAiWelcome] = useState(false)
   const addRepository = (submitEvent: FormEvent<HTMLFormElement>) => {
