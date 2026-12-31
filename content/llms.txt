@@ -26,7 +26,7 @@ Every page has a Markdown version (append `.md`, or send `Accept: text/markdown`
 
 ## Optional
 
-- [Talk to our agent](https://theboringcode.dev/account): for people; sign up with a username and password and chat there: the Torah's closest rules for free, the agent's own words with your own Anthropic key
+- [Talk to our agent](https://theboringcode.dev/account): for people; sign up with a username and password and chat there: free up to a daily limit, without one on your own Anthropic key
 
 - [Graph vocabulary and shapes](https://theboringcode.dev/ontology/ontology.ttl): the classes and properties; SHACL rules in [shapes.ttl](https://theboringcode.dev/ontology/shapes.ttl).
 - [GitHub repo](https://github.com/ilangranot/theboringcode-dev): The whole site: the Torah, Worker, build and brand (BUSL-1.1: source available, free for internal use under $2M revenue).

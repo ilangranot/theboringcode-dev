@@ -13,7 +13,7 @@ const HOUR_CACHE_WRITE_FACTOR_NUMBER = 1.6;
  * Totals every log under a folder.
  *
  * @param {string} projectsDirectoryString Claude Code's projects folder
- * @returns {Promise<object[]>} token_usage rows; microdollar is what the tokens would cost on the API, though a Claude subscription paid for them
+ * @returns {Promise<object[]>} token_usage rows; microdollar is what the tokens cost at API prices, also where a Claude subscription paid for them
  */
 export async function getUsageRowList(projectsDirectoryString) {
   const usageRowByKeyDict = {};
