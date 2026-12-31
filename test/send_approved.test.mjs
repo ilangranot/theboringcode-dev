@@ -15,7 +15,7 @@ mock.module("../scripts/shared/d1_query.mjs", { namedExports: {
   runStatements: async (environmentString, sqlStringList) => { statementStringList.push(...sqlStringList); },
 } });
 mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandOutputString: async (programString, argumentList) => {
-  const commandString = [programString, ...argumentList].join(" ");
+  const commandString = `${programString} ${argumentList.join(" ")}`;
   commandStringList.push(commandString);
   if (failingRepositoryFullNameString && commandString.startsWith(`gh repo fork ${failingRepositoryFullNameString}`)) throw new Error("no such repo");
   if (commandString.startsWith("gh api user")) return JSON.stringify({ id: 5, login: "owner" });
