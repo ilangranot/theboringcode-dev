@@ -13,15 +13,15 @@
   },
   "workers_dev": true,
   // GRAPH_WALK "on": every review, answer and chat walks the decision graph (docs/decision_graph.md in theboringcode-mcp); "off" answers from the whole Torah instead
-  // OUR_KEY_TOOLS: what our own keys pay for; the chat of accounts without their own key gets the Torah's closest rules instead. theboringcode-mcp's models.json picks the model per task, on Amazon Bedrock;
+  // OUR_KEY_TOOLS: what our own keys pay for, up to OUR_KEY_DAILY_DOLLARS a day; without talk_to_theboringcode, the chat of accounts without their own key gets the Torah's closest rules instead. theboringcode-mcp's models.json picks the model per task, on Amazon Bedrock;
   // to go back to one model on Anthropic, set OUR_KEY_MODEL (e.g. "claude-haiku-5-5"). The OUR_KEY settings are the same in theboringcode-mcp
-  "vars": { "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://theboringcode.dev", "MCP_ORIGIN": "https://mcp.theboringcode.dev", "OUR_KEY_TOOLS": "review_code_changes", "OUR_KEY_DAILY_DOLLARS": "3", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
-  // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), BEDROCK_API_KEY (our agent on AWS: IAM user theboringcode-bedrock, only the models of models.json; expires 2027-12-31), TRIAL_ANTHROPIC_API_KEY (each account's ~$1.50 free trial; set a spend limit on it),
+  "vars": { "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://theboringcode.dev", "MCP_ORIGIN": "https://mcp.theboringcode.dev", "OUR_KEY_TOOLS": "review_code_changes,talk_to_theboringcode", "OUR_KEY_DAILY_DOLLARS": "10", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+  // Secrets (per environment, never in git): ANTHROPIC_API_KEY (our agent), BEDROCK_API_KEY (our agent on AWS: IAM user theboringcode-bedrock, only the models of models.json; expires 2027-12-31; also pays for the contributions of /cp, within contributions.json), TRIAL_ANTHROPIC_API_KEY (each account's ~$1.50 free trial; set a spend limit on it),
   // KEY_ENCRYPTION_SECRET (customers' keys at rest),
   // VISITOR_HASH_SECRET (keys the hash of IP and user agent in session_log's visitor_key; without it anonymous rows have none),
   // GOOGLE_CLIENT_SECRET (Sign in with Google: Cloud project theboringcode-dev; the button shows once it and GOOGLE_CLIENT_ID are set),
   // GITHUB_APP_SETUP_TOKEN (opens /api/github/app-setup?token=… once per environment, to create the GitHub App for private pull requests),
-  // STATS_API_TOKEN (Bearer token for GET /api/stats/review-sessions, which Grafana reads; without it the route is 404)
+  // STATS_API_TOKEN (Bearer token for GET /api/stats/*, which Grafana reads; without it the routes are 404)
   // Agent interactions, counted (src/agent/agent_analytics.js in theboringcode-mcp); query with the Analytics Engine SQL API.
   // The MCP server and /review (github.com/ilangranot/theboringcode-mcp), behind their old addresses here
   "services": [{ "binding": "MCP", "service": "theboringcode-mcp" }],
@@ -46,7 +46,7 @@
   "env": {
     // staging.theboringcode.dev: every merge to develop lands here first. Its own database and secrets; no web analytics; not indexed.
     "staging": {
-      "vars": { "ENVIRONMENT_NAME": "staging", "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://staging.theboringcode.dev", "MCP_ORIGIN": "https://mcp-staging.theboringcode.dev", "OUR_KEY_TOOLS": "review_code_changes", "OUR_KEY_DAILY_DOLLARS": "0.50", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
+      "vars": { "ENVIRONMENT_NAME": "staging", "GRAPH_WALK": "on", "OWNER_USER_ID": "1", "SITE_ORIGIN": "https://staging.theboringcode.dev", "MCP_ORIGIN": "https://mcp-staging.theboringcode.dev", "OUR_KEY_TOOLS": "review_code_changes,talk_to_theboringcode", "OUR_KEY_DAILY_DOLLARS": "5", "GOOGLE_CLIENT_ID": "872233150757-fndnn2k8kkbfm7vce06ac2qr380ggbaf.apps.googleusercontent.com" },
       "services": [{ "binding": "MCP", "service": "theboringcode-mcp-staging" }],
       "analytics_engine_datasets": [
         { "binding": "AGENT_ANALYTICS", "dataset": "theboringcode_agent_staging" },

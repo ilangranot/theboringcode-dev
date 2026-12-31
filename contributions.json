@@ -1,0 +1,15 @@
+{
+  "isOn": true,
+  "agentModelString": "claude-sonnet-5-6",
+  "agentEffortString": "medium",
+  "helperModelString": "claude-haiku-5-5",
+  "judgeModelString": "claude-opus-5-5",
+  "judgeEffortString": "medium",
+  "maxSessionDollarNumber": 2,
+  "maxDailyDollarNumber": 10,
+  "maxTotalDollarNumber": 100,
+  "maxDailySessionInteger": 10,
+  "maxParallelSessionInteger": 2,
+  "maxSessionMinuteInteger": 45,
+  "maxOpenPullRequestInteger": 1
+}

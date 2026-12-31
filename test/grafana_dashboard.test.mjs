@@ -5,21 +5,30 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const dashboardDict = JSON.parse(readFileSync(new URL("../analytics/grafana_dashboard.json", import.meta.url)));
+const tokenDashboardDict = JSON.parse(readFileSync(new URL("../analytics/grafana_token_dashboard.json", import.meta.url)));
 const chartDictList = dashboardDict.panels.filter((panelDict) => panelDict.targets);
 
-test("no two panels overlap on the grid", () => {
-  const gridDictList = dashboardDict.panels.map((panelDict) => ({ id: panelDict.id, ...panelDict.gridPos }));
-  for (const [indexInteger, firstGridDict] of gridDictList.entries()) {
-    for (const secondGridDict of gridDictList.slice(indexInteger + 1)) {
-      const isOverlapping = firstGridDict.x < secondGridDict.x + secondGridDict.w && secondGridDict.x < firstGridDict.x + firstGridDict.w
-        && firstGridDict.y < secondGridDict.y + secondGridDict.h && secondGridDict.y < firstGridDict.y + firstGridDict.h;
-      assert.ok(!isOverlapping, `panels ${firstGridDict.id} and ${secondGridDict.id} overlap`);
+for (const [titleString, panelDictList] of [["usage", dashboardDict.panels], ["tokens", tokenDashboardDict.panels]]) {
+  test(`${titleString}: no two panels overlap on the grid`, () => {
+    const gridDictList = panelDictList.map((panelDict) => ({ id: panelDict.id, ...panelDict.gridPos }));
+    for (const [indexInteger, firstGridDict] of gridDictList.entries()) {
+      for (const secondGridDict of gridDictList.slice(indexInteger + 1)) {
+        const isOverlapping = firstGridDict.x < secondGridDict.x + secondGridDict.w && secondGridDict.x < firstGridDict.x + firstGridDict.w
+          && firstGridDict.y < secondGridDict.y + secondGridDict.h && secondGridDict.y < firstGridDict.y + firstGridDict.h;
+        assert.ok(!isOverlapping, `panels ${firstGridDict.id} and ${secondGridDict.id} overlap`);
+      }
     }
-  }
-});
+  });
 
-test("every chart has a description", () => {
-  for (const panelDict of chartDictList) assert.ok(panelDict.description, `panel ${panelDict.id} has no description`);
+  test(`${titleString}: every chart has a description`, () => {
+    for (const panelDict of panelDictList.filter(({ targets }) => targets)) assert.ok(panelDict.description, `panel ${panelDict.id} has no description`);
+  });
+}
+
+test("the token dashboard shows all three streams, and says who pays for each", () => {
+  const statDictList = tokenDashboardDict.panels.filter(({ type }) => type === "stat");
+  for (const streamString of ["tbc_dev", "autoconference", "contributions"]) assert.equal(statDictList.filter((panelDict) => panelDict.targets[0].root_selector.includes(`stream="${streamString}"`)).length, 2);
+  for (const panelDict of statDictList.filter(({ fieldConfig }) => fieldConfig.defaults.unit === "currencyUSD")) assert.match(panelDict.description, /subscription|Amazon Bedrock/);
 });
 
 test("every review panel on the stats dataset counts only reviews (blob11 not empty)", () => {

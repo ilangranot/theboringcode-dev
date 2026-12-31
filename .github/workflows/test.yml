@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run build:cp
   # After the tests pass, every update deploys itself: develop to staging.theboringcode.dev, main to theboringcode.dev.
   deploy:
     needs: test
@@ -43,10 +44,15 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: cff3bb4ff8def71a13a2ac6f2b82bb53
           command: ${{ github.ref_name == 'main' && 'deploy' || 'deploy --env staging' }}
-      # Cloudflare takes up to a minute to serve a new version everywhere, so wait for this build's timestamp first.
+      # Cloudflare takes up to a minute to serve a new version everywhere, and mixes it with the old one until then: wait until it served this build's timestamp 6 times in a row.
       - run: |
           BUILD_TIME=$(grep -oP 'id="updated" datetime="\K[^"]+' public/index.html)
-          for TRY in $(seq 36); do curl -s "$LIVE_SITE_ORIGIN/?notrack" | grep -qF "$BUILD_TIME" && exec npm run test:live; sleep 5; done
-          echo "$LIVE_SITE_ORIGIN never served the build of $BUILD_TIME"; exit 1
+          SERVED_IN_A_ROW_COUNT=0
+          for TRY in $(seq 60); do
+            if curl -s "$LIVE_SITE_ORIGIN/?notrack" | grep -qF "$BUILD_TIME"; then SERVED_IN_A_ROW_COUNT=$((SERVED_IN_A_ROW_COUNT + 1)); else SERVED_IN_A_ROW_COUNT=0; fi
+            [ $SERVED_IN_A_ROW_COUNT -ge 6 ] && exec npm run test:live
+            sleep 3
+          done
+          echo "$LIVE_SITE_ORIGIN never kept serving the build of $BUILD_TIME"; exit 1
         env:
           LIVE_SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
