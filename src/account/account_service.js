@@ -40,6 +40,15 @@ export class AccountService extends WorkerEntrypoint {
   }
 
   /**
+   * Gets our Amazon Bedrock key, which every call we pay for runs on when models.json picks the model.
+   *
+   * @returns {string|null} the key, or null when none is set
+   */
+  getBedrockApiKeyString() {
+    return this.env.BEDROCK_API_KEY ?? null;
+  }
+
+  /**
    * Gets a GitHub token that reads the private repositories a user connected.
    *
    * @param {number} userIdInteger the user's id

@@ -9,7 +9,7 @@ import { deleteMemoryByUserId, getSignedInMemoryString } from "theboringcode-mcp
 import { getUsageDict } from "./usage.js";
 import { deleteDecisionGapsByUserId } from "theboringcode-mcp/src/decisions/decision_gap.js";
 import { getDecidedReplyDict, getRuleCoverageDict } from "theboringcode-mcp/src/decisions/graph_agent.js";
-import { addOurSpend, isOurBudgetLeft, isToolOnOurKey } from "theboringcode-mcp/src/agent/our_key.js";
+import { addOurSpend, getOurModelDict, isOurBudgetLeft, isToolOnOurKey } from "theboringcode-mcp/src/agent/our_key.js";
 import { getMatchingRuleString } from "theboringcode-mcp/src/agent/torah_source.js";
 import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theboringcode-mcp/src/session_log/received_prompt.js";
 import { ADMIN_ROUTE_HANDLER_DICT } from "./admin_routes.js";
@@ -207,12 +207,12 @@ async function postChatResponse(request, workerEnvironment, sessionDict) {
       addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: "tool", coverageString: getRuleCoverageDict(workerEnvironment, []).coverageString });
       return getJsonResponse({ replyString: sessionDict.answerString });
     }
-    const modelString = trialApiKeyString ? workerEnvironment.OUR_KEY_MODEL : undefined;
+    const modelDict = trialApiKeyString ? await getOurModelDict(workerEnvironment, CHAT_TOOL_STRING) : {};
     const { replyString, usage: claudeUsageDict, coverageString } = await getDecidedReplyDict(workerEnvironment, CHAT_TOOL_STRING,
-      { messageString: lastMessage.content, apiKeyString, modelString, historyMessageList, effortString: "medium", memoryString: await getSignedInMemoryString(workerEnvironment, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
+      { messageString: lastMessage.content, apiKeyString, historyMessageList, effortString: "medium", ...modelDict, memoryString: await getSignedInMemoryString(workerEnvironment, userRow.id) }, { userIdInteger: userRow.id, sessionDict });
     addInteractionDataPoint(workerEnvironment, { ...interactionDict, outcomeString: replyString ? "agent" : "fallback_error", usage: claudeUsageDict, coverageString });
     if (trialApiKeyString) await addOurSpend(workerEnvironment, claudeUsageDict);
-    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(workerEnvironment, userRow.id, claudeUsageDict, modelString);
+    const isTrialOver = trialApiKeyString && await isTrialOverAfterUsage(workerEnvironment, userRow.id, claudeUsageDict);
     if (!replyString) return getJsonResponse({ errorString: "No answer this time. Send it again." }, 502);
     sessionDict.answerString = isTrialOver ? `${replyString}\n\n(That was the last answer of your free trial. Add your Anthropic key at /account to keep chatting.)` : replyString;
     return getJsonResponse({ replyString: sessionDict.answerString });
