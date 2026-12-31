@@ -15,6 +15,7 @@
     "eval": "python3 evals/agent_learns/run_eval.py",
     "tokens:report": "node scripts/token_usage/report_token_usage.mjs",
     "contributions:send": "node scripts/contributions/send_approved.mjs",
+    "jobs:hourly": "npm run tokens:report; npm run contributions:send",
     "gif:getting-started": "node scripts/getting_started_gif/make_gif.mjs"
   },
   "keywords": [],
