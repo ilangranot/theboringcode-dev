@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { getIssueList, startContribution } from "@/lib/panel-api"
-import type { Contribution, Issue, RepositoryRow } from "@/lib/panel-types"
+import type { ChangeRunner, Contribution, Issue, RepositoryRow } from "@/lib/panel-types"
 
-type IssueSheetProps = { repositoryRow: RepositoryRow | null; contributionList: Contribution[]; onClose: () => void; onChange: (doneString: string, runChange: () => Promise<void>) => Promise<void> }
+type IssueSheetProps = { repositoryRow: RepositoryRow | null; contributionList: Contribution[]; onClose: () => void; onChange: ChangeRunner }
 
 export function IssueSheet({ repositoryRow, contributionList, onClose, onChange }: IssueSheetProps) {
   const [issueList, setIssueList] = useState<Issue[] | null>(null)

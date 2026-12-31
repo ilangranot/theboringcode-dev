@@ -8,37 +8,37 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getDiffByArmDict, sendChange } from "@/lib/panel-api"
-import { ARM_LABEL_DICT, type Arm, type Contribution, type Overview } from "@/lib/panel-types"
+import { ARM_LABEL_DICT, type Arm, type ChangeRunner, type Contribution, type Overview } from "@/lib/panel-types"
 
 const ARM_LIST: Arm[] = ["with_tbc", "without_tbc"]
 
-type ContributionSheetProps = { overview: Overview; contributionIdInteger: number | null; onClose: () => void; onChange: (doneString: string, runChange: () => Promise<void>) => Promise<void> }
+type ContributionSheetProps = { overview: Overview; contributionIdInteger: number | null; onClose: () => void; onChange: ChangeRunner }
 
 export function ContributionSheet({ overview, contributionIdInteger, onClose, onChange }: ContributionSheetProps) {
-  const contribution = overview.contributionList.find(({ id }) => id === contributionIdInteger)
-  const fullNameString = overview.repositoryRowList.find(({ id }) => id === contribution?.repository_id)?.full_name
-  const decide = (isApproved: boolean) => onChange(isApproved ? "Approved. The pull request is sent at the next run." : "Rejected. Nothing is sent.", () => sendChange("POST", "/decision", { contributionIdInteger, isApproved }))
+  const openContribution = overview.contributionList.find(({ id }) => id === contributionIdInteger)
+  const fullNameString = overview.repositoryRowList.find(({ id }) => id === openContribution?.repository_id)?.full_name
+  const sendDecision = (isApproved: boolean) => onChange(isApproved ? "Approved. The pull request is sent at the next run." : "Rejected. Nothing is sent.", () => sendChange("POST", "/decision", { contributionIdInteger, isApproved }))
   return (
-    <Sheet open={Boolean(contribution)} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Sheet open={Boolean(openContribution)} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-5xl">
-        {contribution && (
+        {openContribution && (
           <>
             <SheetHeader className="pr-12">
-              <SheetTitle>{contribution.issue_title}</SheetTitle>
+              <SheetTitle>{openContribution.issue_title}</SheetTitle>
               <SheetDescription className="flex flex-wrap items-center gap-2">
-                <a className="underline underline-offset-4" href={`https://github.com/${fullNameString}/issues/${contribution.issue_number}`} target="_blank" rel="noreferrer">{fullNameString} #{contribution.issue_number}</a>
-                <StatusBadge statusString={contribution.status} />
-                {contribution.pull_request_url && <a className="underline underline-offset-4" href={contribution.pull_request_url} target="_blank" rel="noreferrer">Pull request</a>}
+                <a className="underline underline-offset-4" href={`https://github.com/${fullNameString}/issues/${openContribution.issue_number}`} target="_blank" rel="noreferrer">{fullNameString} #{openContribution.issue_number}</a>
+                <StatusBadge statusString={openContribution.status} />
+                {openContribution.pull_request_url && <a className="underline underline-offset-4" href={openContribution.pull_request_url} target="_blank" rel="noreferrer">Pull request</a>}
               </SheetDescription>
             </SheetHeader>
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
               <div className="grid gap-4 md:grid-cols-2">
-                {contribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? contribution.judge_score_with_tbc : contribution.judge_score_without_tbc} />)}
+                {openContribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? openContribution.judge_score_with_tbc : openContribution.judge_score_without_tbc} />)}
               </div>
-              {contribution.judge_reason && <div className="rounded-lg border p-4"><h3 className="font-medium">Blind comparison</h3><p className="mt-1 text-muted-foreground">{contribution.judge_reason}</p></div>}
-              <ContributionDiffs key={`${contribution.id} ${contribution.status}`} contributionIdInteger={contribution.id} />
+              {openContribution.judge_reason && <div className="rounded-lg border p-4"><h3 className="font-medium">Blind comparison</h3><p className="mt-1 text-muted-foreground">{openContribution.judge_reason}</p></div>}
+              <ContributionDiffs key={`${openContribution.id} ${openContribution.status}`} contributionIdInteger={openContribution.id} />
             </div>
-            <ContributionActions contribution={contribution} isOwner={overview.isOwner} onDecide={decide} onStop={() => onChange("Stopped.", () => sendChange("POST", "/stop", { contributionIdInteger }))} />
+            <ContributionActions contribution={openContribution} isOwner={overview.isOwner} onDecide={sendDecision} onStop={() => onChange("Stopped.", () => sendChange("POST", "/stop", { contributionIdInteger }))} />
           </>
         )}
       </SheetContent>

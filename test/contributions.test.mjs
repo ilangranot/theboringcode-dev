@@ -192,7 +192,8 @@ async function getGithubTokenString(claimDict = {}) {
   const secondInteger = Math.floor(Date.now() / 1000);
   const expectedClaimDict = { iss: "https://token.actions.githubusercontent.com", aud: SITE_ORIGIN_STRING, exp: secondInteger + 300, nbf: secondInteger, repository: "ilangranot/theboringcode-dev", ref: "refs/heads/main",
     job_workflow_ref: "ilangranot/theboringcode-dev/.github/workflows/contribute.yml@refs/heads/main" };
-  const signedString = [{ alg: "RS256", kid: "test-key" }, { ...expectedClaimDict, ...claimDict }].map((partDict) => Buffer.from(JSON.stringify(partDict)).toString("base64url")).join(".");
+  const signedPartList = [{ alg: "RS256", kid: "test-key" }, { ...expectedClaimDict, ...claimDict }].map((partDict) => Buffer.from(JSON.stringify(partDict)).toString("base64url"));
+  const signedString = signedPartList.join(".");
   return `${signedString}.${Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(signedString))).toString("base64url")}`;
 }
 

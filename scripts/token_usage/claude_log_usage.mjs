@@ -38,9 +38,7 @@ function getMostNamedStreamString(textString) {
 }
 
 function addLogUsage(usageRowByKeyDict, seenMessageIdSet, streamString, logString) {
-  // Claude Code logs one message several times, once per content block, with the same usage; the last one is complete.
-  const entryByMessageIdDict = Object.fromEntries(logString.split("\n").filter((lineString) => lineString.includes('"usage"')).map(getEntryDict).filter((entryDict) => entryDict?.message?.usage && entryDict.message.model?.startsWith("claude-")).map((entryDict) => [entryDict.message.id, entryDict]));
-  for (const [messageIdString, { timestamp: timestampString, message: { model: modelString, usage: claudeUsageDict } }] of Object.entries(entryByMessageIdDict)) {
+  for (const [messageIdString, { timestamp: timestampString, message: { model: modelString, usage: claudeUsageDict } }] of Object.entries(getLastEntryByMessageIdDict(logString))) {
     // A resumed session copies its earlier messages into a new log.
     if (seenMessageIdSet.has(messageIdString)) continue;
     seenMessageIdSet.add(messageIdString);
@@ -53,6 +51,15 @@ function addLogUsage(usageRowByKeyDict, seenMessageIdSet, streamString, logStrin
     usageRow.microdollar += getEquivalentMicrodollarInteger(modelString, claudeUsageDict);
     usageRow.call_count += 1;
   }
+}
+
+// Claude Code logs one message several times, once per content block, with the same usage; the last one is complete.
+function getLastEntryByMessageIdDict(logString) {
+  const usageEntryList = logString.split("\n")
+    .filter((lineString) => lineString.includes('"usage"'))
+    .map(getEntryDict)
+    .filter((entryDict) => entryDict?.message?.usage && entryDict.message.model?.startsWith("claude-"));
+  return Object.fromEntries(usageEntryList.map((entryDict) => [entryDict.message.id, entryDict]));
 }
 
 function getEquivalentMicrodollarInteger(modelString, claudeUsageDict) {

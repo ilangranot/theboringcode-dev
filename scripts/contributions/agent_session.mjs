@@ -44,7 +44,8 @@ export class AgentSession {
     const testBeforeString = await this.#getTestResultString("Running the tests before");
     const { summaryString, tbcCallInteger } = await this.#getAgentReportDict();
     const testAfterString = await this.#getTestResultString("Running the tests after");
-    await this.#container.getOutputString("git add -A");
+    // Agents keep notes for themselves in .claude: not part of the change, and they would tell the judge which session had TBC.
+    await this.#container.getOutputString("git add -A -- . ':!.claude'");
     const [addedLineInteger, removedLineInteger] = getLineCountList(await this.#container.getOutputString("git diff --cached --numstat HEAD"));
     return { testBeforeString, testAfterString, summaryString, tbcCallInteger, addedLineInteger, removedLineInteger, diffString: await this.#container.getOutputString("git diff --cached --no-ext-diff --no-color HEAD") };
   }

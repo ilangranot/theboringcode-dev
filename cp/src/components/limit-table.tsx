@@ -31,7 +31,7 @@ export function LimitTable({ overview: { settingDict, spendDict } }: { overview:
       <CardContent>
         <Table>
           <TableHeader><TableRow><TableHead>Setting</TableHead><TableHead>Limit</TableHead><TableHead>Now</TableHead></TableRow></TableHeader>
-          <TableBody>{limitList.map(([label, limit, now]) => <TableRow key={label}><TableCell>{label}</TableCell><TableCell className="font-medium tabular-nums">{limit}</TableCell><TableCell className="text-muted-foreground">{now}</TableCell></TableRow>)}</TableBody>
+          <TableBody>{limitList.map(([labelString, limitString, nowString]) => <TableRow key={labelString}><TableCell>{labelString}</TableCell><TableCell className="font-medium tabular-nums">{limitString}</TableCell><TableCell className="text-muted-foreground">{nowString}</TableCell></TableRow>)}</TableBody>
         </Table>
       </CardContent>
     </Card>

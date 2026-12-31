@@ -5,9 +5,9 @@ import { IssueSheet } from "@/components/issue-sheet"
 import { RepositoryForm } from "@/components/repository-form"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import type { Overview, RepositoryRow } from "@/lib/panel-types"
+import type { ChangeRunner, Overview, RepositoryRow } from "@/lib/panel-types"
 
-export function RepositoryList({ overview, onChange }: { overview: Overview; onChange: (doneString: string, runChange: () => Promise<void>) => Promise<void> }) {
+export function RepositoryList({ overview, onChange }: { overview: Overview; onChange: ChangeRunner }) {
   const [openRepositoryRow, setOpenRepositoryRow] = useState<RepositoryRow | null>(null)
   return (
     <>

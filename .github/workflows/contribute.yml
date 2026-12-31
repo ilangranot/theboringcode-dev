@@ -33,8 +33,8 @@ jobs:
           node-version: 22
       # Claude Code as one file, to mount into each container
       - run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.352 > /dev/null
-          echo "CLAUDE_PATH=$(readlink -f ~/.local/bin/claude)" >> "$GITHUB_ENV"
+          npm ci --prefix scripts/contributions/claude_code --ignore-scripts
+          echo "CLAUDE_PATH=$PWD/scripts/contributions/claude_code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
       - run: node scripts/contributions/run_session.mjs
         env:
           SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}

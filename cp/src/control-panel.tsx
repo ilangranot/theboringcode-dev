@@ -24,7 +24,7 @@ export function ControlPanel() {
   const [sectionKey, setSectionKey] = useState<SectionKey>(getSectionKeyFromAddress)
   const [openIdInteger, setOpenIdInteger] = useState<number | null>(null)
 
-  const reload = useCallback(async () => {
+  const loadOverview = useCallback(async () => {
     try {
       setOverview(await getOverview())
       setErrorString("")
@@ -34,40 +34,40 @@ export function ControlPanel() {
   }, [])
 
   // Every change is followed by a reload, so the panel never shows a guess.
-  const change = useCallback(async (doneString: string, runChange: () => Promise<void>) => {
+  const runReportedChange = useCallback(async (doneString: string, runChange: () => Promise<void>) => {
     try {
       await runChange()
       toast.success(doneString)
     } catch (changeError) {
       toast.error((changeError as Error).message)
     }
-    await reload()
-  }, [reload])
+    await loadOverview()
+  }, [loadOverview])
 
   useEffect(() => {
     const showSection = () => setSectionKey(getSectionKeyFromAddress())
-    const firstLoadTimer = setTimeout(reload, 0)
-    const reloadTimer = setInterval(reload, RELOAD_MILLISECOND_INTEGER)
+    const firstLoadTimer = setTimeout(loadOverview, 0)
+    const reloadTimer = setInterval(loadOverview, RELOAD_MILLISECOND_INTEGER)
     window.addEventListener("hashchange", showSection)
     return () => { clearTimeout(firstLoadTimer); clearInterval(reloadTimer); window.removeEventListener("hashchange", showSection) }
-  }, [reload])
+  }, [loadOverview])
 
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "calc(var(--spacing) * 60)", "--header-height": "calc(var(--spacing) * 14)" } as CSSProperties}>
         <PanelSidebar variant="inset" sectionKey={sectionKey} usernameString={overview?.usernameString ?? ""} />
         <SidebarInset>
-          <PanelHeader sectionKey={sectionKey} overview={overview} onPause={(isPaused) => change(isPaused ? "Paused. Running agents are cut off from Claude." : "Resumed.", () => sendChange("PUT", "/pause", { isPaused }))} />
+          <PanelHeader sectionKey={sectionKey} overview={overview} onPause={(isPaused) => runReportedChange(isPaused ? "Paused. Running agents are cut off from Claude." : "Resumed.", () => sendChange("PUT", "/pause", { isPaused }))} />
           <main className="@container/main flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
             {errorString && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm text-destructive">{errorString}</p>}
             {!overview && !errorString && <p className="text-sm text-muted-foreground">Loading…</p>}
             {overview && sectionKey === "overview" && <><OverviewCards overview={overview} /><ScoreChart contributionList={overview.contributionList} /></>}
             {overview && (sectionKey === "overview" || sectionKey === "contributions") && <ContributionTable overview={overview} onOpen={setOpenIdInteger} />}
-            {overview && sectionKey === "repos" && <RepositoryList overview={overview} onChange={change} />}
+            {overview && sectionKey === "repos" && <RepositoryList overview={overview} onChange={runReportedChange} />}
             {overview && sectionKey === "limits" && <LimitTable overview={overview} />}
           </main>
         </SidebarInset>
-        {overview && <ContributionSheet overview={overview} contributionIdInteger={openIdInteger} onClose={() => setOpenIdInteger(null)} onChange={change} />}
+        {overview && <ContributionSheet overview={overview} contributionIdInteger={openIdInteger} onClose={() => setOpenIdInteger(null)} onChange={runReportedChange} />}
         <Toaster />
       </SidebarProvider>
     </TooltipProvider>

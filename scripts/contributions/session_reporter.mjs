@@ -16,12 +16,6 @@ export async function getClaimedSessionDict(siteOriginString) {
   return sessionDict;
 }
 
-async function getGithubTokenString(audienceString) {
-  const tokenResponse = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encodeURIComponent(audienceString)}`, { headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
-  if (!tokenResponse.ok) throw new Error(`GitHub gave no identity token: ${tokenResponse.status}`);
-  return (await tokenResponse.json()).value;
-}
-
 /** Tells the site how one session goes, and learns from it when to stop. */
 export class SessionReporter {
   #siteOriginString;
@@ -78,4 +72,10 @@ export class SessionReporter {
   #getSentResponse(actionString, bodyDict) {
     return fetch(`${this.#siteOriginString}/api/runner/${actionString}`, { method: "POST", headers: { Authorization: `Bearer ${this.#runnerTokenString}`, "Content-Type": "application/json" }, body: JSON.stringify(bodyDict) });
   }
+}
+
+async function getGithubTokenString(audienceString) {
+  const tokenResponse = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encodeURIComponent(audienceString)}`, { headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+  if (!tokenResponse.ok) throw new Error(`GitHub gave no identity token: ${tokenResponse.status}`);
+  return (await tokenResponse.json()).value;
 }

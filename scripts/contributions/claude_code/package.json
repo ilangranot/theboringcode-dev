@@ -1,0 +1,8 @@
+{
+  "name": "contributions-claude-code",
+  "description": "The Claude Code that contribute.yml mounts into each container, pinned by the lockfile's checksum",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.352"
+  }
+}

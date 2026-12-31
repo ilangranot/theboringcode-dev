@@ -73,4 +73,7 @@ export type Overview = {
 
 export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[]; pull_request?: object }
 
+/** Runs a change, says how it went, and reloads the overview. */
+export type ChangeRunner = (doneString: string, runChange: () => Promise<void>) => Promise<void>
+
 export const ARM_LABEL_DICT: Record<Arm, string> = { with_tbc: "With TBC", without_tbc: "Without TBC" }

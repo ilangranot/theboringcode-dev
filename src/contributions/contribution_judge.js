@@ -16,14 +16,15 @@ const VERDICT_SCHEMA_DICT = { type: "object", additionalProperties: false, requi
  *
  * @param {object} workerEnvironment Worker env with BEDROCK_API_KEY
  * @param {string} issueString the issue's repo, number and title
- * @param {{with_tbc: string, without_tbc: string}} diffByArmDict each arm's diff
+ * @param {Record<string, string>} diffByArmDict the diffString of "with_tbc" and of "without_tbc"
  * @returns {Promise<{preferredArmString: string, reasonString: string, scoreByArmDict: {with_tbc: number, without_tbc: number}, usage: object}>} the better arm or "tie", why (naming the arms), the scores, and the usage
  * @throws {Error} if Claude doesn't answer
  */
 export async function getVerdictDict(workerEnvironment, issueString, diffByArmDict) {
   const { judgeModelString, judgeEffortString } = getContributionSettingDict();
   const armList = crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? ["with_tbc", "without_tbc"] : ["without_tbc", "with_tbc"];
-  const contentString = [`<issue>${issueString}</issue>`, ...armList.map((armString, indexInteger) => `<diff name="${NAME_LIST[indexInteger]}">\n${diffByArmDict[armString].slice(0, MAX_DIFF_CHARACTER_INTEGER)}\n</diff>`)].join("\n\n");
+  const diffPartList = armList.map((armString, indexInteger) => `<diff name="${NAME_LIST[indexInteger]}">\n${diffByArmDict[armString].slice(0, MAX_DIFF_CHARACTER_INTEGER)}\n</diff>`);
+  const contentString = `<issue>${issueString}</issue>\n\n${diffPartList.join("\n\n")}`;
   const { textString, usage } = await getClaudeAnswerDict({ apiKeyString: "", bedrockApiKeyString: workerEnvironment.BEDROCK_API_KEY, systemString: SYSTEM_STRING, messageList: [{ role: "user", content: contentString }],
     effortString: judgeEffortString, modelString: judgeModelString, schemaDict: VERDICT_SCHEMA_DICT });
   const { reasonString, alphaScoreInteger, betaScoreInteger, preferredString } = JSON.parse(textString);

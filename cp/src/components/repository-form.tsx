@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { sendChange } from "@/lib/panel-api"
+import type { ChangeRunner } from "@/lib/panel-types"
 
 const FIELD_LIST = [
   { name: "fullNameString", label: "Repo on GitHub", placeholder: "owner/name" },
@@ -16,7 +17,7 @@ const FIELD_LIST = [
   { name: "policyUrl", label: "Link to its contributing guide", placeholder: "https://github.com/owner/name/blob/main/CONTRIBUTING.md" },
 ]
 
-export function RepositoryForm({ onChange }: { onChange: (doneString: string, runChange: () => Promise<void>) => Promise<void> }) {
+export function RepositoryForm({ onChange }: { onChange: ChangeRunner }) {
   const [isAiWelcome, setIsAiWelcome] = useState(false)
   const addRepository = (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault()
