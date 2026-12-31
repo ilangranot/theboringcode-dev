@@ -594,7 +594,7 @@
         "uid": "ag7wbiqih9yioe"
       },
       "title": "AutoConference papers, at API prices",
-      "description": "What these tokens would cost on the API. Not a bill: the Claude subscription covers them.",
+      "description": "API prices. Amazon Bedrock bills these tokens since December 31, 2026, before credits; the Claude subscription covered the earlier ones.",
       "type": "stat",
       "gridPos": {
         "x": 8,
@@ -728,7 +728,7 @@
         "uid": "ag7wbiqih9yioe"
       },
       "title": "Dollars a day, by stream",
-      "description": "API prices for every stream. Only the contributions are billed by the token.",
+      "description": "API prices for every stream. Amazon Bedrock bills the contributions, and the AutoConference papers since December 31, 2026; the Claude subscription covers the rest.",
       "type": "timeseries",
       "gridPos": {
         "x": 0,

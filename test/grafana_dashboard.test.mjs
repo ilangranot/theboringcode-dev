@@ -25,10 +25,10 @@ for (const [titleString, panelDictList] of [["usage", dashboardDict.panels], ["t
   });
 }
 
-test("the token dashboard shows all three streams, and calls no subscription tokens a bill", () => {
+test("the token dashboard shows all three streams, and says who pays for each", () => {
   const statDictList = tokenDashboardDict.panels.filter(({ type }) => type === "stat");
   for (const streamString of ["tbc_dev", "autoconference", "contributions"]) assert.equal(statDictList.filter((panelDict) => panelDict.targets[0].root_selector.includes(`stream="${streamString}"`)).length, 2);
-  for (const panelDict of statDictList.filter(({ title }) => /at API prices/.test(title))) assert.match(panelDict.description, /Not a bill/);
+  for (const panelDict of statDictList.filter(({ fieldConfig }) => fieldConfig.defaults.unit === "currencyUSD")) assert.match(panelDict.description, /subscription|Amazon Bedrock/);
 });
 
 test("every review panel on the stats dataset counts only reviews (blob11 not empty)", () => {

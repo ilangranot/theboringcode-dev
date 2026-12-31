@@ -38,7 +38,7 @@ Then, in Claude Code, type `/mcp`, pick theboringcode and choose Authenticate.
 
 ## Talk to our agent
 
-[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat): the Torah's closest rules for free, our agent's own words with your Anthropic key
+[Sign up or log in](https://theboringcode.dev/account) and [chat](https://theboringcode.dev/account#chat): free up to a daily limit, without one on your own Anthropic key
 
 ## MCP tools
 
