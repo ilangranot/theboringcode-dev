@@ -1,0 +1,41 @@
+name: contribute
+# Runs the sessions queued in /cp (src/contributions): Claude Code on issues of other open source projects, with and without TBC. main runs production's queue every 30 minutes, develop runs staging's.
+# Nothing here writes to another project; an approved change is sent by scripts/contributions/send_approved.mjs.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [contributions.json, "scripts/contributions/**", .github/workflows/contribute.yml]
+permissions:
+  contents: read
+jobs:
+  session:
+    if: github.ref_name == 'main' || github.ref_name == 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    # id-token: GitHub signs who this run is, and the site gives sessions to nobody else. The containers never see it.
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2]
+    concurrency: contribute-${{ github.ref_name }}-${{ matrix.slot }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      # Claude Code as one file, to mount into each container
+      - run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.352 > /dev/null
+          echo "CLAUDE_PATH=$(readlink -f ~/.local/bin/claude)" >> "$GITHUB_ENV"
+      - run: node scripts/contributions/run_session.mjs
+        env:
+          SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
+          GITHUB_TOKEN: ${{ github.token }}

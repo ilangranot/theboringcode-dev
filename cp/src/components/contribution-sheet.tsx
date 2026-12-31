@@ -1,0 +1,73 @@
+// One contribution up close: both sessions, the judge's reason, both changes, and the decision.
+import { useEffect, useState } from "react"
+
+import { DiffView } from "@/components/diff-view"
+import { SessionCard } from "@/components/session-card"
+import { StatusBadge } from "@/components/status-badge"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { getDiffByArmDict, sendChange } from "@/lib/panel-api"
+import { ARM_LABEL_DICT, type Arm, type Contribution, type Overview } from "@/lib/panel-types"
+
+const ARM_LIST: Arm[] = ["with_tbc", "without_tbc"]
+
+type ContributionSheetProps = { overview: Overview; contributionIdInteger: number | null; onClose: () => void; onChange: (doneString: string, runChange: () => Promise<void>) => Promise<void> }
+
+export function ContributionSheet({ overview, contributionIdInteger, onClose, onChange }: ContributionSheetProps) {
+  const contribution = overview.contributionList.find(({ id }) => id === contributionIdInteger)
+  const fullNameString = overview.repositoryRowList.find(({ id }) => id === contribution?.repository_id)?.full_name
+  const decide = (isApproved: boolean) => onChange(isApproved ? "Approved. The pull request is sent at the next run." : "Rejected. Nothing is sent.", () => sendChange("POST", "/decision", { contributionIdInteger, isApproved }))
+  return (
+    <Sheet open={Boolean(contribution)} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-5xl">
+        {contribution && (
+          <>
+            <SheetHeader className="pr-12">
+              <SheetTitle>{contribution.issue_title}</SheetTitle>
+              <SheetDescription className="flex flex-wrap items-center gap-2">
+                <a className="underline underline-offset-4" href={`https://github.com/${fullNameString}/issues/${contribution.issue_number}`} target="_blank" rel="noreferrer">{fullNameString} #{contribution.issue_number}</a>
+                <StatusBadge statusString={contribution.status} />
+                {contribution.pull_request_url && <a className="underline underline-offset-4" href={contribution.pull_request_url} target="_blank" rel="noreferrer">Pull request</a>}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {contribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? contribution.judge_score_with_tbc : contribution.judge_score_without_tbc} />)}
+              </div>
+              {contribution.judge_reason && <div className="rounded-lg border p-4"><h3 className="font-medium">Blind comparison</h3><p className="mt-1 text-muted-foreground">{contribution.judge_reason}</p></div>}
+              <ContributionDiffs key={`${contribution.id} ${contribution.status}`} contributionIdInteger={contribution.id} />
+            </div>
+            <ContributionActions contribution={contribution} isOwner={overview.isOwner} onDecide={decide} onStop={() => onChange("Stopped.", () => sendChange("POST", "/stop", { contributionIdInteger }))} />
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function ContributionDiffs({ contributionIdInteger }: { contributionIdInteger: number }) {
+  const [diffByArmDict, setDiffByArmDict] = useState<Partial<Record<Arm, string>>>({})
+  useEffect(() => {
+    getDiffByArmDict(contributionIdInteger).then(setDiffByArmDict, () => {})
+  }, [contributionIdInteger])
+  return (
+    <Tabs defaultValue="with_tbc" className="pb-4">
+      <TabsList>{ARM_LIST.map((arm) => <TabsTrigger key={arm} value={arm}>Change {ARM_LABEL_DICT[arm].toLowerCase().replace("tbc", "TBC")}</TabsTrigger>)}</TabsList>
+      {ARM_LIST.map((arm) => <TabsContent key={arm} value={arm}><DiffView diffString={diffByArmDict[arm] ?? ""} /></TabsContent>)}
+    </Tabs>
+  )
+}
+
+function ContributionActions({ contribution, isOwner, onDecide, onStop }: { contribution: Contribution; isOwner: boolean; onDecide: (isApproved: boolean) => void; onStop: () => void }) {
+  if (["queued", "running"].includes(contribution.status)) return <SheetFooter className="border-t sm:flex-row"><Button variant="destructive" onClick={onStop}>Stop both sessions</Button></SheetFooter>
+  if (contribution.status !== "ready") return null
+  if (!isOwner) return <SheetFooter className="border-t text-muted-foreground">Only the owner decides: the pull request comes from their GitHub account.</SheetFooter>
+  return (
+    <SheetFooter className="border-t sm:flex-row sm:items-center">
+      <Button onClick={() => onDecide(true)}>Approve for a pull request</Button>
+      <Button variant="outline" onClick={() => onDecide(false)}>Reject</Button>
+      <p className="text-muted-foreground">Approving sends the change made with TBC, from your GitHub account, and says that you read it.</p>
+    </SheetFooter>
+  )
+}

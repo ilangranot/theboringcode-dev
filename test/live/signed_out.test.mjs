@@ -20,6 +20,13 @@ describe("signed out", { concurrency: true }, () => {
   }
 });
 
+test("the control panel sends a visitor to sign in, and nobody without a session's token gets a session or a model", async () => {
+  assert.equal((await getSiteResponse("GET /cp")).headers.get("location"), "/account");
+  for (const endpointString of ["POST /api/runner/claim", "POST /api/runner/progress", "POST /api/runner/finish", "POST /api/runner/bedrock/model/global.anthropic.claude-sonnet-5-6/invoke"]) {
+    assert.equal((await getSiteResponse(endpointString)).status, 401, endpointString);
+  }
+});
+
 test("Google knows our sign-in: its page asks for an account instead of showing an error", async () => {
   const googleUrlString = (await getSiteResponse("GET /api/auth/google/start")).headers.get("location");
   const googleResponse = await fetch(googleUrlString);

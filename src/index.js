@@ -1,5 +1,5 @@
 // Canonicalize to https://theboringcode.dev (www -> apex, http -> https),
-// serve Markdown to agents that ask for it, the Torah's pages rendered from its graph, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, everything else from ./public.
+// serve Markdown to agents that ask for it, the Torah's pages rendered from its graph, SPARQL at /sparql, sign-in for MCP clients at /authorize and /oauth/*, customer accounts and chat at /api/*, the admins' control panel of our open source contributions at /cp (src/contributions), everything else from ./public.
 // The MCP server and /review are another Worker, github.com/ilangranot/theboringcode-mcp: their old addresses here are passed on to it.
 // Analytics: Cloudflare Web Analytics adds its cookieless script to every HTML page (this site only; Grafana has the MCP server).
 // Staging and our own visits stay out of it: /?notrack sets the tbc_notrack cookie in that browser and /?track removes it; Cloudflare adds no script to a no-transform page.
@@ -17,6 +17,8 @@ import { unlinkExpiredDecisionGaps } from "theboringcode-mcp/src/decisions/decis
 import { getAuthorizationServer } from "./account/authorization_server.js";
 import { getVisitorDict } from "./session_log/visitor.js";
 import { getTorahPageString } from "./pages/torah_page.js";
+import { getControlPanelPageResponse, isControlPanelPath } from "./contributions/control_panel_page.js";
+import { getRunnerResponse, RUNNER_PATH_PREFIX_STRING } from "./contributions/runner_routes.js";
 
 export { AccountService } from "./account/account_service.js";
 
@@ -35,6 +37,8 @@ const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-pr
 
 export default {
   async fetch(request, workerEnvironment, executionContext) {
+    // The contributions' runner makes hundreds of calls per session, and /cp counts them; no session_log row for each.
+    if (new URL(request.url).pathname.startsWith(RUNNER_PATH_PREFIX_STRING)) return getRunnerResponse(request, workerEnvironment, executionContext);
     // The MCP Worker answers and logs its own requests, so they aren't logged here too.
     const resultResponse = isMcpRequest(request, workerEnvironment) ? await workerEnvironment.MCP.fetch(request) : await getLoggedResponse(request, workerEnvironment, executionContext, {
       getResponse: () => getRoutedResponse(request, workerEnvironment, executionContext),
@@ -69,6 +73,7 @@ async function getRoutedResponse(request, workerEnvironment, executionContext) {
     return Response.redirect(requestUrl.toString(), 301);
   }
   if (requestUrl.pathname.startsWith("/api/")) return getAccountApiResponse(request, workerEnvironment, executionContext.sessionDict);
+  if (isControlPanelPath(requestUrl.pathname)) return getControlPanelPageResponse(request, workerEnvironment);
   if (requestUrl.pathname === "/authorize") return getAuthorizeResponse(request, workerEnvironment, getAuthorizationServer(workerEnvironment).getOAuthApi(workerEnvironment));
   if (AUTHORIZATION_SERVER_PATH_LIST.includes(requestUrl.pathname)) return getAuthorizationServer(workerEnvironment).fetch(request, workerEnvironment, executionContext);
   if (requestUrl.pathname === "/chat") return Response.redirect(`${requestUrl.origin}/account#chat`, 301);

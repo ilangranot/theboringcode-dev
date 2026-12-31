@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run build:cp
   # After the tests pass, every update deploys itself: develop to staging.theboringcode.dev, main to theboringcode.dev.
   deploy:
     needs: test
