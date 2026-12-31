@@ -84,7 +84,9 @@ export class AgentSession {
     const agentStream = new AgentStream((activityString) => this.#sessionReporter.setActivity(activityString));
     await this.#setMcpConfig(tbcMcpUrlString);
     await this.#container.getOutputString(this.#getAgentCommandString(tbcMcpUrlString), { environmentDict: this.#getAgentEnvironmentDict(), inputString: await this.#getPromptString(), onLine: (lineString) => agentStream.addLine(lineString),
-      timeoutMillisecondInteger: settingDict.maxSessionMinuteInteger * MINUTE_MILLISECOND_INTEGER });
+      timeoutMillisecondInteger: settingDict.maxSessionMinuteInteger * MINUTE_MILLISECOND_INTEGER })
+      // What the agent said about its own failure says more than how its program ended.
+      .catch((commandError) => { if (!agentStream.isEnded) throw commandError; });
     return agentStream.getReportDict();
   }
 

@@ -5,7 +5,7 @@ import { getTokenHashString } from "../account/account_crypto.js";
 import { getJsonResponse } from "../account/http_response.js";
 import { getBearerTokenString } from "../stats/stats_request.js";
 import { addTokenUsage } from "../stats/token_usage.js";
-import { getBedrockUsageDict } from "./bedrock_usage.js";
+import { getEventStreamByteArray } from "./bedrock_stream.js";
 import { getCallRefusalString, getSpendDict } from "./contribution_budget.js";
 import { setContributionSchema } from "./contribution_schema.js";
 import { isAgentModel } from "./contribution_settings.js";
@@ -20,8 +20,8 @@ const CALL_PATH_REGEX = /\/model\/(?:global|us)\.anthropic\.([a-z0-9-]+)\/(invok
  *
  * @param {Request} request Claude Code's Bedrock request, with the session's model token as its bearer token
  * @param {object} workerEnvironment Worker env with DB and BEDROCK_API_KEY
- * @param {object} executionContext the Worker's context, which counts the tokens after the answer
- * @returns {Promise<Response>} Bedrock's own answer; 401 without a valid token, 403 for another model or once a limit is reached
+ * @param {object} executionContext the Worker's context, which keeps counting when the agent hangs up
+ * @returns {Promise<Response>} Bedrock's answer, whole or as an event stream, as it was asked for; 401 without a valid token, 403 for another model or once a limit is reached
  */
 export async function getBedrockGatewayResponse(request, workerEnvironment, executionContext) {
   await setContributionSchema(workerEnvironment);
@@ -31,21 +31,24 @@ export async function getBedrockGatewayResponse(request, workerEnvironment, exec
   if (request.method !== "POST" || !modelString || !isAgentModel(modelString)) return getJsonResponse({ message: "Not a model of contributions.json." }, 403);
   const refusalString = getCallRefusalString(await getSpendDict(workerEnvironment), sessionRow);
   if (refusalString) return getJsonResponse({ message: refusalString }, 403);
-  const bedrockResponse = await fetch(`${BEDROCK_URL_STRING}/model/global.anthropic.${modelString}/${actionString}`, {
-    method: "POST", headers: { Authorization: `Bearer ${workerEnvironment.BEDROCK_API_KEY}`, "Content-Type": "application/json" }, body: request.body });
-  if (!bedrockResponse.ok) return bedrockResponse;
-  const [agentStream, countedStream] = bedrockResponse.body.tee();
-  executionContext.waitUntil(addSessionUsage(workerEnvironment, sessionRow.id, modelString, new Response(countedStream), actionString !== "invoke"));
-  return new Response(agentStream, bedrockResponse);
+  // The call is finished and counted even when the agent hangs up.
+  const answerPromise = getCountedAnswerDict(workerEnvironment, sessionRow.id, modelString, await request.arrayBuffer());
+  executionContext.waitUntil(answerPromise.catch(() => {}));
+  const { errorResponse, messageDict } = await answerPromise;
+  if (errorResponse) return errorResponse;
+  return actionString === "invoke" ? getJsonResponse(messageDict) : new Response(getEventStreamByteArray(messageDict), { headers: { "Content-Type": "application/vnd.amazon.eventstream", "x-amzn-bedrock-content-type": "application/json" } });
 }
 
-async function addSessionUsage(workerEnvironment, sessionIdInteger, modelString, countedResponse, isStreamed) {
-  const claudeUsageDict = getBedrockUsageDict(await countedResponse.arrayBuffer(), isStreamed);
-  if (!claudeUsageDict) return console.error("contributions: an answer without usage");
-  const microdollarInteger = getCostMicrodollarInteger(claudeUsageDict, modelString);
+async function getCountedAnswerDict(workerEnvironment, sessionIdInteger, modelString, requestBuffer) {
+  const bedrockResponse = await fetch(`${BEDROCK_URL_STRING}/model/global.anthropic.${modelString}/invoke`, {
+    method: "POST", headers: { Authorization: `Bearer ${workerEnvironment.BEDROCK_API_KEY}`, "Content-Type": "application/json" }, body: requestBuffer });
+  if (!bedrockResponse.ok) return { errorResponse: bedrockResponse };
+  const messageDict = await bedrockResponse.json();
+  const microdollarInteger = getCostMicrodollarInteger(messageDict.usage, modelString);
   await workerEnvironment.DB.prepare("UPDATE contribution_session SET microdollar = microdollar + ?, token_count = token_count + ?, call_count = call_count + 1 WHERE id = ?")
-    .bind(microdollarInteger, getTokenCountInteger(claudeUsageDict), sessionIdInteger).run();
-  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, modelString, { ...claudeUsageDict, cost_microdollar: microdollarInteger });
+    .bind(microdollarInteger, getTokenCountInteger(messageDict.usage), sessionIdInteger).run();
+  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, modelString, { ...messageDict.usage, cost_microdollar: microdollarInteger });
+  return { messageDict };
 }
 
 function getTokenCountInteger(claudeUsageDict) {
