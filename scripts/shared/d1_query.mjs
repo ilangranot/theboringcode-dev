@@ -3,9 +3,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getCommandOutputString } from "./contributions/shell_command.mjs";
+import { getCommandOutputString } from "./shell_command.mjs";
 
-const REPOSITORY_PATH_STRING = fileURLToPath(new URL("..", import.meta.url));
+const REPOSITORY_PATH_STRING = fileURLToPath(new URL("../..", import.meta.url));
 const DATABASE_BY_ENVIRONMENT_DICT = { production: "theboringcode-dev", staging: "theboringcode-dev-staging" };
 
 /**

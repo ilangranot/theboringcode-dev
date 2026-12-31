@@ -53,8 +53,8 @@ async function postClaimResponse(request, workerEnvironment) {
   await workerEnvironment.DB.prepare("UPDATE contribution SET status = 'running' WHERE id = ? AND status = 'queued'").bind(sessionRow.contribution_id).run();
   const jobRow = await workerEnvironment.DB.prepare("SELECT full_name, image, setup_command, test_command, issue_number, base_sha FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id WHERE contribution.id = ?")
     .bind(sessionRow.contribution_id).first();
-  return getJsonResponse({ sessionDict: { idInteger: sessionRow.id, modelTokenString, runnerTokenString, tbcMcpUrl: sessionRow.arm === "with_tbc" ? `${workerEnvironment.MCP_ORIGIN}/mcp?notrack` : null,
-    gatewayUrl: `${workerEnvironment.SITE_ORIGIN}${GATEWAY_PATH_STRING}`, fullNameString: jobRow.full_name, imageString: jobRow.image, setupCommandString: jobRow.setup_command, testCommandString: jobRow.test_command,
+  return getJsonResponse({ sessionDict: { idInteger: sessionRow.id, modelTokenString, runnerTokenString, tbcMcpUrlString: sessionRow.arm === "with_tbc" ? `${workerEnvironment.MCP_ORIGIN}/mcp?notrack` : null,
+    gatewayUrlString: `${workerEnvironment.SITE_ORIGIN}${GATEWAY_PATH_STRING}`, fullNameString: jobRow.full_name, imageString: jobRow.image, setupCommandString: jobRow.setup_command, testCommandString: jobRow.test_command,
     issueInteger: jobRow.issue_number, baseShaString: jobRow.base_sha, settingDict } });
 }
 

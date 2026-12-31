@@ -3,7 +3,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { TOKEN_USAGE_SCHEMA_STRING } from "../../src/stats/token_usage_schema.js";
-import { getSqlString, runStatements } from "../d1_query.mjs";
+import { getSqlString, runStatements } from "../shared/d1_query.mjs";
 import { getUsageRowList } from "./claude_log_usage.mjs";
 
 const COLUMN_LIST = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "microdollar", "call_count"];

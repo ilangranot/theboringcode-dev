@@ -50,14 +50,14 @@ async function getDiffsResponse(request, workerEnvironment) {
 }
 
 async function postRepositoryResponse(request, workerEnvironment) {
-  const { fullNameString = "", imageString = "", setupCommandString = "", testCommandString = "", policyUrl = "", isAiWelcome } = await getBodyDict(request);
+  const { fullNameString = "", imageString = "", setupCommandString = "", testCommandString = "", policyUrlString = "", isAiWelcome } = await getBodyDict(request);
   if (!FULL_NAME_REGEX.test(fullNameString)) return getErrorResponse("Repo: owner/name, as on GitHub.");
   if (!IMAGE_REGEX.test(imageString)) return getErrorResponse("Docker image: e.g. node:24 or python:3.14.");
   if (!setupCommandString.trim() || !testCommandString.trim()) return getErrorResponse("Give the commands that install and test the repo.");
-  if (isAiWelcome !== true || !POLICY_URL_REGEX.test(policyUrl)) return getErrorResponse("Read the repo's contributing guide, link it, and confirm it accepts AI-assisted contributions.");
+  if (isAiWelcome !== true || !POLICY_URL_REGEX.test(policyUrlString)) return getErrorResponse("Read the repo's contributing guide, link it, and confirm it accepts AI-assisted contributions.");
   await workerEnvironment.DB.prepare("INSERT INTO contribution_repository (full_name, image, setup_command, test_command, policy_url, created_at) VALUES (?, ?, ?, ?, ?, ?) "
     + "ON CONFLICT (full_name) DO UPDATE SET image = excluded.image, setup_command = excluded.setup_command, test_command = excluded.test_command, policy_url = excluded.policy_url")
-    .bind(fullNameString, imageString, setupCommandString.trim(), testCommandString.trim(), policyUrl, new Date().toISOString()).run();
+    .bind(fullNameString, imageString, setupCommandString.trim(), testCommandString.trim(), policyUrlString, new Date().toISOString()).run();
   return new Response(null, { status: 204 });
 }
 

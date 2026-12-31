@@ -1,8 +1,10 @@
 // The Docker container a session runs in. The other project's code, its tests and the agent all run here; the machine outside only starts it and reads from it.
-import { getCommandOutputString } from "./shell_command.mjs";
+import { getCommandOutputString } from "../shared/shell_command.mjs";
 
 const REPOSITORY_PATH_STRING = "/repo";
-const MEMORY_STRING = "6g";
+const HOME_PATH_STRING = "/tmp/home";
+// Another project's code runs here, so it gets no root, no capabilities and a share of the machine.
+const LIMIT_ARGUMENT_LIST = ["--user", `${process.getuid()}:${process.getgid()}`, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "6g", "--pids-limit", "2048"];
 
 /** One container over one checked-out repo. */
 export class Container {
@@ -25,11 +27,12 @@ export class Container {
    * Starts it, with Claude Code inside.
    *
    * @returns {Promise<void>}
+   * @throws {Error} if Docker can't start it
    */
   async start() {
-    await getCommandOutputString("docker", ["run", "--detach", "--name", this.#nameString, "--memory", MEMORY_STRING, "--security-opt", "no-new-privileges", "--volume", `${this.#workDirectoryString}:${REPOSITORY_PATH_STRING}`,
+    await getCommandOutputString("docker", ["run", "--detach", "--name", this.#nameString, ...LIMIT_ARGUMENT_LIST, "--env", `HOME=${HOME_PATH_STRING}`, "--volume", `${this.#workDirectoryString}:${REPOSITORY_PATH_STRING}`,
       "--volume", `${process.env.CLAUDE_PATH}:/usr/local/bin/claude:ro`, "--workdir", REPOSITORY_PATH_STRING, "--entrypoint", "sleep", this.#imageString, "infinity"]);
-    await this.getOutputString(`git config --global --add safe.directory ${REPOSITORY_PATH_STRING}`);
+    await this.getOutputString(`mkdir -p ${HOME_PATH_STRING} && git config --global --add safe.directory ${REPOSITORY_PATH_STRING}`);
   }
 
   /**
@@ -67,6 +70,7 @@ export class Container {
    * @param {string} pathString the file's path in the container
    * @param {string} contentString its content
    * @returns {Promise<void>}
+   * @throws {Error} if the file can't be written
    */
   async writeFile(pathString, contentString) {
     await this.getOutputString(`cat > '${pathString}'`, { inputString: contentString });

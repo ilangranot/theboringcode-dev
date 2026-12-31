@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentStream } from "./agent_stream.mjs";
 import { Container } from "./container.mjs";
-import { getCommandOutputString } from "./shell_command.mjs";
+import { getCommandOutputString } from "../shared/shell_command.mjs";
 
 const MINUTE_MILLISECOND_INTEGER = 60000;
 const SETUP_MINUTE_INTEGER = 15;
 const TEST_MINUTE_INTEGER = 20;
+const MCP_CONFIG_PATH_STRING = "/tmp/mcp.json";
 const TBC_INSTRUCTION_STRING = "You are connected to the tbc MCP server. Follow its instructions.";
 
 /** Runs one claimed session in its own container. */
@@ -78,28 +79,32 @@ export class AgentSession {
   }
 
   async #getAgentReportDict() {
-    const { settingDict, tbcMcpUrl } = this.#sessionDict;
+    const { settingDict, tbcMcpUrlString } = this.#sessionDict;
     this.#sessionReporter.setActivity("Reading the issue");
     const agentStream = new AgentStream((activityString) => this.#sessionReporter.setActivity(activityString));
-    await this.#container.getOutputString(await this.#getAgentCommandString(tbcMcpUrl), { environmentDict: this.#getAgentEnvironmentDict(), inputString: await this.#getPromptString(), onLine: (lineString) => agentStream.addLine(lineString),
+    await this.#setMcpConfig(tbcMcpUrlString);
+    await this.#container.getOutputString(this.#getAgentCommandString(tbcMcpUrlString), { environmentDict: this.#getAgentEnvironmentDict(), inputString: await this.#getPromptString(), onLine: (lineString) => agentStream.addLine(lineString),
       timeoutMillisecondInteger: settingDict.maxSessionMinuteInteger * MINUTE_MILLISECOND_INTEGER });
     return agentStream.getReportDict();
   }
 
-  async #getAgentCommandString(tbcMcpUrl) {
+  async #setMcpConfig(tbcMcpUrlString) {
+    const mcpServerDict = tbcMcpUrlString ? { tbc: { type: "http", url: tbcMcpUrlString } } : {};
+    await this.#container.writeFile(MCP_CONFIG_PATH_STRING, JSON.stringify({ mcpServers: mcpServerDict }));
+  }
+
+  #getAgentCommandString(tbcMcpUrlString) {
     const { settingDict } = this.#sessionDict;
-    const mcpServerDict = tbcMcpUrl ? { tbc: { type: "http", url: tbcMcpUrl } } : {};
-    await this.#container.writeFile("/tmp/mcp.json", JSON.stringify({ mcpServers: mcpServerDict }));
     // Neither session may look the fix up. The container is the sandbox, so nothing in it asks for permission.
-    return ["claude -p --output-format stream-json --verbose --no-session-persistence --dangerously-skip-permissions --strict-mcp-config --mcp-config /tmp/mcp.json --disallowedTools WebFetch WebSearch",
+    return [`claude -p --output-format stream-json --verbose --no-session-persistence --dangerously-skip-permissions --strict-mcp-config --mcp-config ${MCP_CONFIG_PATH_STRING} --disallowedTools WebFetch WebSearch`,
       `--model global.anthropic.${settingDict.agentModelString} --effort ${settingDict.agentEffortString} --max-budget-usd ${settingDict.maxSessionDollarNumber}`,
-      tbcMcpUrl ? `--append-system-prompt '${TBC_INSTRUCTION_STRING}'` : ""].join(" ");
+      tbcMcpUrlString ? `--append-system-prompt '${TBC_INSTRUCTION_STRING}'` : ""].join(" ");
   }
 
   #getAgentEnvironmentDict() {
-    const { gatewayUrl, modelTokenString, settingDict } = this.#sessionDict;
+    const { gatewayUrlString, modelTokenString, settingDict } = this.#sessionDict;
     const agentModelString = `global.anthropic.${settingDict.agentModelString}`;
-    return { CLAUDE_CODE_USE_BEDROCK: "1", AWS_REGION: "us-east-1", ANTHROPIC_BEDROCK_BASE_URL: gatewayUrl, AWS_BEARER_TOKEN_BEDROCK: modelTokenString, ANTHROPIC_DEFAULT_SONNET_MODEL: agentModelString, ANTHROPIC_DEFAULT_OPUS_MODEL: agentModelString,
+    return { CLAUDE_CODE_USE_BEDROCK: "1", AWS_REGION: "us-east-1", ANTHROPIC_BEDROCK_BASE_URL: gatewayUrlString, AWS_BEARER_TOKEN_BEDROCK: modelTokenString, ANTHROPIC_DEFAULT_SONNET_MODEL: agentModelString, ANTHROPIC_DEFAULT_OPUS_MODEL: agentModelString,
       ANTHROPIC_DEFAULT_HAIKU_MODEL: `global.anthropic.${settingDict.helperModelString}`, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", IS_SANDBOX: "1" };
   }
 

@@ -13,7 +13,7 @@ const FIELD_LIST = [
   { name: "imageString", label: "Docker image, Debian-based", placeholder: "node:24 or python:3.14" },
   { name: "setupCommandString", label: "Install command", placeholder: "npm ci" },
   { name: "testCommandString", label: "Test command", placeholder: "npm test" },
-  { name: "policyUrl", label: "Link to its contributing guide", placeholder: "https://github.com/owner/name/blob/main/CONTRIBUTING.md" },
+  { name: "policyUrlString", label: "Link to its contributing guide", placeholder: "https://github.com/owner/name/blob/main/CONTRIBUTING.md" },
 ]
 
 /**

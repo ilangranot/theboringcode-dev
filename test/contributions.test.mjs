@@ -11,7 +11,7 @@ const { getContributionSettingDict } = await import("../src/contributions/contri
 
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const AGENT_CALL_PATH_STRING = "/api/runner/bedrock/model/global.anthropic.claude-sonnet-5-6/invoke-with-response-stream";
-const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", setupCommandString: "npm ci", testCommandString: "npm test", policyUrl: "https://github.com/acme/shop/blob/main/CONTRIBUTING.md", isAiWelcome: true };
+const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", setupCommandString: "npm ci", testCommandString: "npm test", policyUrlString: "https://github.com/acme/shop/blob/main/CONTRIBUTING.md", isAiWelcome: true };
 const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
 const testWorkerEnvironment = { DB: testDatabaseBinding, OWNER_USER_ID: "1", SITE_ORIGIN: SITE_ORIGIN_STRING, MCP_ORIGIN: "https://mcp.theboringcode.dev", BEDROCK_API_KEY: "real-key", STATS_API_TOKEN: "grafana-token",
   ASSETS: { fetch: async (request) => new Response(new URL(request.url).pathname) } };
@@ -37,7 +37,7 @@ test("only admins open the panel and its API", async () => {
 });
 
 test("a repo needs its AI policy checked, and commands and an image that make sense", async () => {
-  for (const wrongDict of [{ isAiWelcome: false }, { policyUrl: "" }, { fullNameString: "acme" }, { imageString: "node:24 --privileged" }, { testCommandString: " " }]) {
+  for (const wrongDict of [{ isAiWelcome: false }, { policyUrlString: "" }, { fullNameString: "acme" }, { imageString: "node:24 --privileged" }, { testCommandString: " " }]) {
     assert.equal((await getPanelResponse("POST", "/repository", { ...REPOSITORY_DICT, ...wrongDict })).status, 400, JSON.stringify(wrongDict));
   }
   assert.equal((await getPanelResponse("POST", "/repository", REPOSITORY_DICT)).status, 204);
@@ -57,8 +57,8 @@ test("an issue runs with and without TBC, its model calls are counted, and a bli
   const contributionIdInteger = await getStartedIdInteger(2);
   const withTbcDict = await getClaimedSessionDict();
   const withoutTbcDict = await getClaimedSessionDict();
-  assert.equal(withTbcDict.tbcMcpUrl, "https://mcp.theboringcode.dev/mcp?notrack");
-  assert.equal(withoutTbcDict.tbcMcpUrl, null);
+  assert.equal(withTbcDict.tbcMcpUrlString, "https://mcp.theboringcode.dev/mcp?notrack");
+  assert.equal(withoutTbcDict.tbcMcpUrlString, null);
 
   assert.equal((await getAgentCallResponse(withTbcDict.modelTokenString)).status, 200);
   assert.equal(bedrockRequestDictList.at(-1).authorizationString, "Bearer real-key");
