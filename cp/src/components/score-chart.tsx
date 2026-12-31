@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ARM_LABEL_DICT, type Contribution } from "@/lib/panel-types"
 
-const SHOWN_INTEGER = 20
+const MAX_SHOWN_CONTRIBUTION_INTEGER = 20
 const CHART_CONFIG = { with_tbc: { label: ARM_LABEL_DICT.with_tbc, color: "var(--with-tbc)" }, without_tbc: { label: ARM_LABEL_DICT.without_tbc, color: "var(--without-tbc)" } } satisfies ChartConfig
 
 /**
@@ -13,7 +13,7 @@ const CHART_CONFIG = { with_tbc: { label: ARM_LABEL_DICT.with_tbc, color: "var(-
  * @param props.contributionList the contributions, newest first
  */
 export function ScoreChart({ contributionList }: { contributionList: Contribution[] }) {
-  const scoreList = contributionList.filter((contribution) => contribution.judge_score_with_tbc !== null).slice(0, SHOWN_INTEGER).reverse()
+  const scoreList = contributionList.filter((contribution) => contribution.judge_score_with_tbc !== null).slice(0, MAX_SHOWN_CONTRIBUTION_INTEGER).reverse()
     .map((contribution) => ({ issue: `#${contribution.issue_number}`, with_tbc: contribution.judge_score_with_tbc, without_tbc: contribution.judge_score_without_tbc }))
   return (
     <Card>
