@@ -1,0 +1,1028 @@
+{
+  "title": "Tokens by stream",
+  "uid": "tbc-tokens-by-stream",
+  "schemaVersion": 39,
+  "tags": [
+    "theboringcode"
+  ],
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1h",
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Control panel",
+      "type": "link",
+      "url": "https://theboringcode.dev/cp",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Tokens by stream",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 2,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "TBC development",
+      "description": "All tokens of Claude Code's sessions that improve TBC, on Ilan's Mac. Cache reads included.",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "TBC development",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "AutoConference papers",
+      "description": "All tokens of the Claude Code sessions that write the AutoConference papers. Cache reads included.",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "AutoConference papers",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "Contributions with TBC",
+      "description": "All tokens of the agents and the judge behind /cp, on Amazon Bedrock. Cache reads included.",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "Contributions with TBC",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "Output tokens a day, by stream",
+      "description": "What the models wrote. The best measure of work done.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(output_tokens)), \"autoconference\": $sum($r[stream=\"autoconference\"].(output_tokens)), \"contributions\": $sum($r[stream=\"contributions\"].(output_tokens))}) })[])",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "Day",
+              "type": "timestamp"
+            },
+            {
+              "selector": "tbc_dev",
+              "text": "TBC development",
+              "type": "number"
+            },
+            {
+              "selector": "autoconference",
+              "text": "AutoConference papers",
+              "type": "number"
+            },
+            {
+              "selector": "contributions",
+              "text": "Contributions with TBC",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "barAlignment": 1,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TBC development"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AutoConference papers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Contributions with TBC"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "All tokens a day, by stream",
+      "description": "Input, output, cache writes and cache reads. Nearly all of it is cache reads, which cost about a twentieth of new input or less.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"autoconference\": $sum($r[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"contributions\": $sum($r[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}) })[])",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "Day",
+              "type": "timestamp"
+            },
+            {
+              "selector": "tbc_dev",
+              "text": "TBC development",
+              "type": "number"
+            },
+            {
+              "selector": "autoconference",
+              "text": "AutoConference papers",
+              "type": "number"
+            },
+            {
+              "selector": "contributions",
+              "text": "Contributions with TBC",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "barAlignment": 1,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TBC development"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AutoConference papers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Contributions with TBC"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Dollars by stream",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "TBC development, at API prices",
+      "description": "What these tokens would cost on the API. Not a bill: the Claude subscription covers them.",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"tbc_dev\"].dollars)}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "TBC development, at API prices",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 9,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "AutoConference papers, at API prices",
+      "description": "What these tokens would cost on the API. Not a bill: the Claude subscription covers them.",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 15,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"autoconference\"].dollars)}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "AutoConference papers, at API prices",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 10,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "Contributions with TBC, billed on AWS",
+      "description": "What Amazon Bedrock charges for these tokens, before credits.",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 15,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"contributions\"].dollars)}])",
+          "columns": [
+            {
+              "selector": "value",
+              "text": "Contributions with TBC, billed on AWS",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 11,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "Dollars a day, by stream",
+      "description": "API prices for every stream. Only the contributions are billed by the token.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(dollars)), \"autoconference\": $sum($r[stream=\"autoconference\"].(dollars)), \"contributions\": $sum($r[stream=\"contributions\"].(dollars))}) })[])",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "Day",
+              "type": "timestamp"
+            },
+            {
+              "selector": "tbc_dev",
+              "text": "TBC development",
+              "type": "number"
+            },
+            {
+              "selector": "autoconference",
+              "text": "AutoConference papers",
+              "type": "number"
+            },
+            {
+              "selector": "contributions",
+              "text": "Contributions with TBC",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "barAlignment": 1,
+            "barWidthFactor": 0.7,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TBC development"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AutoConference papers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Contributions with TBC"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "By model",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 13,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "ag7wbiqih9yioe"
+      },
+      "title": "Tokens by stream and model",
+      "description": "One row per stream and model in the time range.",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "ag7wbiqih9yioe"
+          },
+          "type": "json",
+          "source": "url",
+          "url": "https://theboringcode.dev/api/stats/token-usage?days=365",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "parser": "backend",
+          "format": "table",
+          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.(stream & \" \" & model)), function($k) { ($r := $rows[(stream & \" \" & model) = $k]; {\"stream\": $r[0].stream, \"model\": $r[0].model, \"call_count\": $sum($r.call_count), \"input_tokens\": $sum($r.input_tokens), \"output_tokens\": $sum($r.output_tokens), \"cache_read_tokens\": $sum($r.cache_read_tokens), \"cache_write_tokens\": $sum($r.cache_write_tokens), \"dollars\": $sum($r.dollars)}) })[])",
+          "columns": [
+            {
+              "selector": "stream",
+              "text": "Stream",
+              "type": "string"
+            },
+            {
+              "selector": "model",
+              "text": "Model",
+              "type": "string"
+            },
+            {
+              "selector": "call_count",
+              "text": "Calls",
+              "type": "number"
+            },
+            {
+              "selector": "input_tokens",
+              "text": "Input",
+              "type": "number"
+            },
+            {
+              "selector": "output_tokens",
+              "text": "Output",
+              "type": "number"
+            },
+            {
+              "selector": "cache_read_tokens",
+              "text": "Cache reads",
+              "type": "number"
+            },
+            {
+              "selector": "cache_write_tokens",
+              "text": "Cache writes",
+              "type": "number"
+            },
+            {
+              "selector": "dollars",
+              "text": "Dollars, at API prices",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stream"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "tbc_dev": {
+                        "text": "TBC development",
+                        "color": "blue",
+                        "index": 0
+                      },
+                      "autoconference": {
+                        "text": "AutoConference papers",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "contributions": {
+                        "text": "Contributions with TBC",
+                        "color": "green",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dollars, at API prices"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Stream": 0,
+              "Model": 1,
+              "Calls": 2,
+              "Input": 3,
+              "Output": 4,
+              "Cache reads": 5,
+              "Cache writes": 6,
+              "Dollars, at API prices": 7
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Dollars, at API prices",
+            "desc": true
+          }
+        ]
+      }
+    }
+  ]
+}
