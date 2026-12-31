@@ -5,7 +5,7 @@ const CONTRIBUTION_ROW = { full_name: "maker/project", issue_number: 7, issue_ti
 const CREATED_URL_STRING = "https://github.com/maker/project/pull/9";
 let approvedRowList = [];
 let openedUrlString = "";
-let failingRepositoryString = "";
+let failingRepositoryFullNameString = "";
 let commandStringList = [];
 let statementStringList = [];
 
@@ -17,7 +17,7 @@ mock.module("../scripts/shared/d1_query.mjs", { namedExports: {
 mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandOutputString: async (programString, argumentList) => {
   const commandString = [programString, ...argumentList].join(" ");
   commandStringList.push(commandString);
-  if (failingRepositoryString && commandString.startsWith(`gh repo fork ${failingRepositoryString}`)) throw new Error("no such repo");
+  if (failingRepositoryFullNameString && commandString.startsWith(`gh repo fork ${failingRepositoryFullNameString}`)) throw new Error("no such repo");
   if (commandString.startsWith("gh api user")) return JSON.stringify({ id: 5, login: "owner" });
   if (commandString.startsWith("gh pr list")) return openedUrlString;
   return commandString.startsWith("gh pr create") ? `${CREATED_URL_STRING}\n` : "";
@@ -37,20 +37,20 @@ test("an approved contribution becomes a pull request, and its address is saved"
 });
 
 test("one that an earlier run opened is not opened again, only saved", async () => {
-  await runSender([{ id: 1, ...CONTRIBUTION_ROW }], { openedString: "https://github.com/maker/project/pull/8" });
+  await runSender([{ id: 1, ...CONTRIBUTION_ROW }], { openedPullRequestUrlString: "https://github.com/maker/project/pull/8" });
   assert.equal(getCreateCommandList().length, 0);
   assert.match(statementStringList[0], /pull\/8/);
 });
 
 test("one that fails stays approved and doesn't stop the next", async () => {
-  await runSender([{ id: 1, ...CONTRIBUTION_ROW, full_name: "gone/project" }, { id: 2, ...CONTRIBUTION_ROW }], { failingString: "gone/project" });
+  await runSender([{ id: 1, ...CONTRIBUTION_ROW, full_name: "gone/project" }, { id: 2, ...CONTRIBUTION_ROW }], { failingFullNameString: "gone/project" });
   assert.equal(process.exitCode, 1);
   process.exitCode = 0;
   assert.deepEqual(statementStringList.map((statementString) => statementString.at(-1)), ["2"]);
 });
 
-async function runSender(rowList, { openedString = "", failingString = "" } = {}) {
-  [approvedRowList, openedUrlString, failingRepositoryString, commandStringList, statementStringList] = [rowList, openedString, failingString, [], []];
+async function runSender(rowList, { openedPullRequestUrlString = "", failingFullNameString = "" } = {}) {
+  [approvedRowList, openedUrlString, failingRepositoryFullNameString, commandStringList, statementStringList] = [rowList, openedPullRequestUrlString, failingFullNameString, [], []];
   await import(`../scripts/contributions/send_approved.mjs?run=${Math.random()}`);
 }
 
