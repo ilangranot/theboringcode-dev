@@ -69,7 +69,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
           "columns": [
             {
               "selector": "value",
@@ -136,7 +136,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
           "columns": [
             {
               "selector": "value",
@@ -203,7 +203,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}])",
           "columns": [
             {
               "selector": "value",
@@ -270,7 +270,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(output_tokens)), \"autoconference\": $sum($r[stream=\"autoconference\"].(output_tokens)), \"contributions\": $sum($r[stream=\"contributions\"].(output_tokens))}) })[])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rangeRowList.day), function($dayString) { ($dayRowList := $rangeRowList[day=$dayString]; {\"day\": $dayString, \"tbc_dev\": $sum($dayRowList[stream=\"tbc_dev\"].(output_tokens)), \"autoconference\": $sum($dayRowList[stream=\"autoconference\"].(output_tokens)), \"contributions\": $sum($dayRowList[stream=\"contributions\"].(output_tokens))}) })[])",
           "columns": [
             {
               "selector": "day",
@@ -404,7 +404,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"autoconference\": $sum($r[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"contributions\": $sum($r[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}) })[])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rangeRowList.day), function($dayString) { ($dayRowList := $rangeRowList[day=$dayString]; {\"day\": $dayString, \"tbc_dev\": $sum($dayRowList[stream=\"tbc_dev\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"autoconference\": $sum($dayRowList[stream=\"autoconference\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)), \"contributions\": $sum($dayRowList[stream=\"contributions\"].(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens))}) })[])",
           "columns": [
             {
               "selector": "day",
@@ -551,7 +551,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"tbc_dev\"].dollars)}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"tbc_dev\"].dollars)}])",
           "columns": [
             {
               "selector": "value",
@@ -618,7 +618,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"autoconference\"].dollars)}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"autoconference\"].dollars)}])",
           "columns": [
             {
               "selector": "value",
@@ -685,7 +685,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rows[stream=\"contributions\"].dollars)}])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; [{\"value\": $sum($rangeRowList[stream=\"contributions\"].dollars)}])",
           "columns": [
             {
               "selector": "value",
@@ -752,7 +752,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.day), function($d) { ($r := $rows[day=$d]; {\"day\": $d, \"tbc_dev\": $sum($r[stream=\"tbc_dev\"].(dollars)), \"autoconference\": $sum($r[stream=\"autoconference\"].(dollars)), \"contributions\": $sum($r[stream=\"contributions\"].(dollars))}) })[])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rangeRowList.day), function($dayString) { ($dayRowList := $rangeRowList[day=$dayString]; {\"day\": $dayString, \"tbc_dev\": $sum($dayRowList[stream=\"tbc_dev\"].(dollars)), \"autoconference\": $sum($dayRowList[stream=\"autoconference\"].(dollars)), \"contributions\": $sum($dayRowList[stream=\"contributions\"].(dollars))}) })[])",
           "columns": [
             {
               "selector": "day",
@@ -899,7 +899,7 @@
           },
           "parser": "backend",
           "format": "table",
-          "root_selector": "($rows := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rows.(stream & \" \" & model)), function($k) { ($r := $rows[(stream & \" \" & model) = $k]; {\"stream\": $r[0].stream, \"model\": $r[0].model, \"call_count\": $sum($r.call_count), \"input_tokens\": $sum($r.input_tokens), \"output_tokens\": $sum($r.output_tokens), \"cache_read_tokens\": $sum($r.cache_read_tokens), \"cache_write_tokens\": $sum($r.cache_write_tokens), \"dollars\": $sum($r.dollars)}) })[])",
+          "root_selector": "($rangeRowList := rows[day >= \"${__from:date:YYYY-MM-DD}\" and day <= \"${__to:date:YYYY-MM-DD}\"]; $map($distinct($rangeRowList.(stream & \" \" & model)), function($streamModelKeyString) { ($streamModelRowList := $rangeRowList[(stream & \" \" & model) = $streamModelKeyString]; {\"stream\": $streamModelRowList[0].stream, \"model\": $streamModelRowList[0].model, \"call_count\": $sum($streamModelRowList.call_count), \"input_tokens\": $sum($streamModelRowList.input_tokens), \"output_tokens\": $sum($streamModelRowList.output_tokens), \"cache_read_tokens\": $sum($streamModelRowList.cache_read_tokens), \"cache_write_tokens\": $sum($streamModelRowList.cache_write_tokens), \"dollars\": $sum($streamModelRowList.dollars)}) })[])",
           "columns": [
             {
               "selector": "stream",
