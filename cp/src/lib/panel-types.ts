@@ -71,7 +71,7 @@ export type Overview = {
   contributionList: Contribution[]
 }
 
-export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[]; pull_request?: object }
+export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[] }
 
 /** Runs a change, says how it went, and reloads the overview. */
 export type ChangeRunner = (doneString: string, runChange: () => Promise<void>) => Promise<void>

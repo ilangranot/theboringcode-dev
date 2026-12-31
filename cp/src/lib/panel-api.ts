@@ -35,16 +35,16 @@ export async function sendChange(methodString: "POST" | "PUT", pathString: strin
 }
 
 /**
- * Lists a repo's 100 newest open issues without an assignee.
+ * Lists a repo's 100 newest open issues that nobody works on: no assignee and no linked pull request.
  *
  * @param fullNameString the repo, "owner/name"
- * @returns the issues, pull requests left out
- * @throws {Error} if GitHub refuses, e.g. after 60 calls in an hour
+ * @returns the issues
+ * @throws {Error} if GitHub refuses, e.g. after 10 calls in a minute
  */
 export async function getIssueList(fullNameString: string): Promise<Issue[]> {
-  const issueResponse = await fetch(`https://api.github.com/repos/${fullNameString}/issues?state=open&assignee=none&per_page=100`)
+  const issueResponse = await fetch(`https://api.github.com/search/issues?per_page=100&sort=created&q=${encodeURIComponent(`repo:${fullNameString} is:issue is:open no:assignee -linked:pr`)}`)
   if (!issueResponse.ok) throw new Error(`GitHub answered ${issueResponse.status} for ${fullNameString}.`)
-  return ((await issueResponse.json()) as Issue[]).filter((issue) => !issue.pull_request)
+  return (await issueResponse.json()).items
 }
 
 /**

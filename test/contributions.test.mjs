@@ -1,6 +1,7 @@
 // The open source contributions from /cp to a decision: who may do what, the limits of contributions.json, and the way to Claude, with stand-ins for GitHub's signature and Amazon Bedrock.
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { crc32 } from "node:zlib";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
 mock.module("theboringcode-mcp/src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
@@ -12,6 +13,8 @@ const { getContributionSettingDict } = await import("../src/contributions/contri
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const AGENT_CALL_PATH_STRING = "/api/runner/bedrock/model/global.anthropic.claude-sonnet-5-6/invoke-with-response-stream";
 const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", setupCommandString: "npm ci", testCommandString: "npm test", policyUrlString: "https://github.com/acme/shop/blob/main/CONTRIBUTING.md", isAiWelcome: true };
+const AGENT_ANSWER_DICT = { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 200 },
+  content: [{ type: "thinking", thinking: "Hm.", signature: "c2ln" }, { type: "text", text: "I’ll fix it ✓" }, { type: "tool_use", id: "tool_1", name: "Edit", input: { file_path: "cart.js" } }] };
 const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
 const testWorkerEnvironment = { DB: testDatabaseBinding, OWNER_USER_ID: "1", SITE_ORIGIN: SITE_ORIGIN_STRING, MCP_ORIGIN: "https://mcp.theboringcode.dev", BEDROCK_API_KEY: "real-key", STATS_API_TOKEN: "grafana-token",
   ASSETS: { fetch: async (request) => new Response(new URL(request.url).pathname) } };
@@ -76,6 +79,18 @@ test("an issue runs with and without TBC, its model calls are counted, and a bli
   assert.doesNotMatch(contributionRow.judge_reason, /ALPHA|BETA/);
   assert.doesNotMatch(bedrockRequestDictList.at(-1).bodyString, /TBC|theboringcode/i);
   assert.ok(contributionRow.judge_microdollar > 0);
+});
+
+test("the agent gets a stream though our AWS user may only make plain calls", async () => {
+  await getStartedIdInteger(6);
+  const { modelTokenString } = await getClaimedSessionDict();
+  const streamResponse = await getAgentCallResponse(modelTokenString);
+  assert.ok(bedrockRequestDictList.at(-1).urlString.endsWith("/invoke"));
+  const eventDictList = getStreamedEventDictList(Buffer.from(await streamResponse.arrayBuffer()));
+  assert.deepEqual([eventDictList[0].type, eventDictList.at(-2).delta.stop_reason, eventDictList.at(-1).type], ["message_start", "tool_use", "message_stop"]);
+  assert.deepEqual(eventDictList.filter(({ type }) => type === "content_block_delta").map(({ delta }) => delta.thinking ?? delta.signature ?? delta.text ?? JSON.parse(delta.partial_json)), ["Hm.", "c2ln", "I’ll fix it ✓", { file_path: "cart.js" }]);
+  assert.deepEqual(await (await getAgentCallResponse(modelTokenString, AGENT_CALL_PATH_STRING.replace("-with-response-stream", ""))).json(), AGENT_ANSWER_DICT);
+  testDatabase.exec("UPDATE contribution_session SET status = 'stopped' WHERE status IN ('queued', 'running'); UPDATE contribution SET status = 'stopped' WHERE issue_number = 6");
 });
 
 test("only the owner decides, once, and a repo gets no more open pull requests than allowed", async () => {
@@ -202,11 +217,21 @@ async function getStandInResponse(requestUrl, requestDict) {
   if (urlString.endsWith("/.well-known/jwks")) return Response.json({ keys: [publicKeyDict] });
   if (!urlString.startsWith("https://bedrock-runtime.")) return new Response("no such stand-in", { status: 500 });
   bedrockRequestDictList.push({ urlString, authorizationString: requestDict.headers.Authorization, bodyString: await new Response(requestDict.body).text() });
-  if (urlString.endsWith("/invoke-with-response-stream")) return new Response(getEventStreamString());
+  if (urlString.includes("claude-sonnet-5-6")) return Response.json(AGENT_ANSWER_DICT);
   return verdictDict ? Response.json({ model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(verdictDict) }], usage: { input_tokens: 500, output_tokens: 50 } }) : new Response("busy", { status: 503 });
 }
 
-function getEventStreamString() {
-  return [{ type: "message_start", message: { usage: { input_tokens: 1000, output_tokens: 1 } } }, { type: "content_block_delta", delta: { text: "hi" } }, { type: "message_delta", usage: { output_tokens: 200 } }]
-    .map((eventDict) => `\u0000\u0001:event-type\u0007chunk{"bytes":"${btoa(JSON.stringify(eventDict))}","p":"abc"}`).join("");
+// Reads AWS's event stream the way its SDK does: lengths first, both checksums checked, Claude's event in base64 inside.
+function getStreamedEventDictList(streamBuffer) {
+  const eventDictList = [];
+  for (let offsetInteger = 0; offsetInteger < streamBuffer.length;) {
+    const lengthInteger = streamBuffer.readUInt32BE(offsetInteger);
+    const eventBuffer = streamBuffer.subarray(offsetInteger, offsetInteger + lengthInteger);
+    assert.equal(eventBuffer.readUInt32BE(8), crc32(eventBuffer.subarray(0, 8)));
+    assert.equal(eventBuffer.readUInt32BE(lengthInteger - 4), crc32(eventBuffer.subarray(0, lengthInteger - 4)));
+    const contentString = eventBuffer.subarray(12 + eventBuffer.readUInt32BE(4), lengthInteger - 4).toString();
+    eventDictList.push(JSON.parse(Buffer.from(JSON.parse(contentString).bytes, "base64").toString()));
+    offsetInteger += lengthInteger;
+  }
+  return eventDictList;
 }

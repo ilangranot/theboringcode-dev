@@ -31,6 +31,15 @@ export class AgentStream {
   }
 
   /**
+   * Tells whether the agent gave its result.
+   *
+   * @returns {boolean} true once it did, also when the result is an error
+   */
+  get isEnded() {
+    return this.#resultDict !== null;
+  }
+
+  /**
    * Gets how the agent ended.
    *
    * @returns {{summaryString: string, tbcCallInteger: number}} its last words and its number of calls to TBC

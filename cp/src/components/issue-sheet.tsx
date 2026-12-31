@@ -30,7 +30,7 @@ export function IssueSheet({ repositoryRow, contributionList, onClose, onChange 
   return (
     <Sheet open={Boolean(repositoryRow)} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="pr-12"><SheetTitle>Pick an issue of {fullNameString}</SheetTitle><SheetDescription>Open and unassigned, newest first. Starting one runs two sessions: with TBC and without.</SheetDescription></SheetHeader>
+        <SheetHeader className="pr-12"><SheetTitle>Pick an issue of {fullNameString}</SheetTitle><SheetDescription>Open, nobody assigned, no pull request yet, newest first. Starting one runs two sessions: with TBC and without.</SheetDescription></SheetHeader>
         <div className="px-4"><Input aria-label="Search titles and labels" placeholder="Search titles and labels, e.g. good first issue" value={searchString} onChange={(changeEvent) => setSearchString(changeEvent.target.value)} /></div>
         <div className="flex-1 overflow-y-auto px-4 pb-4">
           {errorString && <p role="alert" className="text-destructive">{errorString}</p>}
