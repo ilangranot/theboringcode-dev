@@ -1,13 +1,14 @@
 // What an account used of our agent, and what it cost.
 import { CONTEXT_WINDOW_TOKEN_INTEGER } from "theboringcode-mcp/src/agent/torah_agent.js";
-import { getCostMicrodollarInteger, getTrialLeftMicrodollarInteger } from "theboringcode-mcp/src/trial/free_trial.js";
+import { getCostMicrodollarInteger } from "theboringcode-mcp/src/agent/model_settings.js";
+import { getTrialLeftMicrodollarInteger } from "theboringcode-mcp/src/trial/free_trial.js";
 import { getProjectCountByUserId } from "theboringcode-mcp/src/agent/tbc_memory.js";
 import { getUsageRowListByUserId } from "theboringcode-mcp/src/session_log/session_log.js";
 
 const USAGE_DAY_INTEGER = 30;
 
 /**
- * Returns what an account used of our agent over the last 30 days, and the most it cost (on an own key, priced at the dearest model a reply may come from; else at the model our key uses).
+ * Returns what an account used of our agent over the last 30 days, and the most it cost (priced at the dearest model a reply may come from; on our key, at OUR_KEY_MODEL while it is set).
  *
  * @param {object} workerEnvironment Worker env with DB, and TRIAL_ANTHROPIC_API_KEY when the trial is on
  * @param {object} userRow the account's users row
