@@ -20,7 +20,8 @@ mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandO
   if (failingRepositoryFullNameString && commandString.startsWith(`gh repo fork ${failingRepositoryFullNameString}`)) throw new Error("no such repo");
   if (commandString.startsWith("gh api user")) return JSON.stringify({ id: 5, login: "owner" });
   if (commandString.startsWith("gh pr list")) return openedUrlString;
-  return commandString.startsWith("gh pr create") ? `${CREATED_URL_STRING}\n` : "";
+  if (commandString.startsWith("gh pr create")) openedUrlString = CREATED_URL_STRING;
+  return "";
 } } });
 
 test("nothing approved: nothing is sent", async () => {

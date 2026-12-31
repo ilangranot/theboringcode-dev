@@ -18,7 +18,9 @@ async function sendContribution(contributionRow) {
   const { id: accountIdInteger, login: loginString } = JSON.parse(await getCommandOutputString("gh", ["api", "user"]));
   const branchString = `theboringcode-issue-${contributionRow.issue_number}`;
   // An earlier run may have opened it and stopped before saving its address.
-  const pullRequestUrlString = await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString) || await openPullRequest(contributionRow, accountIdInteger, loginString, branchString);
+  if (!await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString)) await openPullRequest(contributionRow, accountIdInteger, loginString, branchString);
+  const pullRequestUrlString = await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString);
+  if (!pullRequestUrlString) throw new Error(`GitHub doesn't list the pull request of ${contributionRow.full_name} ${branchString} yet; the next run saves it.`);
   await runStatements(environmentString, [`UPDATE contribution SET status = 'submitted', pull_request_url = ${getSqlString(pullRequestUrlString)} WHERE id = ${contributionRow.id}`]);
   console.log(`sent: ${pullRequestUrlString}`);
 }
@@ -38,7 +40,7 @@ async function openPullRequest({ full_name: fullNameString, issue_number: issueI
     await getCommandOutputString("git", [...gitDirectoryArgumentList, "apply", "--index", "-"], { inputString: diffString });
     await getCommandOutputString("git", [...gitDirectoryArgumentList, "-c", "core.hooksPath=/dev/null", "-c", `user.email=${accountIdInteger}+${loginString}@users.noreply.github.com`, "commit", "-qm", `${issueTitleString} (#${issueInteger})`]);
     await getCommandOutputString("git", [...gitDirectoryArgumentList, "-c", "core.hooksPath=/dev/null", "push", "-q", "--force", `https://github.com/${loginString}/${fullNameString.split("/")[1]}.git`, branchString]);
-    return (await getCommandOutputString("gh", ["pr", "create", "--repo", fullNameString, "--head", `${loginString}:${branchString}`, "--title", issueTitleString, "--body", getPullRequestBodyString(issueInteger, summaryString)])).trim().split("\n").at(-1);
+    await getCommandOutputString("gh", ["pr", "create", "--repo", fullNameString, "--head", `${loginString}:${branchString}`, "--title", issueTitleString, "--body", getPullRequestBodyString(issueInteger, summaryString)]);
   } finally {
     await rm(directoryString, { recursive: true, force: true });
   }
