@@ -31,7 +31,7 @@ mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandO
   if (inputString) sentTextStringList.push(inputString);
   if (failingRepositoryFullNameString && commandString.startsWith(`gh repo fork ${failingRepositoryFullNameString}`)) throw new Error("no such repo");
   if (commandString.startsWith("gh api user")) return JSON.stringify({ id: 5, login: "owner" });
-  if (commandString.startsWith("gh api graphql")) return JSON.stringify({ data: { repository: { issue: { state: "OPEN", assignees: { totalCount: 0 }, closedByPullRequestsReferences: { nodes: [] }, timelineItems: { nodes: pullRequestDictList.map((source) => ({ source })) } } } } });
+  if (commandString.startsWith("gh api graphql")) return JSON.stringify({ data: { repository: { issue: { state: "OPEN", assignees: { totalCount: 0 }, closedByPullRequestsReferences: { nodes: [] }, timelineItems: { nodes: pullRequestDictList.map(({ isCrossRepository = false, ...source }) => ({ isCrossRepository, source })) } } } } });
   if (commandString.startsWith("gh api --paginate")) return JSON.stringify([commandString.includes("/issues/") ? commentDictList : []]);
   if (commandString.startsWith("gh pr view")) return JSON.stringify(viewedPullRequestDict);
   if (commandString.startsWith("gh pr list")) return openedUrlString;
@@ -72,8 +72,8 @@ test("an issue that somebody else has a pull request for is never sent, approved
   }
 });
 
-test("a closed pull request and our own leave it free, and one that nobody approved yet is not sent", async () => {
-  const otherPullRequestDictList = [{ url: OTHER_URL_STRING, state: "CLOSED", author: { login: "somebody" } }, { url: CREATED_URL_STRING, state: "OPEN", author: { login: "owner" } }, {}];
+test("a closed pull request, our own and another repo's leave it free, and one that nobody approved yet is not sent", async () => {
+  const otherPullRequestDictList = [{ url: OTHER_URL_STRING, state: "CLOSED", author: { login: "somebody" } }, { url: CREATED_URL_STRING, state: "OPEN", author: { login: "owner" } }, { url: "https://github.com/other/tool/pull/140", state: "OPEN", author: { login: "somebody" }, isCrossRepository: true }, {}];
   await runSender([{ id: 1, ...CONTRIBUTION_ROW }, { id: 2, ...CONTRIBUTION_ROW, status: "ready" }], { otherPullRequestDictList });
   assert.equal(getCreateCommandList().length, 1);
   assert.equal(statementStringList.length, 1);
