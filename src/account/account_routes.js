@@ -15,6 +15,7 @@ import { deleteReceivedPromptsByUserId, getReceivedPromptString } from "theborin
 import { ADMIN_ROUTE_HANDLER_DICT } from "./admin_routes.js";
 import { GITHUB_ROUTE_HANDLER_DICT } from "./github_routes.js";
 import { JIRA_ROUTE_HANDLER_DICT } from "./jira_routes.js";
+import { getReviewTokenUserIdInteger, REVIEW_TOKEN_ROUTE_HANDLER_DICT } from "./review_token.js";
 import { STATS_ROUTE_HANDLER_DICT } from "../stats/review_session_stats.js";
 import { TOKEN_USAGE_ROUTE_HANDLER_DICT } from "../stats/token_usage.js";
 import { CONTROL_PANEL_ROUTE_HANDLER_DICT } from "../contributions/control_panel_routes.js";
@@ -50,10 +51,12 @@ const SCHEMA_CHANGE_STATEMENT_LIST = [
   "ALTER TABLE github_connection ADD COLUMN refresh_token_ciphertext TEXT",
   "ALTER TABLE github_connection ADD COLUMN expires_at TEXT",
   "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN review_token_hash TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS users_review_token_hash ON users(review_token_hash)",
 ];
 // A new account's id: one more than any account ever had. SQLite would hand a deleted account's id out again, and with it the owner's role and the agents still connected to that id.
 const NEW_USER_ID_STRING = "(SELECT MAX(id) + 1 FROM (SELECT id FROM users UNION ALL SELECT id FROM deleted_user))";
-const OTHER_ROUTE_HANDLER_DICT = { ...ADMIN_ROUTE_HANDLER_DICT, ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT, ...TOKEN_USAGE_ROUTE_HANDLER_DICT, ...CONTROL_PANEL_ROUTE_HANDLER_DICT };
+const OTHER_ROUTE_HANDLER_DICT = { ...ADMIN_ROUTE_HANDLER_DICT, ...GITHUB_ROUTE_HANDLER_DICT, ...JIRA_ROUTE_HANDLER_DICT, ...REVIEW_TOKEN_ROUTE_HANDLER_DICT, ...STATS_ROUTE_HANDLER_DICT, ...DECISION_ROUTE_HANDLER_DICT, ...TOKEN_USAGE_ROUTE_HANDLER_DICT, ...CONTROL_PANEL_ROUTE_HANDLER_DICT };
 const ROUTE_HANDLER_DICT = {
   "POST /api/signup": postSignupResponse,
   "POST /api/login": postLoginResponse,
@@ -77,7 +80,7 @@ let schemaPromise;
  * Answers a request to /api/*.
  *
  * @param {Request} request the HTTP request
- * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID and ASSETS
+ * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET, AUTH_RATE_LIMITER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SITE_ORIGIN, ENVIRONMENT_NAME, GITHUB_APP_SETUP_TOKEN, ATLASSIAN_CLIENT_ID, ATLASSIAN_CLIENT_SECRET, STATS_API_TOKEN, OWNER_USER_ID, SIGN_IN_REQUIRED and ASSETS
  * @param {object} [sessionDict] the session's log entry, which gets a chat's caller, outcome and Anthropic usage
  * @returns {Promise<Response>} JSON: the result, or { errorString } with a 4xx/5xx status; Google sign-in answers with redirects
  */
@@ -122,6 +125,19 @@ export async function getAccountDictByUserId(workerEnvironment, userIdInteger) {
   const apiKeyString = userRow.anthropic_key_ciphertext && workerEnvironment.KEY_ENCRYPTION_SECRET
     ? await getDecryptedKeyString(userRow.anthropic_key_ciphertext, userRow.id, workerEnvironment.KEY_ENCRYPTION_SECRET) : null;
   return { userIdInteger: userRow.id, usernameString: userRow.username, apiKeyString, trialApiKeyString: getTrialApiKeyString(workerEnvironment, userRow) };
+}
+
+/**
+ * Finds the account a review token belongs to.
+ *
+ * @param {object} workerEnvironment Worker env with DB
+ * @param {string} tokenString the token the hook or the GitHub Action sent
+ * @returns {Promise<number|null>} the user's id, or null when no account has this token
+ */
+export async function getUserIdIntegerByReviewToken(workerEnvironment, tokenString) {
+  schemaPromise ??= getSchemaReadyPromise(workerEnvironment);
+  await schemaPromise;
+  return getReviewTokenUserIdInteger(workerEnvironment, tokenString);
 }
 
 async function postSignupResponse(request, workerEnvironment) {

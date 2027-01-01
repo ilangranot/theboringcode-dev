@@ -1,5 +1,5 @@
 // The runner of the open source contributions, in GitHub Actions (.github/workflows/contribute.yml): claims queued sessions from /cp's Worker one after another and runs each in a fresh container.
-// The container holds the other project's code, Claude Code and one short-lived token for Claude; everything that could report a result or claim a session stays outside it.
+// The container holds the other project's code, Claude Code, one short-lived token for Claude and, for a session with TBC, one for TBC's MCP server; everything that could report a result or claim a session stays outside it.
 import { AgentSession } from "./agent_session.mjs";
 import { getClaimedSessionDict, SessionReporter } from "./session_reporter.mjs";
 

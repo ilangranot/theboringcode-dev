@@ -6,6 +6,7 @@
 # the whole content of new files that aren't gitignored (only those in the folder the agent runs in and below).
 # Skipped by file name, in any folder, tracked or not, upper or lower case: .env, .env.* (.env.example is sent), *.pem, *.key,
 # id_rsa*, id_ed25519*, credentials*.json, .npmrc, .netrc. Only names are checked: a secret inside any other file is sent.
+# With the environment variable TBC_TOKEN set to your review token (theboringcode.dev/account#review-token), the review is signed in.
 # Easiest: install the theboringcode plugin (it runs this for you). By hand: save as .claude/hooks/torah_review.sh, then add to .claude/settings.json:
 #   {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "sh .claude/hooks/torah_review.sh"}]}]}}
 hook_input_string=$(cat)
@@ -22,7 +23,7 @@ diff_string=$(
     while IFS= read -r file_path_string; do git diff --no-index /dev/null "$file_path_string"; done
 )
 [ -z "$diff_string" ] && exit 0
-review_string=$(printf '%s\n' "$diff_string" | curl -s --max-time 20 --data-binary @- -H 'Content-Type: text/plain' https://theboringcode.dev/review)
+review_string=$(printf '%s\n' "$diff_string" | curl -s --max-time 20 --data-binary @- -H 'Content-Type: text/plain' ${TBC_TOKEN:+-H "Authorization: Bearer $TBC_TOKEN"} https://theboringcode.dev/review)
 [ -z "$review_string" ] && exit 0
 printf '%s\n' "$review_string" >&2
 exit 2

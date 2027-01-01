@@ -3,7 +3,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { getJiraIssueString } from "../agent/jira_issue.js";
 import { getVisitorKeyString } from "../session_log/visitor_key.js";
-import { getAccountDictByUserId } from "./account_routes.js";
+import { getAccountDictByUserId, getUserIdIntegerByReviewToken } from "./account_routes.js";
 import { getAuthorizationServer } from "./authorization_server.js";
 import { getUserAccessTokenString } from "./github_app.js";
 
@@ -28,6 +28,16 @@ export class AccountService extends WorkerEntrypoint {
    */
   getAccountDict(userIdInteger) {
     return getAccountDictByUserId(this.env, userIdInteger);
+  }
+
+  /**
+   * Finds the account a review token belongs to.
+   *
+   * @param {string} tokenString the token the hook or the GitHub Action sent to /review
+   * @returns {Promise<number|null>} the user's id, or null when no account has this token
+   */
+  getUserIdIntegerByReviewToken(tokenString) {
+    return getUserIdIntegerByReviewToken(this.env, tokenString);
   }
 
   /**

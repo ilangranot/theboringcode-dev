@@ -37,6 +37,8 @@ jobs:
         env:
           SITE_ORIGIN: https://theboringcode.dev
           GITHUB_TOKEN: ${{ github.token }}
+          # Empty until production needs sign-in: then the sessions with TBC sign in with it
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
   next:
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest

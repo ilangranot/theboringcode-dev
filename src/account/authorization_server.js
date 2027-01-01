@@ -1,7 +1,8 @@
-// The OAuth authorization server for MCP clients (MCP authorization 2026-07-28): signs a user in on /authorize and issues tokens for /mcp/account.
-// It knows two resources: /mcp/account on this site, which agents connected first, and /mcp/account on MCP_ORIGIN.
+// The OAuth authorization server for MCP clients (MCP authorization 2026-07-28): signs a user in on /authorize and issues tokens for /mcp and /mcp/account.
+// It knows both addresses on this site, which agents connected first, and on MCP_ORIGIN. A token works only on the address it was issued for.
 import { OAuthAuthorizationServer } from "@cloudflare/workers-oauth-provider";
 
+const CONNECT_MCP_PATH_STRING = "/mcp";
 const ACCOUNT_MCP_PATH_STRING = "/mcp/account";
 const authorizationServerDict = {};
 
@@ -16,13 +17,14 @@ export function getAuthorizationServer(workerEnvironment) {
 }
 
 function getNewAuthorizationServer(workerEnvironment) {
-  const siteResourceString = `${workerEnvironment.SITE_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`;
+  const { SITE_ORIGIN: siteOriginString, MCP_ORIGIN: mcpOriginString } = workerEnvironment;
+  const siteResourceString = `${siteOriginString}${ACCOUNT_MCP_PATH_STRING}`;
   return new OAuthAuthorizationServer({
-    issuer: workerEnvironment.SITE_ORIGIN,
+    issuer: siteOriginString,
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
     scopesSupported: ["mcp"],
-    resources: [siteResourceString, `${workerEnvironment.MCP_ORIGIN}${ACCOUNT_MCP_PATH_STRING}`],
+    resources: [siteResourceString, `${mcpOriginString}${ACCOUNT_MCP_PATH_STRING}`, `${siteOriginString}${CONNECT_MCP_PATH_STRING}`, `${mcpOriginString}${CONNECT_MCP_PATH_STRING}`],
     defaultResource: siteResourceString,
     legacyGrantResource: siteResourceString,
   });

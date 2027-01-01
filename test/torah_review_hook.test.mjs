@@ -54,14 +54,25 @@ test("curl is not called when only secret files changed", (testContext) => {
   assert.equal(existsSync(testRepoDict.sentPathString), false);
 });
 
+test("the review token goes along as one header, and only when TBC_TOKEN is set", (testContext) => {
+  const testRepoDict = getTestRepoDict(testContext);
+  writeFileSync(join(testRepoDict.repoPathString, "normal.js"), "changed\n");
+  const getArgumentList = (tokenString) => {
+    assert.equal(runHook({ ...testRepoDict, environmentDict: { ...testRepoDict.environmentDict, TBC_TOKEN: tokenString } }).status, 2);
+    return readFileSync(`${testRepoDict.sentPathString}.arguments`, "utf8").split("\n");
+  };
+  assert.ok(getArgumentList("tbc_test").includes("Authorization: Bearer tbc_test"));
+  assert.ok(!getArgumentList("").some((argumentString) => argumentString.includes("Authorization")));
+});
+
 function getTestRepoDict(testContext) {
   const testPathString = mkdtempSync(join(tmpdir(), "torah_review_hook_"));
   testContext.after(() => rmSync(testPathString, { recursive: true, force: true }));
   const [repoPathString, stubPathString, sentPathString] = ["repo", "stub", "sent.txt"].map((nameString) => join(testPathString, nameString));
   mkdirSync(repoPathString);
   mkdirSync(stubPathString);
-  writeFileSync(join(stubPathString, "curl"), '#!/bin/sh\ncat > "$SENT_PATH_STRING"\necho "stub finding"\n', { mode: 0o755 });
-  const environmentDict = { ...process.env, PATH: `${stubPathString}${delimiter}${process.env.PATH}`, SENT_PATH_STRING: sentPathString,
+  writeFileSync(join(stubPathString, "curl"), '#!/bin/sh\ncat > "$SENT_PATH_STRING"\nprintf "%s\\n" "$@" > "$SENT_PATH_STRING.arguments"\necho "stub finding"\n', { mode: 0o755 });
+  const environmentDict = { ...process.env, PATH: `${stubPathString}${delimiter}${process.env.PATH}`, SENT_PATH_STRING: sentPathString, TBC_TOKEN: "",
     GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   const testRepoDict = { repoPathString, sentPathString, environmentDict };
   runGit(testRepoDict, "init", "--quiet");

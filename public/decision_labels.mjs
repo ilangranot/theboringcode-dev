@@ -13,7 +13,7 @@ const CALL_KIND_REASON_DICT = {
   refused: "The call was turned away, for example because the caller wasn't signed in.",
 };
 const FALLBACK_REASON_DICT = { fallback_error: "The AI failed or was out of credit.", fallback_no_key: "The caller has no AI key and no free trial left.", fallback_rate_limited: "The caller sent too many calls in a short time.", fallback_over_budget: "The day's limit for AI on our key was reached.", tool: "On our key, only reviews use AI for now." };
-const CALLER_LABEL_DICT = { own_key: "their own Anthropic key", trial: "their free trial", anonymous: "our key, without signing in", no_key: "no key" };
+const CALLER_LABEL_DICT = { own_key: "their own Anthropic key", trial: "their free trial", anonymous: "our key, without signing in", no_key: "our key, no trial left", machine: "our key, one of our machines", review_token: "our key, with their review token" };
 const TOOL_LABEL_DICT = { review_code_changes: "Review", talk_to_theboringcode: "Question", chat: "Chat", review_hook: "Review (hook or CI)" };
 const ACTIVITY_LABEL_DICT = { get_the_torah: "Read the Torah", list_principles: "Listed the principles", query_the_torah: "Queried the Torah", walk_the_graph: "Walked the graph by hand" };
 const SESSION_TYPE_LABEL_DICT = { oauth_authorize: "Signing in", oauth_token: "Signing in", oauth_register: "Signing in", oauth_discovery: "Signing in", sparql: "Queried the graph data", review: "Review (hook or CI)" };

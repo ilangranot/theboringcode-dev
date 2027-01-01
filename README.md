@@ -170,6 +170,7 @@ npm run deploy   # build + deploy by hand; normally not needed: after the tests 
 npm run logos    # regenerate the brand assets
 ```
 
+- **Sign-in:** where `SIGN_IN_REQUIRED` is `"on"` in `wrangler.jsonc` (staging now, production later), `/mcp` and `/review` need an account. Agents sign in when they connect; the hook sends the review token made at `/account` from the environment variable `TBC_TOKEN`, and the GitHub Action from its `token` input. Our own machines get a token from Auth0 with the GitHub secret `AUTH0_CLIENT_SECRET` (`scripts/shared/machine_token.mjs`).
 - The MCP server, `/review`, the Torah and the decision graph are in their own repo, [theboringcode-mcp](https://github.com/ilangranot/theboringcode-mcp); this one uses it as a package, pinned to a commit in `package.json`. Move the pin to publish a Torah change on this site. `theboringcode.dev/mcp`, `/mcp/account` and `/review` still work: they are passed on to `mcp.theboringcode.dev`.
 - Edit the Torah in `content/ontology/torah.ttl` there, and the decisions behind reviews and answers in `content/ontology/decisions.ttl` ([how it works](https://github.com/ilangranot/theboringcode-mcp/blob/main/docs/decision_graph.md)). The Markdown is generated: never edit it.
 - Run `npm test` before every push. GitHub runs it on every PR.

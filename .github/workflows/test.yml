@@ -56,3 +56,4 @@ jobs:
           echo "$LIVE_SITE_ORIGIN never kept serving the build of $BUILD_TIME"; exit 1
         env:
           LIVE_SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}

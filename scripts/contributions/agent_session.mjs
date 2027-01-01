@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentStream } from "./agent_stream.mjs";
 import { Container } from "./container.mjs";
+import { getMachineTokenString } from "../shared/machine_token.mjs";
 import { getCommandOutputString } from "../shared/shell_command.mjs";
 
 const MINUTE_MILLISECOND_INTEGER = 60000;
@@ -91,8 +92,13 @@ export class AgentSession {
   }
 
   async #setMcpConfig(tbcMcpUrlString) {
-    const mcpServerDict = tbcMcpUrlString ? { tbc: { type: "http", url: tbcMcpUrlString } } : {};
+    const mcpServerDict = tbcMcpUrlString ? { tbc: await this.#getTbcServerDict(tbcMcpUrlString) } : {};
     await this.#container.writeFile(MCP_CONFIG_PATH_STRING, JSON.stringify({ mcpServers: mcpServerDict }));
+  }
+
+  async #getTbcServerDict(tbcMcpUrlString) {
+    const machineTokenString = await getMachineTokenString(tbcMcpUrlString);
+    return { type: "http", url: tbcMcpUrlString, ...(machineTokenString && { headers: { Authorization: `Bearer ${machineTokenString}` } }) };
   }
 
   #getAgentCommandString(tbcMcpUrlString) {
