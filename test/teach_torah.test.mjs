@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { mock, test } from "node:test";
-import { ONTOLOGY_DIR_STRING } from "theboringcode-mcp/scripts/ontology/torah_graph.mjs";
+import oxigraph from "oxigraph";
+import { ONTOLOGY_DIR_STRING, validateTorahStore } from "theboringcode-mcp/scripts/ontology/torah_graph.mjs";
+import { getDecisionNode, getDecisionTreeList, getWalkDict } from "theboringcode-mcp/src/decisions/decision_walker.js";
 import { getRuleIdString, getTaughtGraphDict } from "../scripts/contributions/torah_rule.mjs";
 
 const PULL_REQUEST_URL_STRING = "https://github.com/ilangranot/theboringcode-mcp/pull/30";
@@ -24,12 +26,29 @@ mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandO
   return commandString.startsWith("gh pr create") ? `${PULL_REQUEST_URL_STRING}\n` : "";
 } } });
 
-test("a rule joins its chapter and is reachable by questions and by reviews", () => {
-  for (const principleString of ["naming", "minimal_loc", "structure", "docs", "standards", "self_explanatory"]) {
+// The answers that lead from the start of a tree to a new rule of each chapter: a review's tree, and the questions' one.
+const WALK_STRING_LIST_BY_PRINCIPLE_DICT = {
+  naming: ["naming_tree: are_names_added=yes > is_type_missing=test_the_empty_case", "question_tree: what_is_asked=naming > which_naming_topic=test_the_empty_case"],
+  minimal_loc: ["minimal_loc_tree: is_code_needless=test_the_empty_case", "question_tree: what_is_asked=code_size > which_size_topic=test_the_empty_case"],
+  structure: ["structure_tree: which_structure_problem=test_the_empty_case", "question_tree: what_is_asked=structure > which_structure_topic=test_the_empty_case"],
+  docs: ["docs_tree: which_doc_problem=test_the_empty_case", "question_tree: what_is_asked=docs > which_docs_topic=test_the_empty_case"],
+  standards: ["standards_tree: is_pipeline_changed=no > is_below_best_practice=test_the_empty_case", "question_tree: what_is_asked=test_the_empty_case"],
+  self_explanatory: ["self_explanatory_tree: which_clarity_problem=test_the_empty_case", "question_tree: what_is_asked=boring > which_boring_topic=test_the_empty_case"],
+};
+
+test("a rule joins its chapter, and a review and a question reach it", async () => {
+  for (const [principleString, walkStringList] of Object.entries(WALK_STRING_LIST_BY_PRINCIPLE_DICT)) {
     const graphDict = getTaughtGraphDict({ torahString, decisionString }, { ...LESSON_ROW, principle: principleString });
     assert.ok(graphDict.torahString.replace(/t:order \d+/g, "t:order N").includes(getExpectedRuleString(principleString)));
-    assert.match(graphDict.decisionString, /t:key "test_the_empty_case" ; rdfs:label "No test for an empty list" ; t:next t:test_the_empty_case \./);
+    const torahStore = await getTorahStore(graphDict);
+    const [problemAnswerList, topicAnswerList] = walkStringList.map((walkString) => getLastAnswerList(torahStore, walkString));
+    assert.ok(problemAnswerList.some(({ labelString }) => labelString === LESSON_ROW.problem));
+    assert.ok(topicAnswerList.some(({ labelString }) => labelString === LESSON_ROW.label));
+    assert.match(problemAnswerList.at(-1).keyString, /^no(ne)?$/);
   }
+});
+
+test("a rule's name comes from its title, and is used once", () => {
   assert.equal(getRuleIdString("Don't repeat: 2 times!"), "don_t_repeat_times");
   assert.throws(() => getTaughtGraphDict({ torahString, decisionString }, { ...LESSON_ROW, label: "No short names" }), /already/);
 });
@@ -58,6 +77,21 @@ t:test_the_empty_case a t:Rule ;
   t:order N ;
   t:text "Test \\"nothing\\" too." .
 `;
+}
+
+async function getTorahStore(graphDict) {
+  const torahStore = new oxigraph.Store();
+  [graphDict.torahString, graphDict.decisionString].forEach((turtleString) => torahStore.load(turtleString, { format: "text/turtle" }));
+  await validateTorahStore(torahStore);
+  return torahStore;
+}
+
+function getLastAnswerList(torahStore, walkString) {
+  const [treeIdString, stepListString] = walkString.split(": ");
+  const stepDictList = stepListString.split(" > ").map((stepString) => stepString.split("=")).map(([stepDecisionString, answerString]) => ({ decisionString: stepDecisionString, answerString }));
+  const treeDict = getDecisionTreeList(torahStore).find(({ idString }) => idString === treeIdString);
+  assert.equal(getWalkDict(torahStore, treeDict, stepDictList).leafDict.idString, "test_the_empty_case");
+  return getDecisionNode(torahStore, stepDictList.at(-1).decisionString).answerDictList;
 }
 
 async function runTeacher(rowList, viewedPullRequestDict = {}) {

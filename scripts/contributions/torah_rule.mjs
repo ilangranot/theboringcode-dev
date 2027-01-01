@@ -1,14 +1,16 @@
-// Writes a rule into the Torah's graph: the rule in its chapter (torah.ttl), and an answer that leads to it in each decision its chapter is asked about (decisions.ttl).
+// Writes a rule into the Torah's graph: the rule in its chapter (torah.ttl), and an answer that leads to it for questions and one for reviews (decisions.ttl).
 
-// Questions first, then reviews. A chapter without a "which" decision for reviews adds its answer beside the yes and the no.
-const DECISION_LIST_BY_PRINCIPLE_DICT = {
-  naming: ["which_name"],
-  minimal_loc: ["which_size_topic", "is_code_needless"],
-  structure: ["which_structure_topic", "which_structure_problem"],
-  docs: ["which_docs_topic", "which_doc_problem"],
-  standards: ["what_is_asked", "is_below_best_practice"],
-  self_explanatory: ["which_boring_topic", "which_clarity_problem"],
+// Where a question, and where a review, can reach a new rule of each chapter.
+const DECISION_DICT_BY_PRINCIPLE_DICT = {
+  naming: { topicString: "which_naming_topic", problemString: "is_type_missing" },
+  minimal_loc: { topicString: "which_size_topic", problemString: "is_code_needless" },
+  structure: { topicString: "which_structure_topic", problemString: "which_structure_problem" },
+  docs: { topicString: "which_docs_topic", problemString: "which_doc_problem" },
+  standards: { topicString: "what_is_asked", problemString: "is_below_best_practice" },
+  self_explanatory: { topicString: "which_boring_topic", problemString: "which_clarity_problem" },
 };
+// Answers for when no other one fits: a new answer goes above them.
+const LAST_ANSWER_KEY_LIST = ["no", "none", "other_engineering"];
 
 /**
  * Names a rule from its title.
@@ -31,8 +33,9 @@ export function getRuleIdString(labelString) {
 export function getTaughtGraphDict({ torahString, decisionString }, lessonRow) {
   const ruleIdString = getRuleIdString(lessonRow.label);
   if (`${torahString}${decisionString}`.includes(`\nt:${ruleIdString} `)) throw new Error(`The Torah has a rule named ${ruleIdString} already.`);
-  return { torahString: getTorahWithRuleString(torahString, ruleIdString, lessonRow),
-    decisionString: DECISION_LIST_BY_PRINCIPLE_DICT[lessonRow.principle].reduce((graphString, decisionIdString) => getGraphWithAnswerString(graphString, decisionIdString, ruleIdString, lessonRow.problem), decisionString) };
+  const { topicString, problemString } = DECISION_DICT_BY_PRINCIPLE_DICT[lessonRow.principle];
+  const topicGraphString = getGraphWithAnswerString(decisionString, topicString, ruleIdString, lessonRow.label);
+  return { torahString: getTorahWithRuleString(torahString, ruleIdString, lessonRow), decisionString: getGraphWithAnswerString(topicGraphString, problemString, ruleIdString, lessonRow.problem) };
 }
 
 function getTorahWithRuleString(torahString, ruleIdString, { principle: principleString, label: labelString, rule: ruleString }) {
@@ -51,11 +54,14 @@ t:${ruleIdString} a t:Rule ;
 ${torahString.slice(endInteger)}`;
 }
 
-function getGraphWithAnswerString(graphString, decisionIdString, ruleIdString, problemString) {
-  const answerMatchList = [...graphString.matchAll(new RegExp(`^t:${decisionIdString}__.* t:order (\\d+) ;.*\\n`, "gm"))];
-  const orderInteger = getNextOrderInteger(answerMatchList, decisionIdString);
-  const endInteger = answerMatchList.at(-1).index + answerMatchList.at(-1)[0].length;
-  return `${graphString.slice(0, endInteger)}t:${decisionIdString}__${ruleIdString} a t:Answer ; t:fromDecision t:${decisionIdString} ; t:order ${orderInteger} ; t:key "${ruleIdString}" ; rdfs:label ${getTurtleString(problemString)} ; t:next t:${ruleIdString} .\n${graphString.slice(endInteger)}`;
+function getGraphWithAnswerString(graphString, decisionIdString, ruleIdString, labelString) {
+  const answerLineList = graphString.match(new RegExp(`^t:${decisionIdString}__.*\\n`, "gm"));
+  if (!answerLineList) throw new Error(`The Torah has no ${decisionIdString}.`);
+  const newLineString = `t:${decisionIdString}__${ruleIdString} a t:Answer ; t:fromDecision t:${decisionIdString} ; t:order 0 ; t:key "${ruleIdString}" ; rdfs:label ${getTurtleString(labelString)} ; t:next t:${ruleIdString} .\n`;
+  const lastAnswerIndexInteger = answerLineList.findIndex((lineString) => LAST_ANSWER_KEY_LIST.some((keyString) => lineString.includes(` t:key "${keyString}" `)));
+  const newLineList = answerLineList.toSpliced(lastAnswerIndexInteger < 0 ? answerLineList.length : lastAnswerIndexInteger, 0, newLineString);
+  const numberedLineList = newLineList.map((lineString, indexInteger) => lineString.replace(/ t:order \d+ /, ` t:order ${indexInteger + 1} `));
+  return graphString.replace(answerLineList.join(""), () => numberedLineList.join(""));
 }
 
 function getNextOrderInteger(orderMatchList, nameString) {
