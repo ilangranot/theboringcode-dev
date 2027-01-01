@@ -4,7 +4,7 @@
 // Analytics: Cloudflare Web Analytics adds its cookieless script to every HTML page (this site only; Grafana has the MCP server).
 // Staging and our own visits stay out of it: /?notrack sets the tbc_notrack cookie in that browser and /?track removes it; Cloudflare adds no script to a no-transform page.
 // Every session (SPARQL, account, OAuth, agent fetches) gets a row in D1's session_log, never its contents.
-// Hourly cron: each repo whose switch in /cp is on gets its next issue (src/contributions/auto_pick.js); expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
+// Hourly cron: each repo whose switch in /cp is on gets its next issue (src/contributions/auto_pick.js); new messages on the pull requests we sent get a drafted answer (src/contributions/answer_draft.js); expired TBC memory is deleted; old decision gaps are unlinked from their user; the number of registered users goes to Analytics Engine for Grafana; so does every HTML page view (hit counter).
 import { getSparqlResponse } from "theboringcode-mcp/src/sparql/sparql_endpoint.js";
 import { getAccountApiResponse } from "./account/account_routes.js";
 import { getAuthorizeResponse } from "./account/mcp_authorize.js";
@@ -17,6 +17,7 @@ import { unlinkExpiredDecisionGaps } from "theboringcode-mcp/src/decisions/decis
 import { getAuthorizationServer } from "./account/authorization_server.js";
 import { getVisitorDict } from "./session_log/visitor.js";
 import { getTorahPageString } from "./pages/torah_page.js";
+import { addAnswerDrafts } from "./contributions/answer_draft.js";
 import { startAutoPickedContributions } from "./contributions/auto_pick.js";
 import { getControlPanelPageResponse, isControlPanelPath } from "./contributions/control_panel_page.js";
 import { getRunnerResponse, RUNNER_PATH_PREFIX_STRING } from "./contributions/runner_routes.js";
@@ -58,6 +59,7 @@ export default {
     executionContext.waitUntil(deleteExpiredReceivedPrompts(workerEnvironment).catch(() => {}));
     executionContext.waitUntil(unlinkExpiredDecisionGaps(workerEnvironment).catch(() => {}));
     executionContext.waitUntil(startAutoPickedContributions(workerEnvironment).catch((pickError) => console.error("contributions: auto pick:", pickError.message)));
+    executionContext.waitUntil(addAnswerDrafts(workerEnvironment).catch((draftError) => console.error("contributions: answers:", draftError.message)));
   },
 };
 
