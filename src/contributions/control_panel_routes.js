@@ -7,10 +7,11 @@ import { getApprovalRefusalString } from "./contribution_approval.js";
 import { getSpendDict, getStartRefusalString } from "./contribution_budget.js";
 import { getContributionSettingDict } from "./contribution_settings.js";
 import { getStartedContributionDict } from "./contribution_start.js";
+import { isFullName } from "./full_name.js";
 import { getAdminHandler, getBodyDict, getErrorResponse, getOwnerHandler } from "./panel_request.js";
+import { getInstructionString } from "./suggestion_instruction.js";
 import { SUGGESTION_ROUTE_HANDLER_DICT } from "./suggestion_routes.js";
 
-const FULL_NAME_REGEX = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 const POLICY_URL_REGEX = /^https:\/\/\S+$/;
 const MAX_CONTRIBUTION_INTEGER = 100;
 const SESSION_COLUMN_STRING = "id, contribution_id, arm, status, model, created_at, started_at, seen_at, finished_at, activity, call_count, token_count, microdollar, test_before, test_after, tbc_call_count, added_line_count, removed_line_count, summary";
@@ -36,7 +37,7 @@ async function getOverviewResponse(_request, workerEnvironment, userRow) {
   const { results: lessonRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_lesson").all();
   const { results: suggestionRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_suggestion WHERE status = 'open' ORDER BY star_count DESC").all();
   const spendDict = await getSpendDict(workerEnvironment);
-  return getJsonResponse({ isOwner: isOwnerRow(workerEnvironment, userRow), usernameString: userRow.username, settingDict: getContributionSettingDict(), spendDict, startRefusalString: getStartRefusalString(spendDict), repositoryRowList, suggestionRowList,
+  return getJsonResponse({ isOwner: isOwnerRow(workerEnvironment, userRow), usernameString: userRow.username, settingDict: getContributionSettingDict(), spendDict, startRefusalString: getStartRefusalString(spendDict), repositoryRowList, suggestionRowList, instructionString: await getInstructionString(workerEnvironment),
     contributionList: contributionRowList.map(({ progress_json: progressJsonString, ...contributionRow }) => ({ ...contributionRow, progressDict: JSON.parse(progressJsonString), lessonRow: lessonRowList.find((lessonRow) => lessonRow.contribution_id === contributionRow.id) ?? null,
       sessionList: sessionRowList.filter((sessionRow) => sessionRow.contribution_id === contributionRow.id) })) });
 }
@@ -50,7 +51,7 @@ async function getDiffsResponse(request, workerEnvironment) {
 
 async function postRepositoryResponse(request, workerEnvironment) {
   const { fullNameString = "", imageString = "", setupCommandString = "", testCommandString = "", policyUrlString = "", isAiWelcome } = await getBodyDict(request);
-  if (!FULL_NAME_REGEX.test(fullNameString)) return getErrorResponse("Repo: owner/name, as on GitHub.");
+  if (!isFullName(fullNameString)) return getErrorResponse("Repo: owner/name, as on GitHub.");
   if (!isImageName(imageString)) return getErrorResponse("Docker image: e.g. node:24 or python:3.14.");
   if (!setupCommandString.trim() || !testCommandString.trim()) return getErrorResponse("Give the commands that install and test the repo.");
   if (isAiWelcome !== true || !POLICY_URL_REGEX.test(policyUrlString)) return getErrorResponse("Read the repo's contributing guide, link it, and confirm it accepts AI-assisted contributions.");

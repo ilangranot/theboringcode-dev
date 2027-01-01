@@ -66,6 +66,8 @@ export type RepositoryRow = {
   setup_command: string
   test_command: string
   policy_url: string
+  is_auto_pick_on: number
+  auto_pick_empty_at: string | null
 }
 
 export type Setting = {
@@ -96,6 +98,7 @@ export type Overview = {
   repositoryRowList: RepositoryRow[]
   contributionList: Contribution[]
   suggestionRowList: SuggestionRow[]
+  instructionString: string
 }
 
 export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[] }

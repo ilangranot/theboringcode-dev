@@ -1,13 +1,17 @@
-// The panel's suggestions: find new ones, and start or dismiss one.
+// The panel's suggestions: say what to look for, find new ones, and start or dismiss one; and the switch that lets a repo's issues be picked automatically.
 import { getJsonResponse } from "../account/http_response.js";
+import { setAutoPick } from "./auto_pick.js";
 import { getSpendDict, getSpendRefusalString } from "./contribution_budget.js";
-import { getStartedContributionDict } from "./contribution_start.js";
 import { getAdminHandler, getBodyDict, getErrorResponse } from "./panel_request.js";
 import { getFoundSuggestionCountDict } from "./suggestion_finder.js";
+import { setInstructionString } from "./suggestion_instruction.js";
+import { getStartedSuggestionDict, setSuggestionStatus } from "./suggestion_start.js";
 
 export const SUGGESTION_ROUTE_HANDLER_DICT = {
   "POST /api/cp/suggestions": getAdminHandler(postSuggestionsResponse),
   "POST /api/cp/suggestion": getAdminHandler(postSuggestionResponse),
+  "PUT /api/cp/instruction": getAdminHandler(putInstructionResponse),
+  "PUT /api/cp/auto-pick": getAdminHandler(putAutoPickResponse),
 };
 
 async function postSuggestionsResponse(_request, workerEnvironment) {
@@ -21,15 +25,28 @@ async function postSuggestionResponse(request, workerEnvironment) {
   if (typeof isStarted !== "boolean") return getErrorResponse("isStarted: true or false.");
   const suggestionRow = await workerEnvironment.DB.prepare("SELECT * FROM contribution_suggestion WHERE id = ? AND status = 'open'").bind(suggestionIdInteger ?? 0).first();
   if (!suggestionRow) return getErrorResponse("This suggestion is gone.", 409);
-  const { refusalString } = isStarted ? await getSuggestedStartDict(workerEnvironment, suggestionRow) : {};
-  if (refusalString) return getErrorResponse(refusalString, 409);
-  await workerEnvironment.DB.prepare("UPDATE contribution_suggestion SET status = ? WHERE id = ?").bind(isStarted ? "started" : "dismissed", suggestionRow.id).run();
+  if (!isStarted) await setSuggestionStatus(workerEnvironment, suggestionRow.id, "dismissed");
+  const { refusalString } = isStarted ? await getStartedSuggestionDict(workerEnvironment, suggestionRow) : {};
+  return refusalString ? getErrorResponse(refusalString, 409) : new Response(null, { status: 204 });
+}
+
+async function putInstructionResponse(request, workerEnvironment) {
+  const { instructionString } = await getBodyDict(request);
+  if (typeof instructionString !== "string") return getErrorResponse("instructionString: a text.");
+  try {
+    await setInstructionString(workerEnvironment, instructionString);
+  } catch (instructionError) {
+    if (instructionError instanceof RangeError) return getErrorResponse(instructionError.message);
+    throw instructionError;
+  }
   return new Response(null, { status: 204 });
 }
 
-async function getSuggestedStartDict(workerEnvironment, suggestionRow) {
-  const { id: repositoryIdInteger } = await workerEnvironment.DB.prepare("INSERT INTO contribution_repository (full_name, image, setup_command, test_command, policy_url, base_branch, is_human_review_required, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-    + "ON CONFLICT (full_name) DO UPDATE SET image = excluded.image, policy_url = excluded.policy_url, base_branch = excluded.base_branch, is_human_review_required = excluded.is_human_review_required RETURNING id")
-    .bind(suggestionRow.full_name, suggestionRow.image, suggestionRow.setup_command, suggestionRow.test_command, suggestionRow.policy_url, suggestionRow.base_branch, suggestionRow.is_human_review_required, new Date().toISOString()).first();
-  return getStartedContributionDict(workerEnvironment, { repositoryIdInteger, issueInteger: suggestionRow.issue_number, issueTitleString: suggestionRow.issue_title, setupCommandString: suggestionRow.setup_command, testCommandString: suggestionRow.test_command });
+async function putAutoPickResponse(request, workerEnvironment) {
+  const { repositoryIdInteger, isOn } = await getBodyDict(request);
+  if (typeof isOn !== "boolean") return getErrorResponse("isOn: true or false.");
+  const repositoryRow = await workerEnvironment.DB.prepare("SELECT id FROM contribution_repository WHERE id = ?").bind(repositoryIdInteger ?? 0).first();
+  if (!repositoryRow) return getErrorResponse("No such repo.", 404);
+  await setAutoPick(workerEnvironment, repositoryRow.id, isOn);
+  return new Response(null, { status: 204 });
 }
