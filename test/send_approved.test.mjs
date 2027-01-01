@@ -4,7 +4,11 @@ import { mock, test } from "node:test";
 const CONTRIBUTION_ROW = { status: "approved", model: "claude-sonnet-5-6", is_auto_approved: 0, base_branch: null, full_name: "maker/project", issue_number: 7, issue_title: "Fix it", base_sha: "abc", summary: "Fixed.", diff: "a diff" };
 const CREATED_URL_STRING = "https://github.com/maker/project/pull/9";
 const OTHER_URL_STRING = "https://github.com/maker/project/pull/3";
+const FINISHED_CHECK_DICT = { name: "build", status: "COMPLETED", conclusion: "SUCCESS" };
+const PULL_REQUEST_DICT = { state: "OPEN", mergeable: "MERGEABLE", latestReviews: [], comments: [], statusCheckRollup: [] };
 let approvedRowList = [];
+let submittedRowList = [];
+let viewedPullRequestDict = PULL_REQUEST_DICT;
 let pullRequestDictList = [];
 let openedUrlString = "";
 let failingRepositoryFullNameString = "";
@@ -12,7 +16,7 @@ let commandStringList = [];
 let statementStringList = [];
 
 mock.module("../scripts/shared/d1_query.mjs", { namedExports: {
-  getRowList: async (environmentString, sqlString) => (sqlString.includes("'approved'") ? approvedRowList : []),
+  getRowList: async (environmentString, sqlString) => (sqlString.includes("'approved'") ? approvedRowList : submittedRowList),
   getSqlString: (textString) => `'${textString}'`,
   runStatements: async (environmentString, sqlStringList) => { statementStringList.push(...sqlStringList); },
 } });
@@ -22,6 +26,7 @@ mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandO
   if (failingRepositoryFullNameString && commandString.startsWith(`gh repo fork ${failingRepositoryFullNameString}`)) throw new Error("no such repo");
   if (commandString.startsWith("gh api user")) return JSON.stringify({ id: 5, login: "owner" });
   if (commandString.startsWith("gh api graphql")) return JSON.stringify({ data: { repository: { issue: { state: "OPEN", assignees: { totalCount: 0 }, closedByPullRequestsReferences: { nodes: [] }, timelineItems: { nodes: pullRequestDictList.map((source) => ({ source })) } } } } });
+  if (commandString.startsWith("gh pr view")) return JSON.stringify(viewedPullRequestDict);
   if (commandString.startsWith("gh pr list")) return openedUrlString;
   if (commandString.startsWith("gh pr create")) openedUrlString = CREATED_URL_STRING;
   return "";
@@ -72,6 +77,27 @@ test("one that fails stays approved and doesn't stop the next", async () => {
   process.exitCode = 0;
   assert.deepEqual(statementStringList.map((statementString) => statementString.at(-1)), ["2"]);
 });
+
+test("an open pull request's reviews, checks and replies are saved, and only maintainers count", async () => {
+  const stranger = { authorAssociation: "NONE", author: { login: "stranger" } };
+  const maintainer = { authorAssociation: "MEMBER", author: { login: "maintainer" } };
+  const savedProgressDict = await getSavedProgressDict({ latestReviews: [{ ...stranger, state: "APPROVED", body: "Nice" }], comments: [{ ...stranger, body: "+1", createdAt: "2027-01-01T00:00:00Z" }, { ...maintainer, body: "Thanks, looking.", createdAt: "2027-01-01T01:00:00Z" }],
+    statusCheckRollup: [FINISHED_CHECK_DICT, { name: "slow", status: "IN_PROGRESS", conclusion: "" }, { context: "Vercel", state: "FAILURE" }] });
+  assert.deepEqual(savedProgressDict, { reviewString: "waiting", passedCheckInteger: 1, pendingCheckInteger: 1, failedCheckNameStringList: ["Vercel"], isConflicting: false, replyInteger: 1, lastReplyDict: { authorString: "maintainer", textString: "Thanks, looking." } });
+  assert.match(statementStringList[0], /^UPDATE contribution SET status = 'submitted'/);
+  const approvalDict = { ...maintainer, state: "APPROVED", body: "", submittedAt: "2027-01-01T02:00:00Z" };
+  assert.equal((await getSavedProgressDict({ latestReviews: [approvalDict] })).reviewString, "approved");
+  assert.equal((await getSavedProgressDict({ latestReviews: [approvalDict, { ...approvalDict, state: "CHANGES_REQUESTED" }] })).reviewString, "changes_requested");
+  await getSavedProgressDict({ state: "MERGED" });
+  assert.match(statementStringList[0], /status = 'merged'/);
+});
+
+async function getSavedProgressDict(pullRequestDict) {
+  [submittedRowList, viewedPullRequestDict] = [[{ id: 1, pull_request_url: CREATED_URL_STRING }], { ...PULL_REQUEST_DICT, ...pullRequestDict }];
+  await runSender([]);
+  submittedRowList = [];
+  return JSON.parse(statementStringList[0].match(/progress_json = '(.*)', progress_at/)[1]);
+}
 
 async function runSender(rowList, { openedPullRequestUrlString = "", failingFullNameString = "", otherPullRequestDictList = [] } = {}) {
   [approvedRowList, openedUrlString, failingRepositoryFullNameString, pullRequestDictList, commandStringList, statementStringList] = [rowList, openedPullRequestUrlString, failingFullNameString, otherPullRequestDictList, [], []];

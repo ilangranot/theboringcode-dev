@@ -35,8 +35,20 @@ export type Contribution = {
   taken_reason: string | null
   lessonRow: LessonRow | null
   pull_request_url: string | null
+  progressDict: PullRequestProgress | null
+  progress_at: string | null
   created_at: string
   sessionList: SessionRow[]
+}
+
+export type PullRequestProgress = {
+  reviewString: "approved" | "changes_requested" | "waiting"
+  passedCheckInteger: number
+  pendingCheckInteger: number
+  failedCheckNameStringList: string[]
+  isConflicting: boolean
+  replyInteger: number
+  lastReplyDict: { authorString: string; textString: string } | null
 }
 
 export type Criterion = { criterionString: string; betterArmString: Arm | "tie"; textByArmDict: Record<Arm, string> }

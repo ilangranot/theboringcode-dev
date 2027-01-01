@@ -1,8 +1,9 @@
 // How the panel writes numbers, statuses and test results.
-import type { Contribution, SessionRow } from "@/lib/panel-types"
+import type { Contribution, PullRequestProgress, SessionRow } from "@/lib/panel-types"
 
 const STATUS_LABEL_DICT: Record<string, string> = { queued: "Queued", running: "Running", judging: "Comparing", ready: "Needs your decision", approved: "Approved, not sent yet", submitted: "Pull request open", merged: "Merged",
   closed: "Closed by maintainers", rejected: "Rejected", taken: "Somebody else is on it", failed: "Failed", stopped: "Stopped", finished: "Finished" }
+const REVIEW_LABEL_DICT: Record<PullRequestProgress["reviewString"], string> = { approved: "Approved by a maintainer", changes_requested: "Changes requested", waiting: "Waiting for review" }
 const TEST_LABEL_DICT: Record<string, string> = { passed: "pass", failed: "fail", not_run: "not run" }
 
 /**
@@ -55,4 +56,25 @@ export function getMinuteString(sessionRow: SessionRow): string {
   if (!sessionRow.started_at) return "–"
   const endMillisecondInteger = sessionRow.finished_at ? Date.parse(sessionRow.finished_at) : Date.now()
   return `${Math.max(1, Math.round((endMillisecondInteger - Date.parse(sessionRow.started_at)) / 60000))} min`
+}
+
+/**
+ * Says how far a contribution's pull request has come.
+ *
+ * @param contribution the contribution
+ * @returns e.g. "Waiting for review · 1 of 2 checks failed"; empty without a pull request
+ */
+export function getProgressString({ status: statusString, pull_request_url: pullRequestUrlString, progressDict }: Contribution): string {
+  if (!pullRequestUrlString) return ""
+  if (!progressDict) return "Progress shows within an hour"
+  const { reviewString, isConflicting, replyInteger } = progressDict
+  return [statusString === "submitted" || reviewString !== "waiting" ? REVIEW_LABEL_DICT[reviewString] : "", getCheckString(progressDict), statusString === "submitted" && isConflicting ? "Conflicts with newer changes" : "",
+    replyInteger ? `${replyInteger} ${replyInteger === 1 ? "reply" : "replies"}` : ""].filter(Boolean).join(" · ")
+}
+
+function getCheckString({ passedCheckInteger, pendingCheckInteger, failedCheckNameStringList: { length: failedCheckInteger } }: PullRequestProgress): string {
+  const checkInteger = passedCheckInteger + pendingCheckInteger + failedCheckInteger
+  if (!checkInteger) return "No checks yet"
+  if (failedCheckInteger) return `${failedCheckInteger} of ${checkInteger} checks failed`
+  return pendingCheckInteger ? `${pendingCheckInteger} of ${checkInteger} checks running` : "Checks passed"
 }

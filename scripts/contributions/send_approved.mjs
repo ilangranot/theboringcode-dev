@@ -1,4 +1,4 @@
-// Turns the contributions approved in /cp (by the owner, or by their auto-approve switch) into pull requests from their GitHub account (gh's sign-in on this Mac), and brings back whether the maintainers merged the earlier ones.
+// Turns the contributions approved in /cp (by the owner, or by their auto-approve switch) into pull requests from their GitHub account (gh's sign-in on this Mac), and brings back how far the earlier ones have come.
 // Usage: node scripts/contributions/send_approved.mjs [production|staging]. Only an approved row is ever sent, never twice, and never when somebody else has a pull request for the issue. It runs every hour (npm run jobs:hourly).
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { WORK_FIELD_STRING, getTakenReasonString } from "../../src/contributions/issue_availability.js";
 import { getRowList, getSqlString, runStatements } from "../shared/d1_query.mjs";
 import { getCommandOutputString } from "../shared/shell_command.mjs";
+import { PROGRESS_FIELD_STRING, getProgressDict } from "./pull_request_progress.mjs";
 
 const environmentString = process.argv[2] ?? "production";
 const STATUS_BY_PULL_REQUEST_STATE_DICT = { MERGED: "merged", CLOSED: "closed" };
@@ -66,10 +67,9 @@ async function openPullRequest(contributionRow, accountIdInteger, loginString, b
 }
 
 async function setPullRequestStatus(contributionIdInteger, pullRequestUrlString) {
-  const { state: stateString } = JSON.parse(await getCommandOutputString("gh", ["pr", "view", pullRequestUrlString, "--json", "state"]));
-  const statusString = STATUS_BY_PULL_REQUEST_STATE_DICT[stateString];
-  if (!statusString) return;
-  await runStatements(environmentString, [`UPDATE contribution SET status = '${statusString}' WHERE id = ${contributionIdInteger}`]);
+  const pullRequestDict = JSON.parse(await getCommandOutputString("gh", ["pr", "view", pullRequestUrlString, "--json", PROGRESS_FIELD_STRING]));
+  const statusString = STATUS_BY_PULL_REQUEST_STATE_DICT[pullRequestDict.state] ?? "submitted";
+  await runStatements(environmentString, [`UPDATE contribution SET status = '${statusString}', progress_json = ${getSqlString(JSON.stringify(getProgressDict(pullRequestDict)))}, progress_at = '${new Date().toISOString()}' WHERE id = ${contributionIdInteger}`]);
   console.log(`${statusString}: ${pullRequestUrlString}`);
 }
 
