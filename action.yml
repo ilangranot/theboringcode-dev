@@ -43,6 +43,8 @@ runs:
           exit 0
         fi
         printf '%s\n' "$report_string" >> "$GITHUB_STEP_SUMMARY"
+        # No token, or one that was replaced: the change passed unreviewed, so say it where it is seen.
+        [[ "$report_string" == "theboringcode.dev did not review"* ]] && echo "::warning title=The Torah::${report_string}"
         while IFS= read -r line_string; do
           if [[ "$line_string" =~ ^-\ ([^:]+):([0-9]+)\ (.*)$ ]]; then
             message_string="${BASH_REMATCH[3]//'%'/'%25'}"
