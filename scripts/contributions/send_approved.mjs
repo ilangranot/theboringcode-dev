@@ -7,6 +7,7 @@ import { WORK_FIELD_STRING, getTakenReasonString } from "../../src/contributions
 import { getRowList, getSqlString, runStatements } from "../shared/d1_query.mjs";
 import { getCommandOutputString } from "../shared/shell_command.mjs";
 import { PROGRESS_FIELD_STRING, getProgressDict } from "./pull_request_progress.mjs";
+import { addSignedCommit } from "./signed_commit.mjs";
 
 const environmentString = process.argv[2] ?? "production";
 const STATUS_BY_PULL_REQUEST_STATE_DICT = { MERGED: "merged", CLOSED: "closed" };
@@ -18,14 +19,14 @@ for (const contributionRow of await getRowList(environmentString, WAITING_QUERY_
 for (const { id, pull_request_url: pullRequestUrlString } of await getRowList(environmentString, "SELECT id, pull_request_url FROM contribution WHERE status = 'submitted'")) await setPullRequestStatusAndProgress(id, pullRequestUrlString).catch(setFailure);
 
 async function settleContribution(contributionRow) {
-  const { id: accountIdInteger, login: loginString } = JSON.parse(await getCommandOutputString("gh", ["api", "user"]));
+  const { login: loginString } = JSON.parse(await getCommandOutputString("gh", ["api", "user"]));
   const branchString = `theboringcode-issue-${contributionRow.issue_number}`;
   // An earlier run may have opened it and stopped before saving its address.
   const isOpened = contributionRow.status === "approved" && Boolean(await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString));
   const takenReasonString = isOpened ? "" : await getIssueTakenReasonString(contributionRow, loginString);
   if (takenReasonString) return setContributionTaken(contributionRow, takenReasonString);
   if (contributionRow.status !== "approved") return;
-  if (!isOpened) await openPullRequest(contributionRow, accountIdInteger, loginString, branchString);
+  if (!isOpened) await openPullRequest(contributionRow, loginString, branchString);
   const pullRequestUrlString = await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString);
   if (!pullRequestUrlString) throw new Error(`GitHub doesn't list the pull request of ${contributionRow.full_name} ${branchString} yet; the next run saves it.`);
   await runStatements(environmentString, [`UPDATE contribution SET status = 'submitted', pull_request_url = ${getSqlString(pullRequestUrlString)} WHERE id = ${contributionRow.id}`]);
@@ -47,18 +48,14 @@ async function getOpenedPullRequestUrlString(fullNameString, loginString, branch
   return (await getCommandOutputString("gh", ["pr", "list", "--repo", fullNameString, "--author", loginString, "--head", branchString, "--state", "all", "--json", "url", "--jq", ".[0].url // empty"])).trim();
 }
 
-async function openPullRequest(contributionRow, accountIdInteger, loginString, branchString) {
+async function openPullRequest(contributionRow, loginString, branchString) {
   const { full_name: fullNameString, base_branch: baseBranchString, issue_number: issueInteger, issue_title: issueTitleString, base_sha: baseShaString, diff: diffString } = contributionRow;
   const directoryString = await mkdtemp(join(tmpdir(), "contribution-"));
-  const gitDirectoryArgumentList = ["-C", directoryString];
   try {
     await getCommandOutputString("gh", ["repo", "fork", fullNameString, "--clone=false"]);
     await getCommandOutputString("gh", ["repo", "clone", fullNameString, directoryString]);
-    await getCommandOutputString("git", [...gitDirectoryArgumentList, "checkout", "-q", "-b", branchString, baseShaString]);
-    // The project's own hooks are someone else's code, so they don't run on this Mac. The commit carries GitHub's private address, not the owner's email.
-    await getCommandOutputString("git", [...gitDirectoryArgumentList, "apply", "--index", "-"], { inputString: diffString });
-    await getCommandOutputString("git", [...gitDirectoryArgumentList, "-c", "core.hooksPath=/dev/null", "-c", `user.email=${accountIdInteger}+${loginString}@users.noreply.github.com`, "commit", "-qm", `${issueTitleString} (#${issueInteger})`]);
-    await getCommandOutputString("git", [...gitDirectoryArgumentList, "-c", "core.hooksPath=/dev/null", "push", "-q", "--force", `https://github.com/${loginString}/${fullNameString.split("/")[1]}.git`, branchString]);
+    await getCommandOutputString("git", ["-C", directoryString, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", baseShaString]);
+    await addSignedCommit({ directoryString, forkFullNameString: `${loginString}/${fullNameString.split("/")[1]}`, branchString, baseShaString, diffString, messageString: `${issueTitleString} (#${issueInteger})` });
     await getCommandOutputString("gh", ["pr", "create", "--repo", fullNameString, "--head", `${loginString}:${branchString}`, "--title", issueTitleString, "--body", getPullRequestBodyString(contributionRow),
       ...(baseBranchString ? ["--base", baseBranchString] : [])]);
   } finally {
