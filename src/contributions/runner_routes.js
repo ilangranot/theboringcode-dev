@@ -26,7 +26,7 @@ const RUNNER_ROUTE_HANDLER_DICT = {
  * Answers the runner.
  *
  * @param {Request} request the HTTP request, with a bearer token: GitHub's for a claim, the session's own after it
- * @param {object} workerEnvironment Worker env with DB, BEDROCK_API_KEY, SITE_ORIGIN and MCP_ORIGIN
+ * @param {object} workerEnvironment Worker env with DB, BEDROCK_API_KEY, SITE_ORIGIN, MCP_ORIGIN and ASSETS
  * @param {object} executionContext the Worker's context
  * @returns {Promise<Response>} JSON, or a model's answer; 401 for a stranger
  */
@@ -51,7 +51,7 @@ async function postClaimResponse(request, workerEnvironment) {
   const sessionRow = await workerEnvironment.DB.prepare(CLAIM_STRING).bind(settingDict.agentModelString, await getTokenHashString(modelTokenString), await getTokenHashString(runnerTokenString), nowString, nowString).first();
   if (!sessionRow) return getJsonResponse({ sessionDict: null, reasonString: "Nothing is queued." });
   await workerEnvironment.DB.prepare("UPDATE contribution SET status = 'running' WHERE id = ? AND status = 'queued'").bind(sessionRow.contribution_id).run();
-  const jobRow = await workerEnvironment.DB.prepare("SELECT full_name, image, setup_command, test_command, issue_number, base_sha FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id WHERE contribution.id = ?")
+  const jobRow = await workerEnvironment.DB.prepare("SELECT full_name, image, COALESCE(contribution.setup_command, contribution_repository.setup_command) AS setup_command, COALESCE(contribution.test_command, contribution_repository.test_command) AS test_command, issue_number, base_sha FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id WHERE contribution.id = ?")
     .bind(sessionRow.contribution_id).first();
   return getJsonResponse({ sessionDict: { idInteger: sessionRow.id, modelTokenString, runnerTokenString, tbcMcpUrlString: sessionRow.arm === "with_tbc" ? `${workerEnvironment.MCP_ORIGIN}/mcp?notrack` : null,
     gatewayUrlString: `${workerEnvironment.SITE_ORIGIN}${GATEWAY_PATH_STRING}`, fullNameString: jobRow.full_name, imageString: jobRow.image, setupCommandString: jobRow.setup_command, testCommandString: jobRow.test_command,

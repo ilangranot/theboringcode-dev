@@ -21,6 +21,7 @@ export function LimitTable({ overview: { settingDict, spendDict } }: { overview:
     ["Sessions at once", String(settingDict.maxParallelSessionInteger), `${spendDict.runningSessionInteger} running`],
     ["Minutes for the agent", String(settingDict.maxSessionMinuteInteger), "Installing and testing come on top"],
     ["Open pull requests a repo", String(settingDict.maxOpenPullRequestInteger), "So no maintainer gets a flood"],
+    ["Projects a search reads", String(settingDict.maxSuggestionCheckInteger), `${settingDict.suggestedLanguageString}, ${settingDict.minSuggestedStarInteger.toLocaleString("en-US")} stars or more`],
     ["Model that writes the code", settingDict.agentModelString, `Effort: ${settingDict.agentEffortString}`],
     ["Model for its small side jobs", settingDict.helperModelString, ""],
     ["Model that compares the two", settingDict.judgeModelString, `Effort: ${settingDict.judgeEffortString}`],

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { getIssueList, startContribution } from "@/lib/panel-api"
+import { getIssueList, sendChange } from "@/lib/panel-api"
 import type { ChangeRunner, Contribution, Issue, RepositoryRow } from "@/lib/panel-types"
 
 type IssueSheetProps = { repositoryRow: RepositoryRow | null; contributionList: Contribution[]; onClose: () => void; onChange: ChangeRunner }
@@ -30,7 +30,7 @@ export function IssueSheet({ repositoryRow, contributionList, onClose, onChange 
   return (
     <Sheet open={Boolean(repositoryRow)} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="pr-12"><SheetTitle>Pick an issue of {fullNameString}</SheetTitle><SheetDescription>Open, nobody assigned, no pull request yet, newest first. Starting one runs two sessions: with TBC and without.</SheetDescription></SheetHeader>
+        <SheetHeader className="pr-12"><SheetTitle>Pick an issue of {fullNameString}</SheetTitle><SheetDescription>Open, nobody assigned, no pull request yet, newest first; checked again when you start one. Starting one runs two sessions: with TBC and without.</SheetDescription></SheetHeader>
         <div className="px-4"><Input aria-label="Search titles and labels" placeholder="Search titles and labels, e.g. good first issue" value={searchString} onChange={(changeEvent) => setSearchString(changeEvent.target.value)} /></div>
         <div className="flex-1 overflow-y-auto px-4 pb-4">
           {errorString && <p role="alert" className="text-destructive">{errorString}</p>}
@@ -43,7 +43,7 @@ export function IssueSheet({ repositoryRow, contributionList, onClose, onChange 
                   <a className="font-medium hover:underline" href={issue.html_url} target="_blank" rel="noreferrer">{issue.title}</a>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">#{issue.number} · {issue.comments} comments {issue.labels.map(({ name }) => <Badge key={name} variant="secondary">{name}</Badge>)}</div>
                 </div>
-                <Button size="sm" variant="outline" disabled={isStarted(issue)} onClick={() => onChange("Queued. A runner picks it up within about half an hour.", () => startContribution(repositoryRow.id, repositoryRow.full_name, issue))}>{isStarted(issue) ? "Started" : "Start"}</Button>
+                <Button size="sm" variant="outline" disabled={isStarted(issue)} onClick={() => onChange("Queued. A runner picks it up within about half an hour.", () => sendChange("POST", "/contribution", { repositoryIdInteger: repositoryRow.id, issueInteger: issue.number, issueTitleString: issue.title }))}>{isStarted(issue) ? "Started" : "Start"}</Button>
               </li>
             ))}
           </ul>

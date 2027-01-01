@@ -5,11 +5,14 @@ import { crc32 } from "node:zlib";
 import { getSqliteD1Dict } from "./sqlite_d1.mjs";
 
 mock.module("theboringcode-mcp/src/sparql/sparql_endpoint.js", { namedExports: { getTorahStore: async () => null } });
+mock.module("theboringcode-mcp/src/agent/torah_source.js", { namedExports: { getTorahMarkdownString: async () => "# The Torah", getMatchingRuleString: async () => "" } });
+mock.module("../src/account/github_app.js", { namedExports: { ...await import("../src/account/github_app.js"), getUserAccessTokenString: async () => githubTokenString } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { getRunnerResponse } = await import("../src/contributions/runner_routes.js");
 const { getControlPanelPageResponse } = await import("../src/contributions/control_panel_page.js");
 const { getContributionSettingDict } = await import("../src/contributions/contribution_settings.js");
 
+let githubTokenString = "owner-token";
 const SITE_ORIGIN_STRING = "https://theboringcode.dev";
 const AGENT_CALL_PATH_STRING = "/api/runner/bedrock/model/global.anthropic.claude-sonnet-5-6/invoke-with-response-stream";
 const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", setupCommandString: "npm ci", testCommandString: "npm test", policyUrlString: "https://github.com/acme/shop/blob/main/CONTRIBUTING.md", isAiWelcome: true };
@@ -22,7 +25,14 @@ const settingDict = getContributionSettingDict();
 const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const publicKeyDict = { ...await crypto.subtle.exportKey("jwk", publicKey), kid: "test-key" };
 const bedrockRequestDictList = [];
-let verdictDict = { reasonString: "ALPHA is smaller than BETA.", alphaScoreInteger: 8, betaScoreInteger: 5, preferredString: "ALPHA" };
+const LESSON_DICT = { principleString: "standards", labelString: "Test the edge", ruleString: "Test the empty case.", problemString: "No test for an empty list" };
+const FREE_ISSUE_DICT = { number: 50, title: "Total is off by one", bodyText: "It is.", createdAt: "2027-01-01T00:00:00Z", labels: { nodes: [{ name: "bug" }] }, comments: { nodes: [] }, state: "OPEN", assignees: { totalCount: 0 }, closedByPullRequestsReferences: { nodes: [] }, timelineItems: { nodes: [] } };
+const TAKEN_ISSUE_DICT = { ...FREE_ISSUE_DICT, number: 51, timelineItems: { nodes: [{ source: {} }, { source: { url: "https://github.com/acme/shop/pull/52", state: "OPEN", author: { login: "somebody" } } }] } };
+const ASSESSMENT_DICT = { isAiWelcomeBoolean: true, isHumanReviewRequiredBoolean: false, policySummaryString: "AI help is fine.", policyPathString: "CONTRIBUTING.md", issueInteger: 50, reasonString: "A clear bug.", imageString: "maven:3-eclipse-temurin-21",
+  setupCommandString: "mvn -q install", testCommandString: "mvn -q test", baseBranchString: "dev" };
+let assessmentByNameDict = {};
+let isIssueTaken = false;
+let verdictDict = { reasonString: "ALPHA is smaller than BETA.", alphaScoreInteger: 8, betaScoreInteger: 5, preferredString: "ALPHA", criterionDictList: [{ criterionString: "Tested", alphaString: "ALPHA has a test.", betaString: "No test.", betterString: "ALPHA" }] };
 mock.method(globalThis, "fetch", getStandInResponse);
 after(() => mock.restoreAll());
 
@@ -73,12 +83,16 @@ test("an issue runs with and without TBC, its model calls are counted, and a bli
   await getFinishResponse(withoutTbcDict, "diff without");
   const contributionRow = testDatabase.prepare("SELECT * FROM contribution WHERE id = ?").get(contributionIdInteger);
   assert.equal(contributionRow.status, "ready");
-  const isTbcAlpha = bedrockRequestDictList.at(-1).bodyString.indexOf("diff without") > bedrockRequestDictList.at(-1).bodyString.indexOf("diff with\\n");
+  const { bodyString: judgeBodyString } = bedrockRequestDictList.at(-2);
+  const isTbcAlpha = judgeBodyString.indexOf("diff without") > judgeBodyString.indexOf("diff with\\n");
   assert.equal(contributionRow.preferred_arm, isTbcAlpha ? "with_tbc" : "without_tbc");
   assert.equal(contributionRow.judge_score_with_tbc, isTbcAlpha ? 8 : 5);
   assert.doesNotMatch(contributionRow.judge_reason, /ALPHA|BETA/);
-  assert.doesNotMatch(bedrockRequestDictList.at(-1).bodyString, /TBC|theboringcode/i);
-  assert.ok(contributionRow.judge_microdollar > 0);
+  assert.doesNotMatch(judgeBodyString, /TBC|theboringcode/i);
+  assert.equal(contributionRow.judge_microdollar, 2 * (1000 * 4 + 200 * 20), "the verdict and the lesson");
+  const betterArmString = isTbcAlpha ? "with_tbc" : "without_tbc";
+  const [criterionDict] = JSON.parse(contributionRow.criterion_json);
+  assert.deepEqual([criterionDict.betterArmString, criterionDict.textByArmDict[betterArmString]], [betterArmString, `${isTbcAlpha ? "[with TBC]" : "[without TBC]"} has a test.`]);
 });
 
 test("the agent gets a stream though our AWS user may only make plain calls", async () => {
@@ -142,6 +156,78 @@ test("a runner that went silent fails its session, and a failed session is never
   assert.equal(getStatusString(contributionIdInteger), "failed");
 });
 
+test("switched on, auto approval takes only a tested change that the judge didn't turn down, in a project that doesn't ask for a person", async () => {
+  const getStatusAfterRunString = async (issueInteger, testAfterString) => {
+    const contributionIdInteger = await getStartedIdInteger(issueInteger);
+    for (const sessionDict of [await getClaimedSessionDict(), await getClaimedSessionDict()]) await getFinishResponse(sessionDict, "diff", testAfterString);
+    return getStatusString(contributionIdInteger);
+  };
+  testDatabase.exec("UPDATE contribution SET status = 'merged' WHERE status IN ('approved', 'ready'); UPDATE contribution_repository SET is_human_review_required = 0; DELETE FROM contribution_session");
+  verdictDict.preferredString = "tie";
+  assert.equal(await getStatusAfterRunString(20), "ready", "off");
+  assert.equal((await getPanelResponse("PUT", "/auto-approval", { isAutoApproveOn: true }, userCookieString)).status, 403);
+  assert.equal((await getPanelResponse("PUT", "/auto-approval", { isAutoApproveOn: true })).status, 204);
+  assert.equal(await getStatusAfterRunString(21, "failed"), "ready");
+  testDatabase.exec("UPDATE contribution_repository SET is_human_review_required = 1");
+  assert.equal(await getStatusAfterRunString(22), "ready");
+  testDatabase.exec("UPDATE contribution_repository SET is_human_review_required = 0; DELETE FROM contribution_session");
+  assert.equal(await getStatusAfterRunString(23), "approved");
+  assert.equal(testDatabase.prepare("SELECT is_auto_approved FROM contribution WHERE issue_number = 23").get().is_auto_approved, 1);
+  assert.equal(await getStatusAfterRunString(24), "ready", "one open pull request a repo");
+  await getPanelResponse("PUT", "/auto-approval", { isAutoApproveOn: false });
+  testDatabase.exec("DELETE FROM contribution_session WHERE contribution_id IN (SELECT id FROM contribution WHERE issue_number BETWEEN 20 AND 23); UPDATE contribution SET status = 'rejected' WHERE issue_number BETWEEN 20 AND 24");
+});
+
+test("an issue that somebody works on, or that we had already, doesn't start; nor does anything on staging", async () => {
+  const getStartResponse = (workerEnvironment) => getPanelResponse("POST", "/contribution", { repositoryIdInteger: 1, issueInteger: 30, issueTitleString: "x" }, ownerCookieString, workerEnvironment);
+  isIssueTaken = true;
+  assert.match(await (await getStartResponse()).text(), /already has a pull request.*pull\/52/);
+  isIssueTaken = false;
+  githubTokenString = null;
+  assert.match(await (await getStartResponse()).text(), /Connect GitHub/);
+  githubTokenString = "owner-token";
+  assert.match(await (await getStartResponse({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" })).text(), /production only/);
+  assert.equal((await getPanelResponse("POST", "/suggestions", {}, ownerCookieString, { ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" })).status, 409);
+  assert.equal((await getStartResponse()).status, 201);
+  assert.match(await (await getStartResponse()).text(), /already worked/);
+  setEverythingStopped();
+});
+
+test("the search suggests a free issue of a project that takes AI's work, and starting it uses its own commands and branch", async () => {
+  assessmentByNameDict = { "big/one": ASSESSMENT_DICT, "big/no-ai": { ...ASSESSMENT_DICT, isAiWelcomeBoolean: false }, "big/taken": { ...ASSESSMENT_DICT, issueInteger: 51 } };
+  assert.deepEqual(await (await getPanelResponse("POST", "/suggestions", {})).json(), { checkedInteger: 3, foundInteger: 1 });
+  assert.ok(testDatabase.prepare("SELECT SUM(microdollar) AS microdollar FROM contribution_search_cost").get().microdollar > 0);
+  const { suggestionRowList: [suggestionRow] } = await (await getPanelResponse("GET", "")).json();
+  assert.deepEqual([suggestionRow.full_name, suggestionRow.issue_number, suggestionRow.policy_url], ["big/one", 50, "https://github.com/big/one/blob/main/CONTRIBUTING.md"]);
+  assert.deepEqual(await (await getPanelResponse("POST", "/suggestions", {})).json(), { checkedInteger: 1, foundInteger: 0 }, "only the one that may have a free issue by now");
+  assert.equal((await getPanelResponse("POST", "/suggestion", { suggestionIdInteger: suggestionRow.id, isStarted: true })).status, 204);
+  assert.equal((await getPanelResponse("POST", "/suggestion", { suggestionIdInteger: suggestionRow.id, isStarted: false })).status, 409);
+  const sessionDict = await getClaimedSessionDict();
+  assert.deepEqual([sessionDict.fullNameString, sessionDict.testCommandString, sessionDict.baseShaString], ["big/one", "mvn -q test", "d".repeat(40)]);
+  setEverythingStopped();
+});
+
+test("the owner edits the rule a comparison taught and adds it to the Torah, once", async () => {
+  const { contribution_id: contributionIdInteger } = testDatabase.prepare("SELECT contribution_id FROM contribution_lesson LIMIT 1").get();
+  const lessonDict = { contributionIdInteger, ...LESSON_DICT, ruleString: "Always test the empty case." };
+  assert.equal((await getPanelResponse("POST", "/lesson", lessonDict, userCookieString)).status, 403);
+  for (const wrongDict of [{ principleString: "work_to_completion" }, { ruleString: " " }, { labelString: "42" }, { problemString: "x".repeat(200) }]) assert.equal((await getPanelResponse("POST", "/lesson", { ...lessonDict, ...wrongDict })).status, 400);
+  assert.equal((await getPanelResponse("POST", "/lesson", lessonDict)).status, 204);
+  assert.equal((await getPanelResponse("POST", "/lesson", lessonDict)).status, 409);
+  const lessonRow = testDatabase.prepare("SELECT rule, status FROM contribution_lesson WHERE contribution_id = ?").get(contributionIdInteger);
+  assert.deepEqual({ ...lessonRow }, { rule: "Always test the empty case.", status: "approved" });
+});
+
+test("a comparison without a rubric can be made again, and only then", async () => {
+  const { id: contributionIdInteger } = testDatabase.prepare("SELECT contribution.id FROM contribution JOIN contribution_session ON contribution_id = contribution.id AND arm = 'without_tbc' AND diff IS NOT NULL WHERE issue_number = 24").get();
+  assert.equal((await getPanelResponse("POST", "/comparison", { contributionIdInteger })).status, 409);
+  testDatabase.exec(`UPDATE contribution SET status = 'rejected', criterion_json = NULL, judge_reason = 'old' WHERE id = ${contributionIdInteger}`);
+  assert.equal((await getPanelResponse("POST", "/comparison", { contributionIdInteger })).status, 204);
+  const contributionRow = testDatabase.prepare("SELECT status, criterion_json, judge_reason FROM contribution WHERE id = ?").get(contributionIdInteger);
+  assert.equal(contributionRow.status, "rejected");
+  assert.ok(contributionRow.criterion_json && contributionRow.judge_reason !== "old");
+});
+
 test("the judge failing leaves the contribution to the owner", async () => {
   verdictDict = null;
   const contributionIdInteger = await getStartedIdInteger(5);
@@ -158,8 +244,8 @@ test("Grafana reads the contributions' tokens by day, stream and model, with its
   assert.equal(usageRowList[1].output_tokens, 200 * usageRowList[1].call_count);
 });
 
-function getPanelResponse(methodString, pathString, bodyDict, cookieString = ownerCookieString) {
-  return getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}/api/cp${pathString}`, { method: methodString, headers: { Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), testWorkerEnvironment, {});
+function getPanelResponse(methodString, pathString, bodyDict, cookieString = ownerCookieString, workerEnvironment = testWorkerEnvironment) {
+  return getAccountApiResponse(new Request(`${SITE_ORIGIN_STRING}/api/cp${pathString}`, { method: methodString, headers: { Origin: SITE_ORIGIN_STRING, Cookie: cookieString }, body: bodyDict ? JSON.stringify(bodyDict) : undefined }), workerEnvironment, {});
 }
 
 async function getSignedUpCookieString(usernameString) {
@@ -168,7 +254,7 @@ async function getSignedUpCookieString(usernameString) {
 }
 
 async function getStartedIdInteger(issueInteger) {
-  const startResponse = await getPanelResponse("POST", "/contribution", { repositoryIdInteger: 1, issueInteger, issueTitleString: "Cart total is wrong", baseShaString: "a".repeat(40) });
+  const startResponse = await getPanelResponse("POST", "/contribution", { repositoryIdInteger: 1, issueInteger, issueTitleString: "Cart total is wrong" });
   return (await startResponse.json()).idInteger;
 }
 
@@ -191,8 +277,8 @@ async function getClaimedSessionDict() {
   return (await (await getClaimResponse()).json()).sessionDict;
 }
 
-function getFinishResponse({ runnerTokenString }, diffString) {
-  return getRunnerApiResponse("/api/runner/finish", runnerTokenString, { isFinished: true, testBeforeString: "passed", testAfterString: "passed", diffString, summaryString: "Fixed.", tbcCallInteger: 1, addedLineInteger: 2, removedLineInteger: 1 });
+function getFinishResponse({ runnerTokenString }, diffString, testAfterString = "passed") {
+  return getRunnerApiResponse("/api/runner/finish", runnerTokenString, { isFinished: true, testBeforeString: "passed", testAfterString, diffString, summaryString: "Fixed.", tbcCallInteger: 1, addedLineInteger: 2, removedLineInteger: 1 });
 }
 
 function getStatusString(contributionIdInteger) {
@@ -215,10 +301,25 @@ async function getGithubTokenString(claimDict = {}) {
 async function getStandInResponse(requestUrl, requestDict) {
   const urlString = String(requestUrl);
   if (urlString.endsWith("/.well-known/jwks")) return Response.json({ keys: [publicKeyDict] });
+  if (urlString === "https://api.github.com/graphql") return Response.json({ data: getGraphDict(JSON.parse(requestDict.body)) });
   if (!urlString.startsWith("https://bedrock-runtime.")) return new Response("no such stand-in", { status: 500 });
-  bedrockRequestDictList.push({ urlString, authorizationString: requestDict.headers.Authorization, bodyString: await new Response(requestDict.body).text() });
+  const bodyString = await new Response(requestDict.body).text();
+  bedrockRequestDictList.push({ urlString, authorizationString: requestDict.headers.Authorization, bodyString });
+  if (bodyString.includes("You choose open source issues")) return getTextResponse("claude-sonnet-5-6", assessmentByNameDict[bodyString.match(/project name=\\"([^\\]+)/)[1]]);
   if (urlString.includes("claude-sonnet-5-6")) return Response.json(AGENT_ANSWER_DICT);
-  return verdictDict ? Response.json({ model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(verdictDict) }], usage: { input_tokens: 500, output_tokens: 50 } }) : new Response("busy", { status: 503 });
+  if (!verdictDict) return new Response("busy", { status: 503 });
+  return getTextResponse("claude-opus-5-5", bodyString.includes("<torah>") ? LESSON_DICT : verdictDict);
+}
+
+function getTextResponse(modelString, answerDict) {
+  return Response.json({ model: modelString, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answerDict) }], usage: AGENT_ANSWER_DICT.usage });
+}
+
+function getGraphDict({ query: queryString, variables: variableDict }) {
+  if (queryString.includes("search(")) return { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: Object.keys(assessmentByNameDict).map((nameWithOwner) => ({ nameWithOwner })) } };
+  const branchDict = { name: "main", target: { oid: "a".repeat(40) } };
+  if (queryString.includes("issue(number")) return { repository: { isPrivate: false, ref: { target: { oid: "d".repeat(40) } }, defaultBranchRef: branchDict, issue: isIssueTaken ? TAKEN_ISSUE_DICT : FREE_ISSUE_DICT } };
+  return { repository: { nameWithOwner: `${variableDict.ownerString}/${variableDict.nameString}`, stargazerCount: 9000, description: "", defaultBranchRef: branchDict, rootTree: { entries: [{ name: "pom.xml" }] }, file0: { text: "AI help is fine." }, issues: { nodes: [FREE_ISSUE_DICT, TAKEN_ISSUE_DICT] } } };
 }
 
 // Reads AWS's event stream the way its SDK does: lengths first, both checksums checked, Claude's event in base64 inside.

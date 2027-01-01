@@ -1,15 +1,16 @@
-// Who may claim a session: only our own workflow, on the branch that deploys this site. GitHub signs a short-lived token for each run (OpenID Connect), so there is no secret to keep.
+// Who may claim a session: only our own workflow, on main. GitHub signs a short-lived token for each run (OpenID Connect), so there is no secret to keep.
 const ISSUER_STRING = "https://token.actions.githubusercontent.com";
 const REPOSITORY_STRING = "ilangranot/theboringcode-dev";
+const REF_STRING = "refs/heads/main";
 const WORKFLOW_PATH_STRING = ".github/workflows/contribute.yml";
 const SIGNING_ALGORITHM_DICT = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
 
 /**
  * Tells whether a token is from a run of our contribute workflow.
  *
- * @param {object} workerEnvironment Worker env with SITE_ORIGIN and ENVIRONMENT_NAME
+ * @param {object} workerEnvironment Worker env with SITE_ORIGIN
  * @param {string} tokenString the run's OpenID Connect token
- * @returns {Promise<boolean>} true when GitHub signed it for this site, this repo, this workflow and this site's branch, and it hasn't expired
+ * @returns {Promise<boolean>} true when GitHub signed it for this site, this repo, this workflow and main, and it hasn't expired
  */
 export async function isContributeWorkflow(workerEnvironment, tokenString) {
   const [headerString, claimString, signatureString] = tokenString.split(".");
@@ -23,10 +24,9 @@ export async function isContributeWorkflow(workerEnvironment, tokenString) {
 }
 
 function isExpectedRun(workerEnvironment, claimDict) {
-  const refString = workerEnvironment.ENVIRONMENT_NAME === "staging" ? "refs/heads/develop" : "refs/heads/main";
   const nowSecondInteger = Date.now() / 1000;
   return claimDict.iss === ISSUER_STRING && claimDict.aud === workerEnvironment.SITE_ORIGIN && claimDict.exp > nowSecondInteger && claimDict.nbf <= nowSecondInteger + 60
-    && claimDict.repository === REPOSITORY_STRING && claimDict.ref === refString && claimDict.job_workflow_ref === `${REPOSITORY_STRING}/${WORKFLOW_PATH_STRING}@${refString}`;
+    && claimDict.repository === REPOSITORY_STRING && claimDict.ref === REF_STRING && claimDict.job_workflow_ref === `${REPOSITORY_STRING}/${WORKFLOW_PATH_STRING}@${REF_STRING}`;
 }
 
 async function isSignedByGithub(keyIdString, signedString, signatureByteArray) {
