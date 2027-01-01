@@ -25,6 +25,7 @@
   "devDependencies": {
     "@tabler/core": "^1.8.7",
     "gifenc": "^1.0.3",
+    "oxigraph": "^0.5.14",
     "pngjs": "^7.0.0",
     "puppeteer-core": "^26.3.0",
     "vis-network": "^10.3.18",
@@ -33,6 +34,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@cloudflare/workers-oauth-provider": "^1.5.0",
-    "theboringcode-mcp": "https://codeload.github.com/ilangranot/theboringcode-mcp/tar.gz/6eea6627c4e9353998e55e995aa7ff03a94e453a"
+    "theboringcode-mcp": "https://codeload.github.com/ilangranot/theboringcode-mcp/tar.gz/b09bc993c93ef4acffa8feb67d52d374e286fde8"
   }
 }
