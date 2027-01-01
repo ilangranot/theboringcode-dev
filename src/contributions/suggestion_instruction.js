@@ -20,7 +20,7 @@ export async function getInstructionString(workerEnvironment) {
  * @returns {Promise<void>}
  * @throws {RangeError} if it is too long
  */
-export async function setInstruction(workerEnvironment, instructionString) {
+export async function setInstructionString(workerEnvironment, instructionString) {
   if (instructionString.length > MAX_INSTRUCTION_CHARACTER_INTEGER) throw new RangeError(`Instructions: ${MAX_INSTRUCTION_CHARACTER_INTEGER} characters at most.`);
   await workerEnvironment.DB.prepare("INSERT INTO contribution_control (id, suggestion_instruction) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET suggestion_instruction = excluded.suggestion_instruction").bind(instructionString.trim()).run();
 }

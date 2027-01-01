@@ -17,7 +17,7 @@ import type { ChangeRunner, Overview, SuggestionRow } from "@/lib/panel-types"
 export function SuggestionList({ overview, onChange }: { overview: Overview; onChange: ChangeRunner }) {
   const [isSearching, setIsSearching] = useState(false)
   const { suggestedLanguageString, minSuggestedStarInteger, maxSuggestionCheckInteger } = overview.settingDict
-  const projectString = overview.instructionString ? "Projects that fit your text below" : `${suggestedLanguageString} projects with ${minSuggestedStarInteger.toLocaleString("en-US")} stars or more`
+  const projectDescriptionString = overview.instructionString ? "Projects that fit your text below" : `${suggestedLanguageString} projects with ${minSuggestedStarInteger.toLocaleString("en-US")} stars or more`
   const addSuggestions = async () => {
     setIsSearching(true)
     await onChange(({ checkedInteger, foundInteger }) => `Looked at ${checkedInteger} projects, found ${foundInteger}.`, findSuggestions)
@@ -28,7 +28,7 @@ export function SuggestionList({ overview, onChange }: { overview: Overview; onC
     <Card>
       <CardHeader>
         <CardTitle>Suggested issues</CardTitle>
-        <CardDescription>{projectString}, if they don't forbid AI-written changes. Nobody is assigned to these issues, and nobody has a pull request for them.</CardDescription>
+        <CardDescription>{projectDescriptionString}, if they don't forbid AI-written changes. Nobody is assigned to these issues, and nobody has a pull request for them.</CardDescription>
         <CardAction><Button size="sm" disabled={isSearching} onClick={addSuggestions}>{isSearching ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />}{isSearching ? `Reading ${maxSuggestionCheckInteger} projects…` : "Find new suggestions"}</Button></CardAction>
       </CardHeader>
       <CardContent className="grid gap-4">

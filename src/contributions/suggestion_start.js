@@ -6,7 +6,7 @@ import { getStartedContributionDict } from "./contribution_start.js";
  *
  * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET, OWNER_USER_ID and ENVIRONMENT_NAME
  * @param {object} suggestionRow the open suggestion's row
- * @returns {Promise<{idInteger?: number, refusalString?: string}>} the contribution's id, or why it didn't start
+ * @returns {Promise<{idInteger?: number, refusalString?: string, isIssueTaken?: boolean}>} what getStartedContributionDict returned
  */
 export async function getStartedSuggestionDict(workerEnvironment, suggestionRow) {
   const { id: repositoryIdInteger } = await workerEnvironment.DB.prepare("INSERT INTO contribution_repository (full_name, image, setup_command, test_command, policy_url, base_branch, is_human_review_required, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "

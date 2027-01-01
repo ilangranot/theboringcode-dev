@@ -10,7 +10,7 @@ import { getPickedProjectDict } from "./project_picker.js";
 import { getInstructionString } from "./suggestion_instruction.js";
 
 // A project that turned AI away may change its mind.
-const REFUSAL_DAY_INTEGER = 90;
+export const REFUSAL_DAY_INTEGER = 90;
 // Long enough for new issues to come in.
 const RECENT_CHECK_DAY_INTEGER = 14;
 const OWN_ISSUE_QUERY_STRING = "SELECT issue_number FROM contribution_suggestion WHERE full_name = ?1 UNION SELECT issue_number FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id WHERE full_name = ?1";
@@ -26,34 +26,33 @@ const BUSY_QUERY_STRING = "SELECT full_name FROM contribution_suggestion WHERE s
 export async function getFoundSuggestionCountDict(workerEnvironment) {
   const instructionString = await getInstructionString(workerEnvironment);
   const fullNameList = await getNextProjectNameList(workerEnvironment, instructionString);
-  const suggestionRowList = await Promise.all(fullNameList.map((fullNameString) => getFoundSuggestionRow(workerEnvironment, fullNameString, instructionString).catch((projectError) => {
-    console.error("contributions: suggestion:", fullNameString, projectError.message);
-    return null;
-  })));
-  return { checkedInteger: fullNameList.length, foundInteger: suggestionRowList.filter(Boolean).length };
+  await Promise.all(fullNameList.map((fullNameString) => addFittingSuggestion(workerEnvironment, fullNameString, instructionString).catch((projectError) => console.error("contributions: suggestion:", fullNameString, projectError.message))));
+  // None of these projects had an open suggestion before.
+  const { results: openRowList } = await workerEnvironment.DB.prepare("SELECT full_name FROM contribution_suggestion WHERE status = 'open'").all();
+  return { checkedInteger: fullNameList.length, foundInteger: openRowList.filter(({ full_name: fullNameString }) => fullNameList.includes(fullNameString)).length };
 }
 
 /**
- * Looks at one project and saves a suggestion if it has a fitting issue that we never had before.
+ * Looks at one project, notes that it was looked at, and adds a suggestion if it has a fitting issue that we never had before.
  *
  * @param {object} workerEnvironment Worker env with DB, BEDROCK_API_KEY, KEY_ENCRYPTION_SECRET and OWNER_USER_ID
  * @param {string} fullNameString "owner/name"
  * @param {string} instructionString the owner's instructions; "" for none
- * @returns {Promise<object|null>} the new suggestion's row, or null when nothing fits
+ * @returns {Promise<void>}
  * @throws {Error} if GitHub or Claude doesn't answer
  */
-export async function getFoundSuggestionRow(workerEnvironment, fullNameString, instructionString) {
+export async function addFittingSuggestion(workerEnvironment, fullNameString, instructionString) {
   const projectDict = await getProjectWithNewIssuesDict(workerEnvironment, fullNameString);
   const assessmentDict = projectDict.issueDictList.length ? await getCountedAssessmentDict(workerEnvironment, projectDict, instructionString) : { isAiWelcomeBoolean: true, issueInteger: 0 };
   await workerEnvironment.DB.prepare("INSERT INTO contribution_check (full_name, is_ai_welcome, checked_at) VALUES (?, ?, ?) ON CONFLICT (full_name) DO UPDATE SET is_ai_welcome = excluded.is_ai_welcome, checked_at = excluded.checked_at")
     .bind(fullNameString, assessmentDict.isAiWelcomeBoolean ? 1 : 0, new Date().toISOString()).run();
   const issueDict = projectDict.issueDictList.find(({ number }) => number === assessmentDict.issueInteger);
-  if (!assessmentDict.isAiWelcomeBoolean || !issueDict || !isImageName(assessmentDict.imageString)) return null;
+  if (!assessmentDict.isAiWelcomeBoolean || !issueDict || !isImageName(assessmentDict.imageString)) return;
   const policyPathString = projectDict.fileDictList.some(({ pathString }) => pathString === assessmentDict.policyPathString) ? `/blob/${projectDict.defaultBranchString}/${assessmentDict.policyPathString}` : "";
-  return workerEnvironment.DB.prepare("INSERT INTO contribution_suggestion (full_name, star_count, issue_number, issue_title, reason, policy_url, policy_summary, is_human_review_required, base_branch, image, setup_command, test_command, status, created_at) "
-    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?) ON CONFLICT (full_name, issue_number) DO NOTHING RETURNING *")
+  await workerEnvironment.DB.prepare("INSERT INTO contribution_suggestion (full_name, star_count, issue_number, issue_title, reason, policy_url, policy_summary, is_human_review_required, base_branch, image, setup_command, test_command, status, created_at) "
+    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?) ON CONFLICT (full_name, issue_number) DO NOTHING")
     .bind(fullNameString, projectDict.starInteger, issueDict.number, issueDict.title.slice(0, 300), assessmentDict.reasonString, `https://github.com/${fullNameString}${policyPathString}`, assessmentDict.policySummaryString,
-      assessmentDict.isHumanReviewRequiredBoolean ? 1 : 0, assessmentDict.baseBranchString, assessmentDict.imageString, assessmentDict.setupCommandString, assessmentDict.testCommandString, new Date().toISOString()).first();
+      assessmentDict.isHumanReviewRequiredBoolean ? 1 : 0, assessmentDict.baseBranchString, assessmentDict.imageString, assessmentDict.setupCommandString, assessmentDict.testCommandString, new Date().toISOString()).run();
 }
 
 async function getNextProjectNameList(workerEnvironment, instructionString) {

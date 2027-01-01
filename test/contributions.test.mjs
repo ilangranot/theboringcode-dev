@@ -234,6 +234,13 @@ test("a repo that is switched on gets one issue at a time, rests after a failure
   assert.equal((await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: true })).status, 204);
   await startAutoPickedContributions({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" });
   assert.deepEqual(getStatusList(), [], "never on staging");
+  const pickWhen = async (setTrouble, endTrouble) => {
+    setTrouble();
+    await startAutoPickedContributions(testWorkerEnvironment);
+    endTrouble();
+  };
+  await pickWhen(() => { githubTokenString = null; }, () => { githubTokenString = "owner-token"; });
+  assert.deepEqual(getStatusList(), [], "GitHub was away, and the suggestion is still there");
   for (let runInteger = 0; runInteger < 2; runInteger += 1) await startAutoPickedContributions(testWorkerEnvironment);
   assert.deepEqual(getStatusList(), ["queued"], "the open suggestion, once");
   for (const restingStatusString of ["ready", "submitted", "failed", "closed"]) {
@@ -247,6 +254,10 @@ test("a repo that is switched on gets one issue at a time, rests after a failure
   await startAutoPickedContributions(testWorkerEnvironment);
   assert.deepEqual(getStatusList(), ["merged"], "its only free issue was ours already");
   assert.ok(getEmptyAtString());
+  testDatabase.prepare("UPDATE contribution_repository SET auto_pick_empty_at = NULL WHERE id = ?").run(repositoryIdInteger);
+  testDatabase.exec("UPDATE contribution_check SET is_ai_welcome = 0 WHERE full_name = 'lint/tool'");
+  await startAutoPickedContributions(testWorkerEnvironment);
+  assert.equal(getEmptyAtString(), null, "a project that turned AI away isn't read again");
   await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: false });
   setEverythingStopped();
 });

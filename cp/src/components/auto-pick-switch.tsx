@@ -19,7 +19,7 @@ export function AutoPickSwitch({ repositoryRow, onChange }: { repositoryRow: Rep
       <Switch id={switchIdString} checked={isOn} onCheckedChange={setAutoPick} />
       <div className="grid gap-1">
         <Label htmlFor={switchIdString}>Pick issues automatically</Label>
-        <p className="text-xs text-muted-foreground">{isOn && emptyAtString ? `Found no fitting issue on ${new Date(emptyAtString).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}; looks again a day later.` : "One at a time: the next one when the last is merged or dropped, or a week after one failed or was closed."}</p>
+        <p className="text-xs text-muted-foreground">{isOn && emptyAtString ? `Found no fitting issue on ${new Date(emptyAtString).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}; looks again a day later, or after 90 days if the project turns AI away.` : "One at a time: the next one when the last is merged or dropped, or a week after one failed or was closed."}</p>
       </div>
     </div>
   )
