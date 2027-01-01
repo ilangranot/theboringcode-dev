@@ -1,5 +1,6 @@
 import type { FormEvent } from "react"
 
+import { MessageQuote } from "@/components/message-quote"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -25,9 +26,7 @@ export function AnswerForm({ answerRow, isOwner, onChange }: { answerRow: Answer
   return (
     <form className="flex flex-col gap-3 rounded-xl border p-4" onSubmit={approveAnswer}>
       <h3 className="font-medium">What the project wrote</h3>
-      {answerRow.messageDictList.map(({ authorString, textString, sentAtString, pathString }) => (
-        <blockquote key={`${sentAtString} ${authorString} ${textString}`} className="border-l-2 pl-3 wrap-anywhere whitespace-pre-wrap"><span className="text-muted-foreground">{authorString}{pathString && ` on ${pathString}`}:</span> {textString}</blockquote>
-      ))}
+      {answerRow.messageDictList.map((messageDict) => <MessageQuote key={`${messageDict.sentAtString} ${messageDict.authorString} ${messageDict.textString}`} {...messageDict} />)}
       {answerRow.is_code_change_asked === 1 && <p className="text-muted-foreground">They ask for a change to the pull request. The answer alone doesn't make it.</p>}
       {answerRow.status === "drafted" && isOwner ? (
         <>
