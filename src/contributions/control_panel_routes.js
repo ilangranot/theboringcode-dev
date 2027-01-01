@@ -37,7 +37,7 @@ async function getOverviewResponse(_request, workerEnvironment, userRow) {
   const { results: suggestionRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_suggestion WHERE status = 'open' ORDER BY star_count DESC").all();
   const spendDict = await getSpendDict(workerEnvironment);
   return getJsonResponse({ isOwner: isOwnerRow(workerEnvironment, userRow), usernameString: userRow.username, settingDict: getContributionSettingDict(), spendDict, startRefusalString: getStartRefusalString(spendDict), repositoryRowList, suggestionRowList,
-    contributionList: contributionRowList.map((contributionRow) => ({ ...contributionRow, lessonRow: lessonRowList.find((lessonRow) => lessonRow.contribution_id === contributionRow.id) ?? null,
+    contributionList: contributionRowList.map(({ progress_json: progressJsonString, ...contributionRow }) => ({ ...contributionRow, progressDict: JSON.parse(progressJsonString), lessonRow: lessonRowList.find((lessonRow) => lessonRow.contribution_id === contributionRow.id) ?? null,
       sessionList: sessionRowList.filter((sessionRow) => sessionRow.contribution_id === contributionRow.id) })) });
 }
 

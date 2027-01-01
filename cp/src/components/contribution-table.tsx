@@ -3,7 +3,7 @@ import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { getCostDollarNumber, getDollarString, getTestString } from "@/lib/panel-format"
+import { getCostDollarNumber, getDollarString, getProgressString, getTestString } from "@/lib/panel-format"
 import { ARM_LABEL_DICT, type Arm, type ChangeRunner, type Contribution, type Overview } from "@/lib/panel-types"
 
 /**
@@ -26,11 +26,14 @@ export function ContributionTable({ overview, onOpen, onChange }: { overview: Ov
             <TableBody>
               {contributionList.map((contribution) => (
                 <TableRow key={contribution.id}>
-                  <TableCell className="max-w-96">
+                  <TableCell className="max-w-72">
                     <Button variant="link" className="h-auto max-w-full justify-start p-0 text-foreground" onClick={() => onOpen(contribution.id)}><span className="truncate">{contribution.issue_title}</span></Button>
                     <div className="text-xs text-muted-foreground">{getFullNameString(contribution)} #{contribution.issue_number}</div>
                   </TableCell>
-                  <TableCell><StatusBadge statusString={contribution.status} /></TableCell>
+                  <TableCell>
+                    <StatusBadge statusString={contribution.status} />
+                    {contribution.pull_request_url && <a className="mt-1 block max-w-44 text-xs whitespace-normal text-muted-foreground underline-offset-4 hover:underline" href={contribution.pull_request_url} target="_blank" rel="noreferrer">{getProgressString(contribution)}</a>}
+                  </TableCell>
                   <TableCell>{getPreferredString(contribution)}</TableCell>
                   <TableCell>{getArmTestString(contribution, "with_tbc")}</TableCell>
                   <TableCell>{getArmTestString(contribution, "without_tbc")}</TableCell>

@@ -2,6 +2,7 @@ import { ComparisonRubric } from "@/components/comparison-rubric"
 import { ContributionDiffs } from "@/components/contribution-diffs"
 import { DecisionButtons } from "@/components/decision-buttons"
 import { LessonForm } from "@/components/lesson-form"
+import { PullRequestCard } from "@/components/pull-request-card"
 import { SessionCard } from "@/components/session-card"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -32,10 +33,10 @@ export function ContributionSheet({ overview, contributionIdInteger, onClose, on
               <SheetDescription className="flex flex-wrap items-center gap-2">
                 <a className="underline underline-offset-4" href={`https://github.com/${fullNameString}/issues/${openContribution.issue_number}`} target="_blank" rel="noreferrer">{fullNameString} #{openContribution.issue_number}</a>
                 <StatusBadge statusString={openContribution.status} />
-                {openContribution.pull_request_url && <a className="underline underline-offset-4" href={openContribution.pull_request_url} target="_blank" rel="noreferrer">Pull request</a>}
               </SheetDescription>
             </SheetHeader>
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
+              <PullRequestCard contribution={openContribution} />
               <div className="grid gap-4 md:grid-cols-2">
                 {openContribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? openContribution.judge_score_with_tbc : openContribution.judge_score_without_tbc} />)}
               </div>
