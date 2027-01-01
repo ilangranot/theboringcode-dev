@@ -1,4 +1,4 @@
-// Turns the contributions approved in /cp (by the owner, or by their auto-approve switch) into pull requests from their GitHub account (gh's sign-in on this Mac), and brings back how far the earlier ones have come.
+// Turns the contributions approved in /cp (by the owner, or by their auto-approve switch) into pull requests from their GitHub account (gh's sign-in on this Mac), brings back how far the earlier ones have come, and sends the answers the owner approved.
 // Usage: node scripts/contributions/send_approved.mjs [production|staging]. Only an approved row is ever sent, never twice, and never when somebody else has a pull request for the issue. It runs every hour (npm run jobs:hourly).
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { WORK_FIELD_STRING, getTakenReasonString } from "../../src/contributions/issue_availability.js";
 import { getRowList, getSqlString, runStatements } from "../shared/d1_query.mjs";
 import { getCommandOutputString } from "../shared/shell_command.mjs";
+import { setAnswerProgress } from "./maintainer_answer.mjs";
+import { getMessageDictList } from "./pull_request_message.mjs";
 import { PROGRESS_FIELD_STRING, getProgressDict } from "./pull_request_progress.mjs";
 import { addSignedCommit } from "./signed_commit.mjs";
 
@@ -13,13 +15,14 @@ const environmentString = process.argv[2] ?? "production";
 const STATUS_BY_PULL_REQUEST_STATE_DICT = { MERGED: "merged", CLOSED: "closed" };
 const WAITING_QUERY_STRING = "SELECT contribution.id, contribution.status, full_name, base_branch, issue_number, issue_title, base_sha, is_auto_approved, model, summary, diff FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id "
   + "JOIN contribution_session ON contribution_id = contribution.id AND arm = 'with_tbc' WHERE contribution.status IN ('approved', 'ready')";
+const SENT_QUERY_STRING = "SELECT contribution.id, pull_request_url, contribution_answer.status AS answer_status, last_message_at, draft FROM contribution LEFT JOIN contribution_answer ON contribution_id = contribution.id WHERE contribution.status = 'submitted' OR contribution_answer.status = 'approved'";
 const ISSUE_QUERY_STRING = `query($ownerString: String!, $nameString: String!, $issueInteger: Int!) { repository(owner: $ownerString, name: $nameString) { issue(number: $issueInteger) { ${WORK_FIELD_STRING} } } }`;
 
 for (const contributionRow of await getRowList(environmentString, WAITING_QUERY_STRING)) await settleContribution(contributionRow).catch(setFailure);
-for (const { id, pull_request_url: pullRequestUrlString } of await getRowList(environmentString, "SELECT id, pull_request_url FROM contribution WHERE status = 'submitted'")) await setPullRequestStatusAndProgress(id, pullRequestUrlString).catch(setFailure);
+for (const contributionRow of await getRowList(environmentString, SENT_QUERY_STRING)) await setSentProgress(contributionRow).catch(setFailure);
 
 async function settleContribution(contributionRow) {
-  const { login: loginString } = JSON.parse(await getCommandOutputString("gh", ["api", "user"]));
+  const loginString = await getLoginString();
   const branchString = `theboringcode-issue-${contributionRow.issue_number}`;
   // An earlier run may have opened it and stopped before saving its address.
   const isOpened = contributionRow.status === "approved" && Boolean(await getOpenedPullRequestUrlString(contributionRow.full_name, loginString, branchString));
@@ -31,6 +34,16 @@ async function settleContribution(contributionRow) {
   if (!pullRequestUrlString) throw new Error(`GitHub doesn't list the pull request of ${contributionRow.full_name} ${branchString} yet; the next run saves it.`);
   await runStatements(environmentString, [`UPDATE contribution SET status = 'submitted', pull_request_url = ${getSqlString(pullRequestUrlString)} WHERE id = ${contributionRow.id}`]);
   console.log(`sent: ${pullRequestUrlString}`);
+}
+
+async function setSentProgress(contributionRow) {
+  const messageDictList = await getMessageDictList(contributionRow.pull_request_url, await getLoginString());
+  await setPullRequestStatusAndProgress(contributionRow, messageDictList);
+  await setAnswerProgress(environmentString, contributionRow, messageDictList);
+}
+
+async function getLoginString() {
+  return JSON.parse(await getCommandOutputString("gh", ["api", "user"])).login;
 }
 
 async function getIssueTakenReasonString({ full_name: fullNameString, issue_number: issueInteger }, loginString) {
@@ -63,10 +76,10 @@ async function openPullRequest(contributionRow, loginString, branchString) {
   }
 }
 
-async function setPullRequestStatusAndProgress(contributionIdInteger, pullRequestUrlString) {
+async function setPullRequestStatusAndProgress({ id: contributionIdInteger, pull_request_url: pullRequestUrlString }, messageDictList) {
   const pullRequestDict = JSON.parse(await getCommandOutputString("gh", ["pr", "view", pullRequestUrlString, "--json", PROGRESS_FIELD_STRING]));
   const statusString = STATUS_BY_PULL_REQUEST_STATE_DICT[pullRequestDict.state] ?? "submitted";
-  await runStatements(environmentString, [`UPDATE contribution SET status = '${statusString}', progress_json = ${getSqlString(JSON.stringify(getProgressDict(pullRequestDict)))}, progress_at = '${new Date().toISOString()}' WHERE id = ${contributionIdInteger}`]);
+  await runStatements(environmentString, [`UPDATE contribution SET status = '${statusString}', progress_json = ${getSqlString(JSON.stringify(getProgressDict(pullRequestDict, messageDictList)))}, progress_at = '${new Date().toISOString()}' WHERE id = ${contributionIdInteger}`]);
   console.log(`${statusString}: ${pullRequestUrlString}`);
 }
 

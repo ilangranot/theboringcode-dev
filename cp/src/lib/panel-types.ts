@@ -34,6 +34,7 @@ export type Contribution = {
   criterion_json: string | null
   taken_reason: string | null
   lessonRow: LessonRow | null
+  answerRow: AnswerRow | null
   pull_request_url: string | null
   progressDict: PullRequestProgress | null
   progress_at: string | null
@@ -54,6 +55,15 @@ export type PullRequestProgress = {
 export type Criterion = { criterionString: string; betterArmString: Arm | "tie"; textByArmDict: Record<Arm, string> }
 
 export type LessonRow = { contribution_id: number; principle: string; label: string; rule: string; problem: string; status: string; pull_request_url: string | null }
+
+export type AnswerRow = {
+  contribution_id: number
+  last_message_at: string
+  draft: string | null
+  is_code_change_asked: number
+  status: string
+  messageDictList: { authorString: string; textString: string; sentAtString: string; pathString: string | null }[]
+}
 
 export type SuggestionRow = { id: number; full_name: string; star_count: number; issue_number: number; issue_title: string; reason: string; policy_url: string; policy_summary: string }
 

@@ -1,6 +1,5 @@
 // "Find new suggestions" in /cp: projects that fit the saved instructions (without any, well-known ones in the control file's language) and take AI-written changes, each with one issue nobody works on.
-import { addTokenUsage } from "../stats/token_usage.js";
-import { CONTRIBUTION_STREAM_STRING } from "./bedrock_gateway.js";
+import { addClaudeCost } from "./claude_cost.js";
 import { isImageName } from "./container_image.js";
 import { getContributionSettingDict } from "./contribution_settings.js";
 import { getExistingProjectNameList, getKnownProjectNameList, getProjectDict } from "./github_graph.js";
@@ -68,7 +67,7 @@ async function getInstructedNameList(workerEnvironment, instructionString, close
   const recentCheckStartString = getDaysAgoString(RECENT_CHECK_DAY_INTEGER);
   const recentNameList = checkRowList.filter((checkRow) => checkRow.checked_at > recentCheckStartString).map((checkRow) => checkRow.full_name);
   const { fullNameList, usage } = await getPickedProjectDict(workerEnvironment, instructionString, [...new Set([...closedNameList, ...recentNameList])]);
-  await addSearchCost(workerEnvironment, usage);
+  await addClaudeCost(workerEnvironment, usage);
   return (await getExistingProjectNameList(workerEnvironment, fullNameList)).filter((fullNameString) => !recentNameList.includes(fullNameString));
 }
 
@@ -89,11 +88,6 @@ async function getProjectWithNewIssuesDict(workerEnvironment, fullNameString) {
 
 async function getCountedAssessmentDict(workerEnvironment, projectDict, instructionString) {
   const { assessmentDict, usage } = await getAssessmentDict(workerEnvironment, projectDict, instructionString);
-  await addSearchCost(workerEnvironment, usage);
+  await addClaudeCost(workerEnvironment, usage);
   return assessmentDict;
-}
-
-async function addSearchCost(workerEnvironment, usage) {
-  await workerEnvironment.DB.prepare("INSERT INTO contribution_search_cost (created_at, microdollar) VALUES (?, ?)").bind(new Date().toISOString(), usage.cost_microdollar).run();
-  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, usage.model, usage);
 }

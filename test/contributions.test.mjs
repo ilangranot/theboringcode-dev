@@ -9,6 +9,7 @@ mock.module("theboringcode-mcp/src/agent/torah_source.js", { namedExports: { get
 mock.module("../src/account/github_app.js", { namedExports: { ...await import("../src/account/github_app.js"), getUserAccessTokenString: async () => githubTokenString } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { getRunnerResponse } = await import("../src/contributions/runner_routes.js");
+const { addAnswerDrafts } = await import("../src/contributions/answer_draft.js");
 const { startAutoPickedContributions } = await import("../src/contributions/auto_pick.js");
 const { getControlPanelPageResponse } = await import("../src/contributions/control_panel_page.js");
 const { getContributionSettingDict } = await import("../src/contributions/contribution_settings.js");
@@ -274,6 +275,30 @@ test("the owner edits the rule a comparison taught and adds it to the Torah, onc
   assert.deepEqual({ ...lessonRow }, { rule: "Always test the empty case.", status: "approved" });
 });
 
+test("messages on a pull request get a drafted answer, which only the owner sends, and only for the messages they saw", async () => {
+  const contributionIdInteger = testDatabase.prepare("SELECT contribution_id FROM contribution_session WHERE arm = 'with_tbc' ORDER BY id LIMIT 1").get().contribution_id;
+  const sendAnswer = (changeDict, cookieString) => getPanelResponse("POST", "/answer", { contributionIdInteger, lastMessageAtString: "2027-01-01T03:00:00Z", isApproved: true, answerString: " Edited. ", ...changeDict }, cookieString);
+  const getAnswerRow = async () => (await (await getPanelResponse("GET", "")).json()).contributionList.find(({ id }) => id === contributionIdInteger).answerRow;
+  testDatabase.prepare("UPDATE contribution_control SET is_auto_approve_on = 1").run();
+  testDatabase.prepare("INSERT INTO contribution_answer (contribution_id, message_json, last_message_at, status) VALUES (?, ?, '2027-01-01T03:00:00Z', 'new')").run(contributionIdInteger, JSON.stringify([{ authorString: "maintainer", textString: "Why?" }]));
+  await addAnswerDrafts({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" });
+  assert.equal((await getAnswerRow()).status, "new", "staging drafts nothing");
+  const costRowCountInteger = testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count;
+  await addAnswerDrafts(testWorkerEnvironment);
+  assert.equal(testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count, costRowCountInteger + 1);
+  const { status, draft, is_code_change_asked, messageDictList } = await getAnswerRow();
+  assert.deepEqual([status, draft, is_code_change_asked, messageDictList[0].textString], ["drafted", "The loop ended one early.", 1, "Why?"]);
+  assert.equal((await sendAnswer({}, userCookieString)).status, 403);
+  assert.equal((await sendAnswer({ answerString: " " })).status, 400);
+  assert.equal((await sendAnswer({ isApproved: "yes" })).status, 400);
+  assert.equal((await sendAnswer({ lastMessageAtString: "2027-01-01T02:00:00Z" })).status, 409);
+  assert.equal((await sendAnswer({})).status, 204);
+  assert.equal((await sendAnswer({ isApproved: false })).status, 409);
+  const answerRow = await getAnswerRow();
+  assert.deepEqual([answerRow.status, answerRow.draft], ["approved", "Edited."]);
+  testDatabase.prepare("UPDATE contribution_control SET is_auto_approve_on = 0").run();
+});
+
 test("a comparison without a rubric can be made again, and only then", async () => {
   const { id: contributionIdInteger } = testDatabase.prepare("SELECT contribution.id FROM contribution JOIN contribution_session ON contribution_id = contribution.id AND arm = 'without_tbc' AND diff IS NOT NULL WHERE issue_number = 24").get();
   assert.equal((await getPanelResponse("POST", "/comparison", { contributionIdInteger })).status, 409);
@@ -361,6 +386,7 @@ async function getStandInResponse(requestUrl, requestDict) {
   if (!urlString.startsWith("https://bedrock-runtime.")) return new Response("no such stand-in", { status: 500 });
   const bodyString = await new Response(requestDict.body).text();
   bedrockRequestDictList.push({ urlString, authorizationString: requestDict.headers.Authorization, bodyString });
+  if (bodyString.includes("You draft the answer")) return getTextResponse("claude-opus-5-5", { answerString: "The loop ended one early.", isCodeChangeAskedBoolean: true });
   if (bodyString.includes("You name open source projects")) return getTextResponse("claude-sonnet-5-6", { fullNameStringList: pickedNameList });
   if (bodyString.includes("You choose open source issues")) return getTextResponse("claude-sonnet-5-6", assessmentByNameDict[bodyString.match(/project name=\\"([^\\]+)/)[1]]);
   if (urlString.includes("claude-sonnet-5-6")) return Response.json(AGENT_ANSWER_DICT);

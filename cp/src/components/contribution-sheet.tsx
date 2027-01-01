@@ -1,3 +1,4 @@
+import { AnswerForm } from "@/components/answer-form"
 import { ComparisonRubric } from "@/components/comparison-rubric"
 import { ContributionDiffs } from "@/components/contribution-diffs"
 import { DecisionButtons } from "@/components/decision-buttons"
@@ -13,7 +14,7 @@ import type { ChangeRunner, Contribution, Overview } from "@/lib/panel-types"
 type ContributionSheetProps = { overview: Overview; contributionIdInteger: number | null; onClose: () => void; onChange: ChangeRunner }
 
 /**
- * One contribution up close: both sessions, the judge's rubric, the rule it teaches, both changes, and the decision.
+ * One contribution up close: its pull request and the answer to it, both sessions, the judge's rubric, the rule it teaches, both changes, and the decision.
  *
  * @param props.overview the panel's data
  * @param props.contributionIdInteger the contribution to show; null for none
@@ -37,6 +38,7 @@ export function ContributionSheet({ overview, contributionIdInteger, onClose, on
             </SheetHeader>
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
               <PullRequestCard contribution={openContribution} />
+              {openContribution.answerRow && <AnswerForm key={`${openContribution.id} ${openContribution.answerRow.last_message_at} ${openContribution.answerRow.status}`} answerRow={openContribution.answerRow} isOwner={overview.isOwner} onChange={onChange} />}
               <div className="grid gap-4 md:grid-cols-2">
                 {openContribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? openContribution.judge_score_with_tbc : openContribution.judge_score_without_tbc} />)}
               </div>
