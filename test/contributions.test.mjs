@@ -240,8 +240,11 @@ test("a repo that is switched on gets one issue at a time, rests after a failure
   await startAutoPickedContributions(testWorkerEnvironment);
   githubTokenString = "owner-token";
   assert.deepEqual(getStatusList(), [], "GitHub was away, and the suggestion is still there");
+  testDatabase.prepare("UPDATE contribution_repository SET auto_pick_empty_at = '2026-01-01' WHERE id = ?").run(repositoryIdInteger);
   for (let runInteger = 0; runInteger < 2; runInteger += 1) await startAutoPickedContributions(testWorkerEnvironment);
   assert.deepEqual(getStatusList(), ["queued"], "the open suggestion, once");
+  const getEmptyAtString = () => testDatabase.prepare("SELECT auto_pick_empty_at FROM contribution_repository WHERE id = ?").get(repositoryIdInteger).auto_pick_empty_at;
+  assert.equal(getEmptyAtString(), null, "a pick ends the note that nothing fits");
   for (const restingStatusString of ["ready", "submitted", "failed", "closed"]) {
     setStatus(restingStatusString);
     bedrockRequestDictList.length = 0;
@@ -249,7 +252,6 @@ test("a repo that is switched on gets one issue at a time, rests after a failure
     assert.equal(bedrockRequestDictList.length, 0, restingStatusString);
   }
   setStatus("merged");
-  const getEmptyAtString = () => testDatabase.prepare("SELECT auto_pick_empty_at FROM contribution_repository WHERE id = ?").get(repositoryIdInteger).auto_pick_empty_at;
   await startAutoPickedContributions(testWorkerEnvironment);
   assert.deepEqual(getStatusList(), ["merged"], "its only free issue was ours already");
   assert.ok(getEmptyAtString());
