@@ -44,16 +44,17 @@ export async function setAutoPick(workerEnvironment, repositoryIdInteger, isOn) 
 async function startPickedIssue(workerEnvironment, { id: repositoryIdInteger, full_name: fullNameString }) {
   if (!await getOpenSuggestionRow(workerEnvironment, fullNameString)) await addFittingSuggestion(workerEnvironment, fullNameString, await getInstructionString(workerEnvironment));
   const suggestionRow = await getOpenSuggestionRow(workerEnvironment, fullNameString);
-  if (!suggestionRow) return setNothingFound(workerEnvironment, repositoryIdInteger);
+  if (!suggestionRow) return setEmptyAtString(workerEnvironment, repositoryIdInteger, new Date().toISOString());
   const { refusalString, isIssueTaken } = await getStartedSuggestionDict(workerEnvironment, suggestionRow);
   if (isIssueTaken) return setSuggestionStatus(workerEnvironment, suggestionRow.id, "dismissed");
   if (refusalString) throw new Error(refusalString);
+  await setEmptyAtString(workerEnvironment, repositoryIdInteger, null);
 }
 
 function getOpenSuggestionRow(workerEnvironment, fullNameString) {
   return workerEnvironment.DB.prepare("SELECT * FROM contribution_suggestion WHERE full_name = ? AND status = 'open' ORDER BY id LIMIT 1").bind(fullNameString).first();
 }
 
-async function setNothingFound(workerEnvironment, repositoryIdInteger) {
-  await workerEnvironment.DB.prepare("UPDATE contribution_repository SET auto_pick_empty_at = ? WHERE id = ?").bind(new Date().toISOString(), repositoryIdInteger).run();
+async function setEmptyAtString(workerEnvironment, repositoryIdInteger, emptyAtString) {
+  await workerEnvironment.DB.prepare("UPDATE contribution_repository SET auto_pick_empty_at = ? WHERE id = ?").bind(emptyAtString, repositoryIdInteger).run();
 }

@@ -56,10 +56,10 @@ export async function addFittingSuggestion(workerEnvironment, fullNameString, in
 }
 
 async function getNextProjectNameList(workerEnvironment, instructionString) {
-  const busyNameSet = new Set((await workerEnvironment.DB.prepare(BUSY_QUERY_STRING).all()).results.map(({ full_name: fullNameString }) => fullNameString));
+  const busyNameList = (await workerEnvironment.DB.prepare(BUSY_QUERY_STRING).all()).results.map(({ full_name: fullNameString }) => fullNameString);
   const { results: checkRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_check").all();
   const refusalEndString = getDaysAgoString(REFUSAL_DAY_INTEGER);
-  const closedNameList = [...busyNameSet, ...checkRowList.filter((checkRow) => !checkRow.is_ai_welcome && checkRow.checked_at >= refusalEndString).map((checkRow) => checkRow.full_name)];
+  const closedNameList = [...busyNameList, ...checkRowList.filter((checkRow) => !checkRow.is_ai_welcome && checkRow.checked_at >= refusalEndString).map((checkRow) => checkRow.full_name)];
   const candidateNameList = instructionString ? await getInstructedNameList(workerEnvironment, instructionString, closedNameList, checkRowList) : await getLanguageNameList(workerEnvironment, checkRowList);
   return candidateNameList.filter((fullNameString) => !closedNameList.includes(fullNameString)).slice(0, getContributionSettingDict().maxSuggestionCheckInteger);
 }
