@@ -25,7 +25,7 @@ export function ContributionSheet({ overview, contributionIdInteger, onClose, on
   const fullNameString = overview.repositoryRowList.find(({ id }) => id === openContribution?.repository_id)?.full_name
   return (
     <Sheet open={Boolean(openContribution)} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-5xl" onOpenAutoFocus={focusSheet}>
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-[min(96vw,110rem)]" onOpenAutoFocus={focusSheet}>
         {openContribution && (
           <>
             <SheetHeader className="pr-12">
