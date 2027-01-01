@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react"
 import { toast } from "sonner"
 
+import { AutoApprovalCard } from "@/components/auto-approval-card"
 import { ContributionSheet } from "@/components/contribution-sheet"
 import { ContributionTable } from "@/components/contribution-table"
 import { LimitTable } from "@/components/limit-table"
@@ -13,7 +14,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { getOverview, sendChange } from "@/lib/panel-api"
-import type { Overview } from "@/lib/panel-types"
+import type { ChangeRunner, Overview } from "@/lib/panel-types"
 
 const RELOAD_MILLISECOND_INTEGER = 10000
 
@@ -36,10 +37,10 @@ export function ControlPanel() {
   }, [])
 
   // Every change is followed by a reload, so the panel never shows a guess.
-  const runReportedChange = useCallback(async (doneString: string, runChange: () => Promise<void>) => {
+  const runReportedChange: ChangeRunner = useCallback(async (done, runChange) => {
     try {
-      await runChange()
-      toast.success(doneString)
+      const result = await runChange()
+      toast.success(typeof done === "string" ? done : done(result))
     } catch (changeError) {
       toast.error((changeError as Error).message)
     }
@@ -64,7 +65,8 @@ export function ControlPanel() {
             {errorString && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm text-destructive">{errorString}</p>}
             {!overview && !errorString && <p className="text-sm text-muted-foreground">Loading…</p>}
             {overview && sectionKey === "overview" && <><OverviewCards overview={overview} /><ScoreChart contributionList={overview.contributionList} /></>}
-            {overview && (sectionKey === "overview" || sectionKey === "contributions") && <ContributionTable overview={overview} onOpen={setOpenIdInteger} />}
+            {overview && sectionKey === "contributions" && <AutoApprovalCard overview={overview} onChange={runReportedChange} />}
+            {overview && (sectionKey === "overview" || sectionKey === "contributions") && <ContributionTable overview={overview} onOpen={setOpenIdInteger} onChange={runReportedChange} />}
             {overview && sectionKey === "repos" && <RepositoryList overview={overview} onChange={runReportedChange} />}
             {overview && sectionKey === "limits" && <LimitTable overview={overview} />}
           </main>

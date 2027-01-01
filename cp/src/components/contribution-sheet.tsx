@@ -1,21 +1,18 @@
-import { useEffect, useState } from "react"
-
-import { DiffView } from "@/components/diff-view"
+import { ComparisonRubric } from "@/components/comparison-rubric"
+import { ContributionDiffs } from "@/components/contribution-diffs"
+import { DecisionButtons } from "@/components/decision-buttons"
+import { LessonForm } from "@/components/lesson-form"
 import { SessionCard } from "@/components/session-card"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getDiffByArmDict, sendChange } from "@/lib/panel-api"
-import { type Arm, type ChangeRunner, type Contribution, type Overview } from "@/lib/panel-types"
-
-const ARM_LIST: Arm[] = ["with_tbc", "without_tbc"]
-const CHANGE_LABEL_DICT: Record<Arm, string> = { with_tbc: "Change with TBC", without_tbc: "Change without TBC" }
+import { sendChange } from "@/lib/panel-api"
+import type { ChangeRunner, Contribution, Overview } from "@/lib/panel-types"
 
 type ContributionSheetProps = { overview: Overview; contributionIdInteger: number | null; onClose: () => void; onChange: ChangeRunner }
 
 /**
- * One contribution up close: both sessions, the judge's reason, both changes, and the decision.
+ * One contribution up close: both sessions, the judge's rubric, the rule it teaches, both changes, and the decision.
  *
  * @param props.overview the panel's data
  * @param props.contributionIdInteger the contribution to show; null for none
@@ -25,10 +22,9 @@ type ContributionSheetProps = { overview: Overview; contributionIdInteger: numbe
 export function ContributionSheet({ overview, contributionIdInteger, onClose, onChange }: ContributionSheetProps) {
   const openContribution = overview.contributionList.find(({ id }) => id === contributionIdInteger)
   const fullNameString = overview.repositoryRowList.find(({ id }) => id === openContribution?.repository_id)?.full_name
-  const sendDecision = (isApproved: boolean) => onChange(isApproved ? "Approved. The pull request is sent at the next run." : "Rejected. Nothing is sent.", () => sendChange("POST", "/decision", { contributionIdInteger, isApproved }))
   return (
     <Sheet open={Boolean(openContribution)} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-5xl">
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-5xl" onOpenAutoFocus={focusSheet}>
         {openContribution && (
           <>
             <SheetHeader className="pr-12">
@@ -43,10 +39,12 @@ export function ContributionSheet({ overview, contributionIdInteger, onClose, on
               <div className="grid gap-4 md:grid-cols-2">
                 {openContribution.sessionList.map((sessionRow) => <SessionCard key={sessionRow.id} sessionRow={sessionRow} scoreInteger={sessionRow.arm === "with_tbc" ? openContribution.judge_score_with_tbc : openContribution.judge_score_without_tbc} />)}
               </div>
-              {openContribution.judge_reason && <div className="rounded-lg border p-4"><h3 className="font-medium">Blind comparison</h3><p className="mt-1 text-muted-foreground">{openContribution.judge_reason}</p></div>}
+              {openContribution.taken_reason && <p className="rounded-lg border p-4">Not sent: {openContribution.taken_reason}</p>}
+              <ComparisonRubric contribution={openContribution} onChange={onChange} />
+              {openContribution.lessonRow && <LessonForm key={`${openContribution.id} ${openContribution.lessonRow.status}`} lessonRow={openContribution.lessonRow} isOwner={overview.isOwner} onChange={onChange} />}
               <ContributionDiffs key={`${openContribution.id} ${openContribution.status}`} contributionIdInteger={openContribution.id} />
             </div>
-            <ContributionActions contribution={openContribution} isOwner={overview.isOwner} onDecide={sendDecision} onStop={() => onChange("Stopped.", () => sendChange("POST", "/stop", { contributionIdInteger }))} />
+            <ContributionActions contribution={openContribution} overview={overview} onChange={onChange} />
           </>
         )}
       </SheetContent>
@@ -54,30 +52,20 @@ export function ContributionSheet({ overview, contributionIdInteger, onClose, on
   )
 }
 
-function ContributionDiffs({ contributionIdInteger }: { contributionIdInteger: number }) {
-  const [diffByArmDict, setDiffByArmDict] = useState<Partial<Record<Arm, string>>>({})
-  const [errorString, setErrorString] = useState("")
-  useEffect(() => {
-    getDiffByArmDict(contributionIdInteger).then(setDiffByArmDict, (loadError: Error) => setErrorString(loadError.message))
-  }, [contributionIdInteger])
-  if (errorString) return <p role="alert" className="text-destructive">{errorString}</p>
-  return (
-    <Tabs defaultValue="with_tbc" className="pb-4">
-      <TabsList>{ARM_LIST.map((arm) => <TabsTrigger key={arm} value={arm}>{CHANGE_LABEL_DICT[arm]}</TabsTrigger>)}</TabsList>
-      {ARM_LIST.map((arm) => <TabsContent key={arm} value={arm}><DiffView diffString={diffByArmDict[arm] ?? ""} /></TabsContent>)}
-    </Tabs>
-  )
+// Without this the focus goes to the first field, which is far down, and the sheet opens scrolled.
+function focusSheet(focusEvent: Event) {
+  focusEvent.preventDefault()
+  ;(focusEvent.currentTarget as HTMLElement).focus()
 }
 
-function ContributionActions({ contribution, isOwner, onDecide, onStop }: { contribution: Contribution; isOwner: boolean; onDecide: (isApproved: boolean) => void; onStop: () => void }) {
-  if (["queued", "running"].includes(contribution.status)) return <SheetFooter className="border-t sm:flex-row"><Button variant="destructive" onClick={onStop}>Stop both sessions</Button></SheetFooter>
+function ContributionActions({ contribution, overview, onChange }: { contribution: Contribution; overview: Overview; onChange: ChangeRunner }) {
+  if (["queued", "running"].includes(contribution.status)) return <SheetFooter className="border-t sm:flex-row"><Button variant="destructive" onClick={() => onChange("Stopped.", () => sendChange("POST", "/stop", { contributionIdInteger: contribution.id }))}>Stop both sessions</Button></SheetFooter>
   if (contribution.status !== "ready") return null
-  if (!isOwner) return <SheetFooter className="border-t text-muted-foreground">Only the owner decides: the pull request comes from their GitHub account.</SheetFooter>
+  if (!overview.isOwner) return <SheetFooter className="border-t text-muted-foreground">Only the owner decides: the pull request comes from their GitHub account.</SheetFooter>
   return (
     <SheetFooter className="border-t sm:flex-row sm:items-center">
-      <Button onClick={() => onDecide(true)}>Approve for a pull request</Button>
-      <Button variant="outline" onClick={() => onDecide(false)}>Reject</Button>
-      <p className="text-muted-foreground">Approving sends the change made with TBC, from your GitHub account, and says that you read it.</p>
+      <DecisionButtons contribution={contribution} isOwner={overview.isOwner} onChange={onChange} />
+      <p className="text-muted-foreground">Sends the change made with TBC from your GitHub account, and says that AI wrote it and a person approved it.</p>
     </SheetFooter>
   )
 }

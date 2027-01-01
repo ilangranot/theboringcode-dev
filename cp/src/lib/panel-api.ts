@@ -1,5 +1,5 @@
 // Calls to the panel's own API and, straight from the admin's browser, to GitHub's public one.
-import type { Arm, Issue, Overview } from "@/lib/panel-types"
+import type { Arm, Issue, Overview, SuggestionCount } from "@/lib/panel-types"
 
 /**
  * Loads everything the panel shows.
@@ -48,18 +48,13 @@ export async function getIssueList(fullNameString: string): Promise<Issue[]> {
 }
 
 /**
- * Queues an issue for both sessions, from the repo's newest commit.
+ * Looks at the next projects for issues worth solving; it takes a minute or two.
  *
- * @param repositoryIdInteger the repo's id in the panel
- * @param fullNameString the repo, "owner/name"
- * @param issue the issue
- * @throws {Error} if GitHub or the panel refuses
+ * @returns how many projects were looked at, and how many suggestions came of it
+ * @throws {Error} with the API's own words when it refuses
  */
-export async function startContribution(repositoryIdInteger: number, fullNameString: string, issue: Issue): Promise<void> {
-  const commitResponse = await fetch(`https://api.github.com/repos/${fullNameString}/commits/HEAD`)
-  if (!commitResponse.ok) throw new Error(`GitHub answered ${commitResponse.status} for ${fullNameString}.`)
-  const { sha: baseShaString } = await commitResponse.json()
-  await sendChange("POST", "/contribution", { repositoryIdInteger, issueInteger: issue.number, issueTitleString: issue.title, baseShaString })
+export async function findSuggestions(): Promise<SuggestionCount> {
+  return (await getPanelResponse("POST", "/suggestions", {})).json()
 }
 
 async function getPanelResponse(methodString: string, pathString: string, bodyDict?: object): Promise<Response> {

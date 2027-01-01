@@ -2,7 +2,7 @@
 import type { Contribution, SessionRow } from "@/lib/panel-types"
 
 const STATUS_LABEL_DICT: Record<string, string> = { queued: "Queued", running: "Running", judging: "Comparing", ready: "Needs your decision", approved: "Approved, not sent yet", submitted: "Pull request open", merged: "Merged",
-  closed: "Closed by maintainers", rejected: "Rejected", failed: "Failed", stopped: "Stopped", finished: "Finished" }
+  closed: "Closed by maintainers", rejected: "Rejected", taken: "Somebody else is on it", failed: "Failed", stopped: "Stopped", finished: "Finished" }
 const TEST_LABEL_DICT: Record<string, string> = { passed: "pass", failed: "fail", not_run: "not run" }
 
 /**

@@ -2,12 +2,13 @@ import { useState } from "react"
 
 import { IssueSheet } from "@/components/issue-sheet"
 import { RepositoryForm } from "@/components/repository-form"
+import { SuggestionList } from "@/components/suggestion-list"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ChangeRunner, Overview, RepositoryRow } from "@/lib/panel-types"
 
 /**
- * The repos we contribute to: pick an issue of one, or add another.
+ * Suggested issues, and the repos we contribute to: pick an issue of one, or add another.
  *
  * @param props.overview the panel's data
  * @param props.onChange runs a change and reloads
@@ -16,6 +17,7 @@ export function RepositoryList({ overview, onChange }: { overview: Overview; onC
   const [openRepositoryRow, setOpenRepositoryRow] = useState<RepositoryRow | null>(null)
   return (
     <>
+      <SuggestionList overview={overview} onChange={onChange} />
       <div className="grid gap-4 @3xl/main:grid-cols-2">
         {overview.repositoryRowList.map((repositoryRow) => (
           <Card key={repositoryRow.id}>
