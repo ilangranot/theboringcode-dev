@@ -22,5 +22,6 @@ export async function getInstructionString(workerEnvironment) {
  */
 export async function setInstructionString(workerEnvironment, instructionString) {
   if (instructionString.length > MAX_INSTRUCTION_CHARACTER_INTEGER) throw new RangeError(`Instructions: ${MAX_INSTRUCTION_CHARACTER_INTEGER} characters at most.`);
-  await workerEnvironment.DB.prepare("INSERT INTO contribution_control (id, suggestion_instruction) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET suggestion_instruction = excluded.suggestion_instruction").bind(instructionString.trim()).run();
+  // The live table is from before is_paused had a default.
+  await workerEnvironment.DB.prepare("INSERT INTO contribution_control (id, is_paused, suggestion_instruction) VALUES (1, 0, ?) ON CONFLICT (id) DO UPDATE SET suggestion_instruction = excluded.suggestion_instruction").bind(instructionString.trim()).run();
 }
