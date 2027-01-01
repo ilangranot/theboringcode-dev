@@ -2,12 +2,12 @@
 
 // Where a question, and where a review, can reach a new rule of each chapter.
 const DECISION_DICT_BY_PRINCIPLE_DICT = {
-  naming: { topicString: "which_naming_topic", problemString: "is_type_missing" },
-  minimal_loc: { topicString: "which_size_topic", problemString: "is_code_needless" },
-  structure: { topicString: "which_structure_topic", problemString: "which_structure_problem" },
-  docs: { topicString: "which_docs_topic", problemString: "which_doc_problem" },
-  standards: { topicString: "what_is_asked", problemString: "is_below_best_practice" },
-  self_explanatory: { topicString: "which_boring_topic", problemString: "which_clarity_problem" },
+  naming: { topicDecisionIdString: "which_naming_topic", problemDecisionIdString: "is_type_missing" },
+  minimal_loc: { topicDecisionIdString: "which_size_topic", problemDecisionIdString: "is_code_needless" },
+  structure: { topicDecisionIdString: "which_structure_topic", problemDecisionIdString: "which_structure_problem" },
+  docs: { topicDecisionIdString: "which_docs_topic", problemDecisionIdString: "which_doc_problem" },
+  standards: { topicDecisionIdString: "what_is_asked", problemDecisionIdString: "is_below_best_practice" },
+  self_explanatory: { topicDecisionIdString: "which_boring_topic", problemDecisionIdString: "which_clarity_problem" },
 };
 // Answers for when no other one fits: a new answer goes above them.
 const LAST_ANSWER_KEY_LIST = ["no", "none", "other_engineering"];
@@ -33,9 +33,9 @@ export function getRuleIdString(labelString) {
 export function getTaughtGraphDict({ torahString, decisionString }, lessonRow) {
   const ruleIdString = getRuleIdString(lessonRow.label);
   if (`${torahString}${decisionString}`.includes(`\nt:${ruleIdString} `)) throw new Error(`The Torah has a rule named ${ruleIdString} already.`);
-  const { topicString, problemString } = DECISION_DICT_BY_PRINCIPLE_DICT[lessonRow.principle];
-  const topicGraphString = getGraphWithAnswerString(decisionString, topicString, ruleIdString, lessonRow.label);
-  return { torahString: getTorahWithRuleString(torahString, ruleIdString, lessonRow), decisionString: getGraphWithAnswerString(topicGraphString, problemString, ruleIdString, lessonRow.problem) };
+  const { topicDecisionIdString, problemDecisionIdString } = DECISION_DICT_BY_PRINCIPLE_DICT[lessonRow.principle];
+  const topicGraphString = getGraphWithAnswerString(decisionString, topicDecisionIdString, ruleIdString, lessonRow.label);
+  return { torahString: getTorahWithRuleString(torahString, ruleIdString, lessonRow), decisionString: getGraphWithAnswerString(topicGraphString, problemDecisionIdString, ruleIdString, lessonRow.problem) };
 }
 
 function getTorahWithRuleString(torahString, ruleIdString, { principle: principleString, label: labelString, rule: ruleString }) {

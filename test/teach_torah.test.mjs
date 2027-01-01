@@ -41,10 +41,11 @@ test("a rule joins its chapter, and a review and a question reach it", async () 
     const graphDict = getTaughtGraphDict({ torahString, decisionString }, { ...LESSON_ROW, principle: principleString });
     assert.ok(graphDict.torahString.replace(/t:order \d+/g, "t:order N").includes(getExpectedRuleString(principleString)));
     const torahStore = await getTorahStore(graphDict);
-    const [problemAnswerList, topicAnswerList] = walkStringList.map((walkString) => getLastAnswerList(torahStore, walkString));
-    assert.ok(problemAnswerList.some(({ labelString }) => labelString === LESSON_ROW.problem));
-    assert.ok(topicAnswerList.some(({ labelString }) => labelString === LESSON_ROW.label));
-    assert.match(problemAnswerList.at(-1).keyString, /^no(ne)?$/);
+    const [reviewDict, questionDict] = walkStringList.map((walkString) => getWalkedDict(torahStore, walkString));
+    assert.deepEqual([reviewDict.leafIdString, questionDict.leafIdString], ["test_the_empty_case", "test_the_empty_case"]);
+    assert.ok(reviewDict.lastAnswerDictList.some(({ labelString }) => labelString === LESSON_ROW.problem));
+    assert.ok(questionDict.lastAnswerDictList.some(({ labelString }) => labelString === LESSON_ROW.label));
+    assert.match(reviewDict.lastAnswerDictList.at(-1).keyString, /^no(ne)?$/);
   }
 });
 
@@ -86,12 +87,11 @@ async function getTorahStore(graphDict) {
   return torahStore;
 }
 
-function getLastAnswerList(torahStore, walkString) {
+function getWalkedDict(torahStore, walkString) {
   const [treeIdString, stepListString] = walkString.split(": ");
   const stepDictList = stepListString.split(" > ").map((stepString) => stepString.split("=")).map(([stepDecisionString, answerString]) => ({ decisionString: stepDecisionString, answerString }));
   const treeDict = getDecisionTreeList(torahStore).find(({ idString }) => idString === treeIdString);
-  assert.equal(getWalkDict(torahStore, treeDict, stepDictList).leafDict.idString, "test_the_empty_case");
-  return getDecisionNode(torahStore, stepDictList.at(-1).decisionString).answerDictList;
+  return { leafIdString: getWalkDict(torahStore, treeDict, stepDictList).leafDict.idString, lastAnswerDictList: getDecisionNode(torahStore, stepDictList.at(-1).decisionString).answerDictList };
 }
 
 async function runTeacher(rowList, viewedPullRequestDict = {}) {
