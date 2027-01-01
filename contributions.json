@@ -6,7 +6,7 @@
   "judgeModelString": "claude-opus-5-5",
   "judgeEffortString": "medium",
   "maxSessionDollarNumber": 2,
-  "maxDailyDollarNumber": 10,
+  "maxDailyDollarNumber": 25,
   "maxTotalDollarNumber": 100,
   "maxDailySessionInteger": 10,
   "maxParallelSessionInteger": 2,

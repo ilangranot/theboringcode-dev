@@ -9,6 +9,7 @@ mock.module("theboringcode-mcp/src/agent/torah_source.js", { namedExports: { get
 mock.module("../src/account/github_app.js", { namedExports: { ...await import("../src/account/github_app.js"), getUserAccessTokenString: async () => githubTokenString } });
 const { getAccountApiResponse } = await import("../src/account/account_routes.js");
 const { getRunnerResponse } = await import("../src/contributions/runner_routes.js");
+const { startAutoPickedContributions } = await import("../src/contributions/auto_pick.js");
 const { getControlPanelPageResponse } = await import("../src/contributions/control_panel_page.js");
 const { getContributionSettingDict } = await import("../src/contributions/contribution_settings.js");
 
@@ -19,6 +20,8 @@ const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", s
 const AGENT_ANSWER_DICT = { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 200 },
   content: [{ type: "thinking", thinking: "Hm.", signature: "c2ln" }, { type: "text", text: "I’ll fix it ✓" }, { type: "tool_use", id: "tool_1", name: "Edit", input: { file_path: "cart.js" } }] };
 const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
+// As the live databases have it, without a default.
+testDatabase.exec("CREATE TABLE contribution_control (id INTEGER PRIMARY KEY CHECK (id = 1), is_paused INTEGER NOT NULL, is_auto_approve_on INTEGER NOT NULL DEFAULT 0, suggestion_instruction TEXT)");
 const testWorkerEnvironment = { DB: testDatabaseBinding, OWNER_USER_ID: "1", SITE_ORIGIN: SITE_ORIGIN_STRING, MCP_ORIGIN: "https://mcp.theboringcode.dev", BEDROCK_API_KEY: "real-key", STATS_API_TOKEN: "grafana-token",
   ASSETS: { fetch: async (request) => new Response(new URL(request.url).pathname) } };
 const settingDict = getContributionSettingDict();
@@ -32,6 +35,7 @@ const ASSESSMENT_DICT = { isAiWelcomeBoolean: true, isHumanReviewRequiredBoolean
   setupCommandString: "mvn -q install", testCommandString: "mvn -q test", baseBranchString: "dev" };
 let assessmentByNameDict = {};
 let isIssueTaken = false;
+let pickedNameList = [];
 let verdictDict = { reasonString: "ALPHA is smaller than BETA.", alphaScoreInteger: 8, betaScoreInteger: 5, preferredString: "ALPHA", criterionDictList: [{ criterionString: "Tested", alphaString: "ALPHA has a test.", betaString: "No test.", betterString: "ALPHA" }] };
 mock.method(globalThis, "fetch", getStandInResponse);
 after(() => mock.restoreAll());
@@ -207,6 +211,58 @@ test("the search suggests a free issue of a project that takes AI's work, and st
   setEverythingStopped();
 });
 
+test("saved instructions choose the projects and reach the assessment, and names GitHub doesn't know are dropped", async () => {
+  assert.equal((await getPanelResponse("PUT", "/instruction", { instructionString: 1 })).status, 400);
+  assert.equal((await getPanelResponse("PUT", "/instruction", { instructionString: "x".repeat(10001) })).status, 400);
+  assert.equal((await getPanelResponse("PUT", "/instruction", { instructionString: "Linters with strict tests. " })).status, 204);
+  assert.equal((await (await getPanelResponse("GET", "")).json()).instructionString, "Linters with strict tests.");
+  assessmentByNameDict = { "lint/tool": ASSESSMENT_DICT, "big/unasked": ASSESSMENT_DICT };
+  pickedNameList = ["Lint/Tool", "made/up", "not a name"];
+  bedrockRequestDictList.length = 0;
+  assert.deepEqual(await (await getPanelResponse("POST", "/suggestions", {})).json(), { checkedInteger: 1, foundInteger: 1 });
+  assert.match(bedrockRequestDictList[0].bodyString, /Leave out: [^"]*big\/no-ai/);
+  assert.match(bedrockRequestDictList[1].bodyString, /owner_instructions>\\nLinters with strict tests/);
+  assert.deepEqual(await (await getPanelResponse("POST", "/suggestions", {})).json(), { checkedInteger: 0, foundInteger: 0 }, "it has an open suggestion now");
+});
+
+test("a repo that is switched on gets one issue at a time, rests after a failure, and never gets an old issue again", async () => {
+  const { id: repositoryIdInteger } = testDatabase.prepare("INSERT INTO contribution_repository (full_name, image, setup_command, test_command, policy_url, created_at) VALUES ('lint/tool', 'node:24', 'x', 'x', 'x', 'x') RETURNING id").get();
+  const getStatusList = () => testDatabase.prepare("SELECT status FROM contribution WHERE repository_id = ? ORDER BY id").all(repositoryIdInteger).map(({ status }) => status);
+  const setStatus = (statusString) => testDatabase.prepare("UPDATE contribution SET status = ? WHERE repository_id = ?").run(statusString, repositoryIdInteger);
+  await startAutoPickedContributions(testWorkerEnvironment);
+  assert.deepEqual(getStatusList(), [], "off at first");
+  assert.equal((await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: "yes" })).status, 400);
+  assert.equal((await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger: 999, isOn: true })).status, 404);
+  assert.equal((await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: true })).status, 204);
+  await startAutoPickedContributions({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" });
+  assert.deepEqual(getStatusList(), [], "never on staging");
+  githubTokenString = null;
+  await startAutoPickedContributions(testWorkerEnvironment);
+  githubTokenString = "owner-token";
+  assert.deepEqual(getStatusList(), [], "GitHub was away, and the suggestion is still there");
+  testDatabase.prepare("UPDATE contribution_repository SET auto_pick_empty_at = '2026-01-01' WHERE id = ?").run(repositoryIdInteger);
+  for (let runInteger = 0; runInteger < 2; runInteger += 1) await startAutoPickedContributions(testWorkerEnvironment);
+  assert.deepEqual(getStatusList(), ["queued"], "the open suggestion, once");
+  const getEmptyAtString = () => testDatabase.prepare("SELECT auto_pick_empty_at FROM contribution_repository WHERE id = ?").get(repositoryIdInteger).auto_pick_empty_at;
+  assert.equal(getEmptyAtString(), null, "a pick ends the note that nothing fits");
+  for (const restingStatusString of ["ready", "submitted", "failed", "closed"]) {
+    setStatus(restingStatusString);
+    bedrockRequestDictList.length = 0;
+    await startAutoPickedContributions(testWorkerEnvironment);
+    assert.equal(bedrockRequestDictList.length, 0, restingStatusString);
+  }
+  setStatus("merged");
+  await startAutoPickedContributions(testWorkerEnvironment);
+  assert.deepEqual(getStatusList(), ["merged"], "its only free issue was ours already");
+  assert.ok(getEmptyAtString());
+  testDatabase.prepare("UPDATE contribution_repository SET auto_pick_empty_at = NULL WHERE id = ?").run(repositoryIdInteger);
+  testDatabase.exec("UPDATE contribution_check SET is_ai_welcome = 0 WHERE full_name = 'lint/tool'");
+  await startAutoPickedContributions(testWorkerEnvironment);
+  assert.equal(getEmptyAtString(), null, "a project that turned AI away isn't read again");
+  await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: false });
+  setEverythingStopped();
+});
+
 test("the owner edits the rule a comparison taught and adds it to the Torah, once", async () => {
   const { contribution_id: contributionIdInteger } = testDatabase.prepare("SELECT contribution_id FROM contribution_lesson LIMIT 1").get();
   const lessonDict = { contributionIdInteger, ...LESSON_DICT, ruleString: "Always test the empty case." };
@@ -305,6 +361,7 @@ async function getStandInResponse(requestUrl, requestDict) {
   if (!urlString.startsWith("https://bedrock-runtime.")) return new Response("no such stand-in", { status: 500 });
   const bodyString = await new Response(requestDict.body).text();
   bedrockRequestDictList.push({ urlString, authorizationString: requestDict.headers.Authorization, bodyString });
+  if (bodyString.includes("You name open source projects")) return getTextResponse("claude-sonnet-5-6", { fullNameStringList: pickedNameList });
   if (bodyString.includes("You choose open source issues")) return getTextResponse("claude-sonnet-5-6", assessmentByNameDict[bodyString.match(/project name=\\"([^\\]+)/)[1]]);
   if (urlString.includes("claude-sonnet-5-6")) return Response.json(AGENT_ANSWER_DICT);
   if (!verdictDict) return new Response("busy", { status: 503 });
@@ -316,7 +373,7 @@ function getTextResponse(modelString, answerDict) {
 }
 
 function getGraphDict({ query: queryString, variables: variableDict }) {
-  if (queryString.includes("search(")) return { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: Object.keys(assessmentByNameDict).map((nameWithOwner) => ({ nameWithOwner })) } };
+  if (queryString.includes("search(")) return { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: Object.keys(assessmentByNameDict).filter((fullNameString) => !variableDict.searchString.includes("repo:") || variableDict.searchString.toLowerCase().includes(`repo:${fullNameString} `)).map((nameWithOwner) => ({ nameWithOwner })) } };
   const branchDict = { name: "main", target: { oid: "a".repeat(40) } };
   if (queryString.includes("issue(number")) return { repository: { isPrivate: false, ref: { target: { oid: "d".repeat(40) } }, defaultBranchRef: branchDict, issue: isIssueTaken ? TAKEN_ISSUE_DICT : FREE_ISSUE_DICT } };
   return { repository: { nameWithOwner: `${variableDict.ownerString}/${variableDict.nameString}`, stargazerCount: 9000, description: "", defaultBranchRef: branchDict, rootTree: { entries: [{ name: "pom.xml" }] }, file0: { text: "AI help is fine." }, issues: { nodes: [FREE_ISSUE_DICT, TAKEN_ISSUE_DICT] } } };

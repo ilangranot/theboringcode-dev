@@ -1,5 +1,6 @@
 // What the panel reads from GitHub, through the owner's own GitHub connection (/account): well-known projects, their rules for contributors, and the issues nobody works on. Public projects only, and nothing is ever written.
 import { getUserAccessTokenString } from "../account/github_app.js";
+import { isFullName } from "./full_name.js";
 import { WORK_FIELD_STRING, getTakenReasonString } from "./issue_availability.js";
 
 const GRAPHQL_URL_STRING = "https://api.github.com/graphql";
@@ -32,6 +33,23 @@ export async function getKnownProjectNameList(workerEnvironment, languageString,
     pageInfo = searchDict.pageInfo;
   }
   return fullNameList;
+}
+
+/**
+ * Keeps the names that are active public projects.
+ *
+ * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET and OWNER_USER_ID
+ * @param {string[]} fullNameList up to 100 names, "owner/name"
+ * @returns {Promise<string[]>} those that exist, as GitHub writes them, in the same order; a project that was renamed is left out
+ * @throws {Error} if GitHub isn't connected or refuses
+ */
+export async function getExistingProjectNameList(workerEnvironment, fullNameList) {
+  const validNameList = fullNameList.filter(isFullName);
+  if (!validNameList.length) return [];
+  const searchString = `${validNameList.map((fullNameString) => `repo:${fullNameString}`).join(" ")} is:public archived:false`;
+  const { search: searchDict } = await getGraphDict(workerEnvironment, SEARCH_QUERY_STRING, { searchString, cursorString: null });
+  const existingNameByLowerCaseMap = new Map(searchDict.nodes.map(({ nameWithOwner }) => [nameWithOwner.toLowerCase(), nameWithOwner]));
+  return [...new Set(validNameList.map((fullNameString) => existingNameByLowerCaseMap.get(fullNameString.toLowerCase())).filter(Boolean))];
 }
 
 /**

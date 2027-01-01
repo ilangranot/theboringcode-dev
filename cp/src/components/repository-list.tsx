@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { AutoPickSwitch } from "@/components/auto-pick-switch"
 import { IssueSheet } from "@/components/issue-sheet"
 import { RepositoryForm } from "@/components/repository-form"
 import { SuggestionList } from "@/components/suggestion-list"
@@ -8,7 +9,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import type { ChangeRunner, Overview, RepositoryRow } from "@/lib/panel-types"
 
 /**
- * Suggested issues, and the repos we contribute to: pick an issue of one, or add another.
+ * Suggested issues, and the repos we contribute to: pick an issue of one or let TBC pick, or add another.
  *
  * @param props.overview the panel's data
  * @param props.onChange runs a change and reloads
@@ -26,7 +27,7 @@ export function RepositoryList({ overview, onChange }: { overview: Overview; onC
               <CardDescription><a className="underline underline-offset-4" href={repositoryRow.policy_url} target="_blank" rel="noreferrer">Contributing guide</a></CardDescription>
               <CardAction><Button size="sm" onClick={() => setOpenRepositoryRow(repositoryRow)}>Pick an issue</Button></CardAction>
             </CardHeader>
-            <CardContent><pre className="overflow-x-auto text-xs text-muted-foreground">{`${repositoryRow.image}\n${repositoryRow.setup_command}\n${repositoryRow.test_command}`}</pre></CardContent>
+            <CardContent className="grid gap-4"><AutoPickSwitch repositoryRow={repositoryRow} onChange={onChange} /><pre className="overflow-x-auto text-xs text-muted-foreground">{`${repositoryRow.image}\n${repositoryRow.setup_command}\n${repositoryRow.test_command}`}</pre></CardContent>
           </Card>
         ))}
       </div>
