@@ -40,6 +40,8 @@ export const ENDPOINT_DICT = {
   "PUT /api/cp/auto-approval": NO_ACCESS_DICT,
   "POST /api/cp/suggestions": NO_ACCESS_DICT,
   "POST /api/cp/suggestion": NO_ACCESS_DICT,
+  "PUT /api/cp/instruction": NO_ACCESS_DICT,
+  "PUT /api/cp/auto-pick": NO_ACCESS_DICT,
   "POST /api/cp/comparison": NO_ACCESS_DICT,
   "POST /api/cp/lesson": NO_ACCESS_DICT,
   "GET /api/decisions": ACCOUNT_ONLY_DICT,

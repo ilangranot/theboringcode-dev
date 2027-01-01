@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { LoaderCircleIcon, SearchIcon } from "lucide-react"
 
+import { InstructionForm } from "@/components/instruction-form"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +17,7 @@ import type { ChangeRunner, Overview, SuggestionRow } from "@/lib/panel-types"
 export function SuggestionList({ overview, onChange }: { overview: Overview; onChange: ChangeRunner }) {
   const [isSearching, setIsSearching] = useState(false)
   const { suggestedLanguageString, minSuggestedStarInteger, maxSuggestionCheckInteger } = overview.settingDict
+  const projectString = overview.instructionString ? "Projects that fit your text below" : `${suggestedLanguageString} projects with ${minSuggestedStarInteger.toLocaleString("en-US")} stars or more`
   const addSuggestions = async () => {
     setIsSearching(true)
     await onChange(({ checkedInteger, foundInteger }) => `Looked at ${checkedInteger} projects, found ${foundInteger}.`, findSuggestions)
@@ -26,10 +28,11 @@ export function SuggestionList({ overview, onChange }: { overview: Overview; onC
     <Card>
       <CardHeader>
         <CardTitle>Suggested issues</CardTitle>
-        <CardDescription>{suggestedLanguageString} projects with {minSuggestedStarInteger.toLocaleString("en-US")} stars or more that don't forbid AI-written changes. Nobody is assigned to these issues, and nobody has a pull request for them.</CardDescription>
+        <CardDescription>{projectString}, if they don't forbid AI-written changes. Nobody is assigned to these issues, and nobody has a pull request for them.</CardDescription>
         <CardAction><Button size="sm" disabled={isSearching} onClick={addSuggestions}>{isSearching ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />}{isSearching ? `Reading ${maxSuggestionCheckInteger} projects…` : "Find new suggestions"}</Button></CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-4">
+        <InstructionForm savedInstructionString={overview.instructionString} onChange={onChange} />
         {overview.suggestionRowList.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">None yet.</p>}
         <ul className="divide-y text-sm">
           {overview.suggestionRowList.map((suggestionRow) => (
