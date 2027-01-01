@@ -14,12 +14,14 @@ let openedUrlString = "";
 let failingRepositoryFullNameString = "";
 let commandStringList = [];
 let statementStringList = [];
+let signedCommitDictList = [];
 
 mock.module("../scripts/shared/d1_query.mjs", { namedExports: {
   getRowList: async (environmentString, sqlString) => (sqlString.includes("'approved'") ? approvedRowList : submittedRowList),
   getSqlString: (textString) => `'${textString}'`,
   runStatements: async (environmentString, sqlStringList) => { statementStringList.push(...sqlStringList); },
 } });
+mock.module("../scripts/contributions/signed_commit.mjs", { namedExports: { addSignedCommit: async (commitDict) => { signedCommitDictList.push(commitDict); } } });
 mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandOutputString: async (programString, argumentList) => {
   const commandString = `${programString} ${argumentList.join(" ")}`;
   commandStringList.push(commandString);
@@ -41,7 +43,8 @@ test("an approved contribution becomes a pull request, and its address is saved"
   await runSender([{ id: 1, ...CONTRIBUTION_ROW }]);
   assert.equal(getCreateCommandList().length, 1);
   assert.match(getCreateCommandList()[0], /--repo maker\/project --head owner:theboringcode-issue-7 .*Written by an AI agent .*claude-sonnet-5-6.* A person approved it before it was sent\.$/s);
-  assert.ok(commandStringList.some((commandString) => commandString.includes("user.email=5+owner@users.noreply.github.com commit")), "the owner's email stays private");
+  const [{ directoryString, ...commitDict }] = signedCommitDictList;
+  assert.deepEqual(commitDict, { forkFullNameString: "owner/project", branchString: "theboringcode-issue-7", baseShaString: "abc", diffString: "a diff", messageString: "Fix it (#7)" });
   assert.deepEqual(statementStringList, [`UPDATE contribution SET status = 'submitted', pull_request_url = '${CREATED_URL_STRING}' WHERE id = 1`]);
 });
 
@@ -105,7 +108,7 @@ function getSavedProgressDict() {
 }
 
 async function runSender(rowList, { openedPullRequestUrlString = "", failingFullNameString = "", otherPullRequestDictList = [] } = {}) {
-  [approvedRowList, openedUrlString, failingRepositoryFullNameString, pullRequestDictList, commandStringList, statementStringList] = [rowList, openedPullRequestUrlString, failingFullNameString, otherPullRequestDictList, [], []];
+  [approvedRowList, openedUrlString, failingRepositoryFullNameString, pullRequestDictList, commandStringList, statementStringList, signedCommitDictList] = [rowList, openedPullRequestUrlString, failingFullNameString, otherPullRequestDictList, [], [], []];
   await import(`../scripts/contributions/send_approved.mjs?run=${Math.random()}`);
 }
 
