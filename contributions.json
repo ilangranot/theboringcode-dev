@@ -11,5 +11,8 @@
   "maxDailySessionInteger": 10,
   "maxParallelSessionInteger": 2,
   "maxSessionMinuteInteger": 45,
-  "maxOpenPullRequestInteger": 1
+  "maxOpenPullRequestInteger": 1,
+  "suggestedLanguageString": "Java",
+  "minSuggestedStarInteger": 5000,
+  "maxSuggestionCheckInteger": 12
 }

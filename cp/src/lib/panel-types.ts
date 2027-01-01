@@ -31,10 +31,21 @@ export type Contribution = {
   judge_score_with_tbc: number | null
   judge_score_without_tbc: number | null
   judge_microdollar: number
+  criterion_json: string | null
+  taken_reason: string | null
+  lessonRow: LessonRow | null
   pull_request_url: string | null
   created_at: string
   sessionList: SessionRow[]
 }
+
+export type Criterion = { criterionString: string; betterArmString: Arm | "tie"; textByArmDict: Record<Arm, string> }
+
+export type LessonRow = { contribution_id: number; principle: string; label: string; rule: string; problem: string; status: string; pull_request_url: string | null }
+
+export type SuggestionRow = { id: number; full_name: string; star_count: number; issue_number: number; issue_title: string; reason: string; policy_url: string; policy_summary: string }
+
+export type SuggestionCount = { checkedInteger: number; foundInteger: number }
 
 export type RepositoryRow = {
   id: number
@@ -59,6 +70,9 @@ export type Setting = {
   maxParallelSessionInteger: number
   maxSessionMinuteInteger: number
   maxOpenPullRequestInteger: number
+  suggestedLanguageString: string
+  minSuggestedStarInteger: number
+  maxSuggestionCheckInteger: number
 }
 
 export type Overview = {
@@ -66,14 +80,15 @@ export type Overview = {
   usernameString: string
   settingDict: Setting
   startRefusalString: string
-  spendDict: { totalDollarNumber: number; dailyDollarNumber: number; dailySessionInteger: number; runningSessionInteger: number; isPaused: boolean }
+  spendDict: { totalDollarNumber: number; dailyDollarNumber: number; dailySessionInteger: number; runningSessionInteger: number; isPaused: boolean; isAutoApproveOn: boolean }
   repositoryRowList: RepositoryRow[]
   contributionList: Contribution[]
+  suggestionRowList: SuggestionRow[]
 }
 
 export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[] }
 
 /** Runs a change, says how it went, and reloads the overview. */
-export type ChangeRunner = (doneString: string, runChange: () => Promise<void>) => Promise<void>
+export type ChangeRunner = <Result>(doneString: string | ((changeResult: Result) => string), runChange: () => Promise<Result>) => Promise<void>
 
 export const ARM_LABEL_DICT: Record<Arm, string> = { with_tbc: "With TBC", without_tbc: "Without TBC" }

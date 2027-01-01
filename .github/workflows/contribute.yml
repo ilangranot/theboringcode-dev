@@ -1,19 +1,16 @@
 name: contribute
-# Runs the sessions queued in /cp (src/contributions): Claude Code on issues of other open source projects, with and without TBC. main runs production's queue every 30 minutes, develop runs staging's.
+# Runs the sessions queued in /cp (src/contributions): Claude Code on issues of other open source projects, with and without TBC. It runs production's queue every 30 minutes; staging only shows the panel, so nothing is solved twice.
 # GitHub starts a schedule hours late, so each run on main starts the next one (job next); the schedule only restarts a chain that broke.
 # Nothing here writes to another project; an approved change is sent by scripts/contributions/send_approved.mjs.
 on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
-  push:
-    branches: [develop]
-    paths: [contributions.json, "scripts/contributions/**", .github/workflows/contribute.yml]
 permissions:
   contents: read
 jobs:
   session:
-    if: github.ref_name == 'main' || github.ref_name == 'develop'
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     # id-token: GitHub signs who this run is, and the site gives sessions to nobody else. The containers never see it.
@@ -24,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         slot: [1, 2]
-    concurrency: contribute-${{ github.ref_name }}-${{ matrix.slot }}
+    concurrency: contribute-main-${{ matrix.slot }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -38,7 +35,7 @@ jobs:
           echo "CLAUDE_PATH=$PWD/scripts/contributions/claude_code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
       - run: node scripts/contributions/run_session.mjs
         env:
-          SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
+          SITE_ORIGIN: https://theboringcode.dev
           GITHUB_TOKEN: ${{ github.token }}
   next:
     if: github.ref_name == 'main'

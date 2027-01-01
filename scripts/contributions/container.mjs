@@ -3,6 +3,8 @@ import { getCommandOutputString } from "../shared/shell_command.mjs";
 
 const REPOSITORY_PATH_STRING = "/repo";
 const HOME_PATH_STRING = "/tmp/home";
+// The user has no entry in the image, so older Javas don't know their home directory.
+const HOME_ENVIRONMENT_LIST = [`HOME=${HOME_PATH_STRING}`, `MAVEN_OPTS=-Duser.home=${HOME_PATH_STRING}`, `GRADLE_USER_HOME=${HOME_PATH_STRING}/.gradle`];
 // Another project's code runs here, so it gets no root, no capabilities and a share of the machine.
 const LIMIT_ARGUMENT_LIST = ["--user", `${process.getuid()}:${process.getgid()}`, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "6g", "--pids-limit", "2048"];
 
@@ -30,7 +32,7 @@ export class Container {
    * @throws {Error} if Docker can't start it
    */
   async start() {
-    await getCommandOutputString("docker", ["run", "--detach", "--name", this.#nameString, ...LIMIT_ARGUMENT_LIST, "--env", `HOME=${HOME_PATH_STRING}`, "--volume", `${this.#workDirectoryString}:${REPOSITORY_PATH_STRING}`,
+    await getCommandOutputString("docker", ["run", "--detach", "--name", this.#nameString, ...LIMIT_ARGUMENT_LIST, ...HOME_ENVIRONMENT_LIST.flatMap((variableString) => ["--env", variableString]), "--volume", `${this.#workDirectoryString}:${REPOSITORY_PATH_STRING}`,
       "--volume", `${process.env.CLAUDE_PATH}:/usr/local/bin/claude:ro`, "--workdir", REPOSITORY_PATH_STRING, "--entrypoint", "sleep", this.#imageString, "infinity"]);
     await this.getOutputString(`mkdir -p ${HOME_PATH_STRING} && git config --global --add safe.directory ${REPOSITORY_PATH_STRING}`);
   }
