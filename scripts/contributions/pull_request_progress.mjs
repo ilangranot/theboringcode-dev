@@ -16,7 +16,7 @@ export const PROGRESS_FIELD_STRING = "state,mergeable,latestReviews,comments,sta
 export function getProgressDict({ mergeable: mergeableString, latestReviews: reviewDictList, comments: commentDictList, statusCheckRollup: checkDictList }) {
   const maintainerReviewDictList = reviewDictList.filter(isByMaintainer);
   const replyDictList = [...commentDictList, ...maintainerReviewDictList].filter((replyDict) => isByMaintainer(replyDict) && replyDict.body)
-    .sort((firstDict, secondDict) => getSentAtString(firstDict).localeCompare(getSentAtString(secondDict)));
+    .sort((firstReplyDict, secondReplyDict) => getSentAtString(firstReplyDict).localeCompare(getSentAtString(secondReplyDict)));
   const failedCheckDictList = checkDictList.filter((checkDict) => ![...PASSED_RESULT_LIST, ...PENDING_RESULT_LIST].includes(getCheckResultString(checkDict)));
   return {
     reviewString: getReviewString(maintainerReviewDictList.map(({ state: stateString }) => stateString)),

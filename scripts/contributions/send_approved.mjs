@@ -15,7 +15,7 @@ const WAITING_QUERY_STRING = "SELECT contribution.id, contribution.status, full_
 const ISSUE_QUERY_STRING = `query($ownerString: String!, $nameString: String!, $issueInteger: Int!) { repository(owner: $ownerString, name: $nameString) { issue(number: $issueInteger) { ${WORK_FIELD_STRING} } } }`;
 
 for (const contributionRow of await getRowList(environmentString, WAITING_QUERY_STRING)) await settleContribution(contributionRow).catch(setFailure);
-for (const { id, pull_request_url: pullRequestUrlString } of await getRowList(environmentString, "SELECT id, pull_request_url FROM contribution WHERE status = 'submitted'")) await setPullRequestStatus(id, pullRequestUrlString).catch(setFailure);
+for (const { id, pull_request_url: pullRequestUrlString } of await getRowList(environmentString, "SELECT id, pull_request_url FROM contribution WHERE status = 'submitted'")) await setPullRequestStatusAndProgress(id, pullRequestUrlString).catch(setFailure);
 
 async function settleContribution(contributionRow) {
   const { id: accountIdInteger, login: loginString } = JSON.parse(await getCommandOutputString("gh", ["api", "user"]));
@@ -66,7 +66,7 @@ async function openPullRequest(contributionRow, accountIdInteger, loginString, b
   }
 }
 
-async function setPullRequestStatus(contributionIdInteger, pullRequestUrlString) {
+async function setPullRequestStatusAndProgress(contributionIdInteger, pullRequestUrlString) {
   const pullRequestDict = JSON.parse(await getCommandOutputString("gh", ["pr", "view", pullRequestUrlString, "--json", PROGRESS_FIELD_STRING]));
   const statusString = STATUS_BY_PULL_REQUEST_STATE_DICT[pullRequestDict.state] ?? "submitted";
   await runStatements(environmentString, [`UPDATE contribution SET status = '${statusString}', progress_json = ${getSqlString(JSON.stringify(getProgressDict(pullRequestDict)))}, progress_at = '${new Date().toISOString()}' WHERE id = ${contributionIdInteger}`]);
