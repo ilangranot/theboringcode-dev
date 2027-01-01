@@ -28,7 +28,7 @@ export function ContributionTable({ overview, onOpen, onChange }: { overview: Ov
                 <TableRow key={contribution.id}>
                   <TableCell className="max-w-72">
                     <Button variant="link" className="h-auto max-w-full justify-start p-0 text-foreground" onClick={() => onOpen(contribution.id)}><span className="truncate">{contribution.issue_title}</span></Button>
-                    <div className="text-xs text-muted-foreground">{getFullNameString(contribution)} #{contribution.issue_number}</div>
+                    <div className="truncate text-xs text-muted-foreground">{getFullNameString(contribution)} #{contribution.issue_number}</div>
                   </TableCell>
                   <TableCell>
                     <StatusBadge statusString={contribution.status} />

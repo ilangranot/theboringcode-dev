@@ -64,7 +64,7 @@ export function getMinuteString(sessionRow: SessionRow): string {
  * @param contribution the contribution
  * @returns e.g. "Waiting for review · 1 of 2 checks failed"; empty without a pull request
  */
-export function getProgressString({ status: statusString, pull_request_url: pullRequestUrlString, progressDict }: Contribution): string {
+export function getProgressString({ status: statusString, pull_request_url: pullRequestUrlString, progressDict, answerRow }: Contribution): string {
   if (!pullRequestUrlString) return ""
   const isOpen = statusString === "submitted"
   if (!progressDict) return isOpen ? "Progress shows within an hour" : "Pull request"
@@ -72,7 +72,8 @@ export function getProgressString({ status: statusString, pull_request_url: pull
   const reviewLabelString = isOpen || reviewString !== "waiting" ? REVIEW_LABEL_DICT[reviewString] : ""
   const conflictString = isOpen && isConflicting ? "Conflicts with newer changes" : ""
   const replyCountString = replyInteger ? `${replyInteger} ${replyInteger === 1 ? "reply" : "replies"}` : ""
-  return [reviewLabelString, getCheckString(progressDict), conflictString, replyCountString].filter(Boolean).join(" · ")
+  const answerString = answerRow?.status === "drafted" ? "Answer waits for you" : ""
+  return [answerString, reviewLabelString, getCheckString(progressDict), conflictString, replyCountString].filter(Boolean).join(" · ")
 }
 
 function getCheckString({ passedCheckInteger, pendingCheckInteger, failedCheckNameStringList: { length: failedCheckInteger } }: PullRequestProgress): string {

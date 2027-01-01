@@ -5,27 +5,26 @@ const PENDING_RESULT_LIST = ["PENDING", "EXPECTED", ""];
 const MAX_REPLY_LENGTH_INTEGER = 500;
 
 /** The fields of `gh pr view --json` that getProgressDict reads. */
-export const PROGRESS_FIELD_STRING = "state,mergeable,latestReviews,comments,statusCheckRollup";
+export const PROGRESS_FIELD_STRING = "state,mergeable,latestReviews,statusCheckRollup";
 
 /**
  * Sums up a pull request for /cp.
  *
  * @param {object} pullRequestDict what gh pr view answers for PROGRESS_FIELD_STRING
- * @returns {{reviewString: string, passedCheckInteger: number, pendingCheckInteger: number, failedCheckNameStringList: string[], isConflicting: boolean, replyInteger: number, lastReplyDict: {authorString: string, textString: string}|null}} reviewString is "approved", "changes_requested" or "waiting"; only maintainers' reviews and replies count
+ * @param {object[]} messageDictList what getMessageDictList returned
+ * @returns {{reviewString: string, passedCheckInteger: number, pendingCheckInteger: number, failedCheckNameStringList: string[], isConflicting: boolean, replyInteger: number, lastReplyDict: {authorString: string, textString: string}|null}} reviewString is "approved", "changes_requested" or "waiting"; only maintainers' reviews count, and no replies of strangers or bots
  */
-export function getProgressDict({ mergeable: mergeableString, latestReviews: reviewDictList, comments: commentDictList, statusCheckRollup: checkDictList }) {
-  const maintainerReviewDictList = reviewDictList.filter(isByMaintainer);
-  const replyDictList = [...commentDictList, ...maintainerReviewDictList].filter((replyDict) => isByMaintainer(replyDict) && replyDict.body)
-    .sort((firstReplyDict, secondReplyDict) => getSentAtString(firstReplyDict).localeCompare(getSentAtString(secondReplyDict)));
+export function getProgressDict({ mergeable: mergeableString, latestReviews: reviewDictList, statusCheckRollup: checkDictList }, messageDictList) {
+  const replyDictList = messageDictList.filter(({ isOurs }) => !isOurs);
   const failedCheckDictList = checkDictList.filter((checkDict) => ![...PASSED_RESULT_LIST, ...PENDING_RESULT_LIST].includes(getCheckResultString(checkDict)));
   return {
-    reviewString: getReviewString(maintainerReviewDictList.map(({ state: stateString }) => stateString)),
+    reviewString: getReviewString(reviewDictList.filter(isByMaintainer).map(({ state: stateString }) => stateString)),
     passedCheckInteger: checkDictList.filter((checkDict) => PASSED_RESULT_LIST.includes(getCheckResultString(checkDict))).length,
     pendingCheckInteger: checkDictList.filter((checkDict) => PENDING_RESULT_LIST.includes(getCheckResultString(checkDict))).length,
     failedCheckNameStringList: failedCheckDictList.map(({ name: nameString, context: contextString }) => nameString ?? contextString),
     isConflicting: mergeableString === "CONFLICTING",
     replyInteger: replyDictList.length,
-    lastReplyDict: replyDictList.length ? { authorString: replyDictList.at(-1).author.login, textString: replyDictList.at(-1).body.slice(0, MAX_REPLY_LENGTH_INTEGER) } : null,
+    lastReplyDict: replyDictList.length ? { authorString: replyDictList.at(-1).authorString, textString: replyDictList.at(-1).textString.slice(0, MAX_REPLY_LENGTH_INTEGER) } : null,
   };
 }
 
@@ -41,8 +40,4 @@ function getReviewString(reviewStateStringList) {
 // GitHub Actions' checks have a conclusion, empty until they finish; other services have a state.
 function getCheckResultString({ conclusion: conclusionString, state: stateString }) {
   return conclusionString ?? stateString ?? "";
-}
-
-function getSentAtString({ createdAt: createdAtString, submittedAt: submittedAtString }) {
-  return createdAtString ?? submittedAtString ?? "";
 }
