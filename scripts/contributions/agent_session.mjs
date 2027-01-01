@@ -88,6 +88,8 @@ export class AgentSession {
       timeoutMillisecondInteger: settingDict.maxSessionMinuteInteger * MINUTE_MILLISECOND_INTEGER })
       // What the agent said about its own failure says more than how its program ended.
       .catch((commandError) => { if (!agentStream.isEnded) throw commandError; });
+    // The project's own tests run next, and must not find the token in it.
+    await this.#container.getOutputString(`rm -f ${MCP_CONFIG_PATH_STRING}`);
     return agentStream.getReportDict();
   }
 
