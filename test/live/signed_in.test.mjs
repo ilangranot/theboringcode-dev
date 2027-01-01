@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { ENDPOINT_DICT } from "./endpoint_list.mjs";
-import { getAccountMcpUrlStringList, getLiveResponse, getSetCookieString, getSiteResponse, getToolListResponse, SITE_ORIGIN_STRING } from "./live_site.mjs";
+import { getLiveResponse, getMcpUrlStringList, getReviewResponse, getSetCookieString, getSignInMcpUrlStringList, getSiteResponse, getToolListResponse, isSignInRequired, SITE_ORIGIN_STRING } from "./live_site.mjs";
 
 const REDIRECT_URL_STRING = "http://localhost:33418/callback";
 const isAccountAllowed = new URL(SITE_ORIGIN_STRING).hostname.startsWith("staging.") || process.env.LIVE_SITE_ACCOUNT === "on";
@@ -49,8 +49,17 @@ describe("a throwaway account", { skip: !isAccountAllowed && "no accounts are ma
     assert.equal((await getSiteResponse("GET /api/me", { cookieString })).status, 200);
   });
 
-  test("connects an agent on both addresses; deleting the account signs it and its agents out", async () => {
-    const accessDictList = await Promise.all((await getAccountMcpUrlStringList()).map((mcpUrlString) => getAccessDict(mcpUrlString, cookieString)));
+  test("makes a review token that /review takes until it is replaced", { skip: !isSignInRequired && "this site reviews without an account" }, async () => {
+    const getNewTokenString = async () => (await (await getSiteResponse("POST /api/review-token", { cookieString })).json()).reviewTokenString;
+    const [mcpUrlString] = await getMcpUrlStringList("/mcp");
+    const replacedTokenString = await getNewTokenString();
+    assert.match(await (await getReviewResponse(mcpUrlString, replacedTokenString)).text(), /pay\.py/);
+    await getNewTokenString();
+    assert.equal((await getReviewResponse(mcpUrlString, replacedTokenString)).status, 401);
+  });
+
+  test("connects an agent on every address that signs in; deleting the account signs it and its agents out", async () => {
+    const accessDictList = await Promise.all((await getSignInMcpUrlStringList()).map((mcpUrlString) => getAccessDict(mcpUrlString, cookieString)));
     for (const { mcpUrlString, tokenString } of accessDictList) {
       assert.match(await (await getToolListResponse(mcpUrlString, tokenString)).text(), /"review_code_changes"/);
     }

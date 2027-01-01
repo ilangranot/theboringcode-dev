@@ -11,7 +11,7 @@ const PAGE_VIEW_QUERY_STRING = "SELECT visitor_key AS visitorKeyString, created_
   + "user_agent AS userAgentString, as_organization AS organizationString, '' AS clientNameString, 0 AS isNotrackInteger FROM session_log "
   + `WHERE path IN (${PAGE_PATH_LIST.map((pathString) => `'${pathString}'`).join(", ")}) AND created_at >= ?1 AND is_notrack IS NOT 1 AND ${OWNER_CONDITION_STRING} `
   + `AND visitor_key IN (SELECT visitor_key FROM session_log WHERE path = '${SCRIPT_PATH_STRING}' AND created_at >= ?1) ORDER BY created_at DESC LIMIT ${MAX_PAGE_VIEW_INTEGER}`;
-const ACCOUNT_QUERY_STRING = "SELECT COUNT(DISTINCT CASE WHEN session_type = 'mcp_account' THEN visitor_key END) AS connectedInteger, COUNT(DISTINCT CASE WHEN mcp_tool = 'review_code_changes' THEN visitor_key END) AS reviewedInteger "
+const ACCOUNT_QUERY_STRING = "SELECT COUNT(DISTINCT CASE WHEN session_type IN ('mcp', 'mcp_account') THEN visitor_key END) AS connectedInteger, COUNT(DISTINCT CASE WHEN mcp_tool = 'review_code_changes' THEN visitor_key END) AS reviewedInteger "
   + "FROM session_log WHERE visitor_key >= 'user:' AND visitor_key < 'user;' AND visitor_key <> ?2 AND created_at >= ?1 AND is_notrack IS NOT 1";
 
 /**

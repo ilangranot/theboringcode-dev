@@ -1,5 +1,5 @@
 // /authorize: an MCP client (Claude Code, Cursor, …) asks to act for a theboringcode.dev account.
-// Not signed in → /account, then back here. Signed in → a consent page; Allow issues the client a token for /mcp/account.
+// Not signed in → /account, then back here. Signed in → a consent page; Allow issues the client a token for the address it connects to.
 import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 import { getSignedInUserRow } from "./account_routes.js";
 import { getTrialApiKeyString } from "theboringcode-mcp/src/trial/free_trial.js";

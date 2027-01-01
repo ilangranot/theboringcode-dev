@@ -2,10 +2,13 @@
 import { setTimeout as wait } from "node:timers/promises";
 
 export const SITE_ORIGIN_STRING = process.env.LIVE_SITE_ORIGIN || "https://staging.theboringcode.dev";
+// Staging needs sign-in to connect an agent and to review; production doesn't yet (SIGN_IN_REQUIRED in wrangler.jsonc).
+export const isSignInRequired = new URL(SITE_ORIGIN_STRING).hostname.startsWith("staging.");
 const NOTRACK_COOKIE_STRING = "tbc_notrack=1";
 const LIVE_CHECK_REFERRER_URL_STRING = "https://live-check.theboringcode.dev/";
 const TIMEOUT_MILLISECOND_INTEGER = 20000;
 const RATE_LIMIT_MILLISECOND_INTEGER = 61000;
+const SHORT_NAME_DIFF_STRING = "diff --git a/pay.py b/pay.py\n--- /dev/null\n+++ b/pay.py\n@@ -0,0 +1,5 @@\n+def total(rows):\n+    out = 0\n+    for r in rows:\n+        out += r[\"amount\"]\n+    return out\n";
 
 /**
  * Calls a page or an endpoint, without following redirects. The site takes 10 sign-in tries a minute from one address; over that, it waits a minute and tries once more.
@@ -53,13 +56,35 @@ export function getToolListResponse(mcpUrlString, tokenString) {
 }
 
 /**
- * Finds both addresses of the signed-in MCP server, as the sign-in server lists them.
+ * Sends a diff to /review.
  *
- * @returns {Promise<string[]>} the addresses, each ending in /mcp/account
+ * @param {string} mcpUrlString an address of the MCP server; /review is on the same host
+ * @param {string} [tokenString] a review token or a machine's token; none for an anonymous call
+ * @returns {Promise<Response>} the review
  */
-export async function getAccountMcpUrlStringList() {
+export function getReviewResponse(mcpUrlString, tokenString) {
+  return getLiveResponse(new URL("/review", mcpUrlString).href, { method: "POST", body: SHORT_NAME_DIFF_STRING, headers: tokenString ? { Authorization: `Bearer ${tokenString}` } : {} });
+}
+
+/**
+ * Finds the MCP server's addresses on both hosts, as the sign-in server lists them.
+ *
+ * @param {string} pathString "/mcp" or "/mcp/account"
+ * @returns {Promise<string[]>} the addresses that end in the path
+ */
+export async function getMcpUrlStringList(pathString) {
   const serverDict = await (await getSiteResponse("GET /.well-known/oauth-authorization-server")).json();
-  return serverDict.protected_resources;
+  return serverDict.protected_resources.filter((resourceString) => new URL(resourceString).pathname === pathString);
+}
+
+/**
+ * Finds the addresses that need sign-in: /mcp/account always does, /mcp only where isSignInRequired.
+ *
+ * @returns {Promise<string[]>} the addresses on both hosts
+ */
+export async function getSignInMcpUrlStringList() {
+  const accountMcpUrlStringList = await getMcpUrlStringList("/mcp/account");
+  return isSignInRequired ? [...accountMcpUrlStringList, ...await getMcpUrlStringList("/mcp")] : accountMcpUrlStringList;
 }
 
 /**

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentStream } from "./agent_stream.mjs";
 import { Container } from "./container.mjs";
+import { getMachineTokenString } from "../shared/machine_token.mjs";
 import { getCommandOutputString } from "../shared/shell_command.mjs";
 
 const MINUTE_MILLISECOND_INTEGER = 60000;
@@ -87,12 +88,19 @@ export class AgentSession {
       timeoutMillisecondInteger: settingDict.maxSessionMinuteInteger * MINUTE_MILLISECOND_INTEGER })
       // What the agent said about its own failure says more than how its program ended.
       .catch((commandError) => { if (!agentStream.isEnded) throw commandError; });
+    // The project's own tests run next, and must not find the token in it.
+    await this.#container.getOutputString(`rm -f ${MCP_CONFIG_PATH_STRING}`);
     return agentStream.getReportDict();
   }
 
   async #setMcpConfig(tbcMcpUrlString) {
-    const mcpServerDict = tbcMcpUrlString ? { tbc: { type: "http", url: tbcMcpUrlString } } : {};
+    const mcpServerDict = tbcMcpUrlString ? { tbc: await this.#getTbcServerDict(tbcMcpUrlString) } : {};
     await this.#container.writeFile(MCP_CONFIG_PATH_STRING, JSON.stringify({ mcpServers: mcpServerDict }));
+  }
+
+  async #getTbcServerDict(tbcMcpUrlString) {
+    const machineTokenString = await getMachineTokenString(tbcMcpUrlString);
+    return { type: "http", url: tbcMcpUrlString, ...(machineTokenString && { headers: { Authorization: `Bearer ${machineTokenString}` } }) };
   }
 
   #getAgentCommandString(tbcMcpUrlString) {

@@ -34,7 +34,7 @@ const TRACKING_COOKIE_DICT = {
 
 const AUTHORIZATION_SERVER_PATH_LIST = ["/oauth/token", "/oauth/register", "/.well-known/oauth-authorization-server"];
 // Agents connected before mcp.theboringcode.dev existed use these addresses, so they keep working.
-const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-protected-resource/mcp/account"];
+const MCP_PATH_LIST = ["/mcp", "/mcp/account", "/review", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/mcp/account"];
 
 export default {
   async fetch(request, workerEnvironment, executionContext) {

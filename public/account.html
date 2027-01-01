@@ -54,6 +54,12 @@
       <p id="jira-status"></p>
       <p><a class="button" id="jira-connect" href="/api/jira/connect">connect jira</a> <button id="jira-disconnect" hidden>disconnect</button></p>
     </section>
+    <section id="review-token" class="gap" hidden>
+      <p class="cmd"><span class="p">&gt;</span> review token (hook and GitHub Action)</p>
+      <p class="hint">Your agent signs in by itself when it connects. The Claude Code hook and the GitHub Action can't, so they send this token: save it as the environment variable <code>TBC_TOKEN</code>, or as a GitHub secret for the Action's <code>token</code>.</p>
+      <p id="review-token-status"></p>
+      <p><button id="make-review-token">make a token</button> <button id="delete-review-token" hidden>delete token</button></p>
+    </section>
     <p class="cmd gap" id="key"><span class="p">&gt;</span> anthropic key</p>
     <p id="key-status"></p>
     <form class="form" id="key-form">
@@ -106,7 +112,7 @@
     ].filter(Boolean).map((textString) => Object.assign(document.createElement("p"), { className: "hint", textContent: textString })));
     document.querySelector(".usage").hidden = !usageRowList.length;
     document.getElementById("usage-facts").hidden = !usageRowList.length;
-    document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls at /mcp/account.` : `Nothing in the last ${dayInteger} days yet.`;
+    document.getElementById("usage-hint").textContent = usageRowList.length ? `Last ${dayInteger} days: chat here and your agent's tool calls.` : `Nothing in the last ${dayInteger} days yet.`;
   };
   const showGithub = async () => {
     const githubResponse = await fetch("/api/github");
@@ -133,6 +139,13 @@
     document.getElementById("jira-connect").hidden = isConnected;
     document.getElementById("jira-disconnect").hidden = !isConnected;
   };
+  const showReviewToken = async (newTokenString = "") => {
+    const { isReviewTokenNeeded, isReviewTokenSet } = await (await fetch("/api/review-token")).json();
+    document.getElementById("review-token").hidden = !isReviewTokenNeeded;
+    document.getElementById("review-token-status").textContent = newTokenString ? `${newTokenString} (copy it now: it is shown only once)` : isReviewTokenSet ? "You have a token. A new one replaces it." : "";
+    document.getElementById("make-review-token").textContent = isReviewTokenSet ? "make a new token" : "make a token";
+    document.getElementById("delete-review-token").hidden = !isReviewTokenSet;
+  };
   const addChatLine = (roleString, textString) => {
     const lineElement = document.createElement("div");
     lineElement.className = `chat ${roleString}`;
@@ -154,7 +167,7 @@
     showUsage();
     showGithub();
     showJira();
-    document.querySelector(location.hash || null)?.scrollIntoView();
+    showReviewToken().then(() => document.querySelector(location.hash || null)?.scrollIntoView());
     const trialString = meDict.trialLeftCentInteger ? ` · free trial of our agent: $${(meDict.trialLeftCentInteger / 100).toFixed(2)} left` : "";
     document.getElementById("key-status").textContent = meDict.isKeySet ? `saved (${meDict.keyHintString})` : `none yet${trialString}`;
     document.getElementById("delete-key").hidden = !meDict.isKeySet;
@@ -173,6 +186,11 @@
   document.getElementById("delete-key").addEventListener("click", async () => showMe(await getApiDict("/api/anthropic-key", "DELETE")));
   document.getElementById("github-disconnect").addEventListener("click", async () => { await fetch("/api/github", { method: "DELETE" }); showGithub(); });
   document.getElementById("jira-disconnect").addEventListener("click", async () => { await fetch("/api/jira", { method: "DELETE" }); showJira(); });
+  document.getElementById("make-review-token").addEventListener("click", async () => {
+    const tokenDict = await getApiDict("/api/review-token", "POST");
+    if (tokenDict) showReviewToken(tokenDict.reviewTokenString);
+  });
+  document.getElementById("delete-review-token").addEventListener("click", async () => { await fetch("/api/review-token", { method: "DELETE" }); showReviewToken(); });
   document.getElementById("delete-memory").addEventListener("click", async () => {
     const memoryDeleteResponse = await fetch("/api/memory", { method: "DELETE" });
     if (memoryDeleteResponse.status === 401) { showMe(null); return; }
