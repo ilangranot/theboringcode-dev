@@ -20,6 +20,8 @@ const REPOSITORY_DICT = { fullNameString: "acme/shop", imageString: "node:24", s
 const AGENT_ANSWER_DICT = { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 200 },
   content: [{ type: "thinking", thinking: "Hm.", signature: "c2ln" }, { type: "text", text: "I’ll fix it ✓" }, { type: "tool_use", id: "tool_1", name: "Edit", input: { file_path: "cart.js" } }] };
 const { testDatabase, DB: testDatabaseBinding } = getSqliteD1Dict();
+// As the live databases have it, without a default.
+testDatabase.exec("CREATE TABLE contribution_control (id INTEGER PRIMARY KEY CHECK (id = 1), is_paused INTEGER NOT NULL, is_auto_approve_on INTEGER NOT NULL DEFAULT 0, suggestion_instruction TEXT)");
 const testWorkerEnvironment = { DB: testDatabaseBinding, OWNER_USER_ID: "1", SITE_ORIGIN: SITE_ORIGIN_STRING, MCP_ORIGIN: "https://mcp.theboringcode.dev", BEDROCK_API_KEY: "real-key", STATS_API_TOKEN: "grafana-token",
   ASSETS: { fetch: async (request) => new Response(new URL(request.url).pathname) } };
 const settingDict = getContributionSettingDict();
