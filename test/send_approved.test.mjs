@@ -79,23 +79,28 @@ test("one that fails stays approved and doesn't stop the next", async () => {
 });
 
 test("an open pull request's reviews, checks and replies are saved, and only maintainers count", async () => {
-  const stranger = { authorAssociation: "NONE", author: { login: "stranger" } };
-  const maintainer = { authorAssociation: "MEMBER", author: { login: "maintainer" } };
-  const savedProgressDict = await getSavedProgressDict({ latestReviews: [{ ...stranger, state: "APPROVED", body: "Nice" }], comments: [{ ...stranger, body: "+1", createdAt: "2027-01-01T00:00:00Z" }, { ...maintainer, body: "Thanks, looking.", createdAt: "2027-01-01T01:00:00Z" }],
+  const strangerAuthorDict = { authorAssociation: "NONE", author: { login: "stranger" } };
+  const maintainerAuthorDict = { authorAssociation: "MEMBER", author: { login: "maintainer" } };
+  await runSenderOnSubmittedPullRequest({ latestReviews: [{ ...strangerAuthorDict, state: "APPROVED", body: "Nice" }], comments: [{ ...strangerAuthorDict, body: "+1", createdAt: "2027-01-01T00:00:00Z" }, { ...maintainerAuthorDict, body: "Thanks, looking.", createdAt: "2027-01-01T01:00:00Z" }],
     statusCheckRollup: [FINISHED_CHECK_DICT, { name: "slow", status: "IN_PROGRESS", conclusion: "" }, { context: "Vercel", state: "FAILURE" }] });
-  assert.deepEqual(savedProgressDict, { reviewString: "waiting", passedCheckInteger: 1, pendingCheckInteger: 1, failedCheckNameStringList: ["Vercel"], isConflicting: false, replyInteger: 1, lastReplyDict: { authorString: "maintainer", textString: "Thanks, looking." } });
+  assert.deepEqual(getSavedProgressDict(), { reviewString: "waiting", passedCheckInteger: 1, pendingCheckInteger: 1, failedCheckNameStringList: ["Vercel"], isConflicting: false, replyInteger: 1, lastReplyDict: { authorString: "maintainer", textString: "Thanks, looking." } });
   assert.match(statementStringList[0], /^UPDATE contribution SET status = 'submitted'/);
-  const approvalDict = { ...maintainer, state: "APPROVED", body: "", submittedAt: "2027-01-01T02:00:00Z" };
-  assert.equal((await getSavedProgressDict({ latestReviews: [approvalDict] })).reviewString, "approved");
-  assert.equal((await getSavedProgressDict({ latestReviews: [approvalDict, { ...approvalDict, state: "CHANGES_REQUESTED" }] })).reviewString, "changes_requested");
-  await getSavedProgressDict({ state: "MERGED" });
+  const approvalDict = { ...maintainerAuthorDict, state: "APPROVED", body: "", submittedAt: "2027-01-01T02:00:00Z" };
+  await runSenderOnSubmittedPullRequest({ latestReviews: [approvalDict] });
+  assert.equal(getSavedProgressDict().reviewString, "approved");
+  await runSenderOnSubmittedPullRequest({ latestReviews: [approvalDict, { ...approvalDict, state: "CHANGES_REQUESTED" }] });
+  assert.equal(getSavedProgressDict().reviewString, "changes_requested");
+  await runSenderOnSubmittedPullRequest({ state: "MERGED" });
   assert.match(statementStringList[0], /status = 'merged'/);
 });
 
-async function getSavedProgressDict(pullRequestDict) {
+async function runSenderOnSubmittedPullRequest(pullRequestDict) {
   [submittedRowList, viewedPullRequestDict] = [[{ id: 1, pull_request_url: CREATED_URL_STRING }], { ...PULL_REQUEST_DICT, ...pullRequestDict }];
   await runSender([]);
   submittedRowList = [];
+}
+
+function getSavedProgressDict() {
   return JSON.parse(statementStringList[0].match(/progress_json = '(.*)', progress_at/)[1]);
 }
 

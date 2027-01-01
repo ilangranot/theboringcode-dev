@@ -66,10 +66,13 @@ export function getMinuteString(sessionRow: SessionRow): string {
  */
 export function getProgressString({ status: statusString, pull_request_url: pullRequestUrlString, progressDict }: Contribution): string {
   if (!pullRequestUrlString) return ""
-  if (!progressDict) return "Progress shows within an hour"
+  const isOpen = statusString === "submitted"
+  if (!progressDict) return isOpen ? "Progress shows within an hour" : "Pull request"
   const { reviewString, isConflicting, replyInteger } = progressDict
-  return [statusString === "submitted" || reviewString !== "waiting" ? REVIEW_LABEL_DICT[reviewString] : "", getCheckString(progressDict), statusString === "submitted" && isConflicting ? "Conflicts with newer changes" : "",
-    replyInteger ? `${replyInteger} ${replyInteger === 1 ? "reply" : "replies"}` : ""].filter(Boolean).join(" · ")
+  const reviewLabelString = isOpen || reviewString !== "waiting" ? REVIEW_LABEL_DICT[reviewString] : ""
+  const conflictString = isOpen && isConflicting ? "Conflicts with newer changes" : ""
+  const replyCountString = replyInteger ? `${replyInteger} ${replyInteger === 1 ? "reply" : "replies"}` : ""
+  return [reviewLabelString, getCheckString(progressDict), conflictString, replyCountString].filter(Boolean).join(" · ")
 }
 
 function getCheckString({ passedCheckInteger, pendingCheckInteger, failedCheckNameStringList: { length: failedCheckInteger } }: PullRequestProgress): string {
