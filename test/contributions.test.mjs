@@ -92,7 +92,7 @@ test("an issue runs with and without TBC, its model calls are counted, and a bli
   assert.equal(contributionRow.judge_microdollar, 2 * (1000 * 4 + 200 * 20), "the verdict and the lesson");
   const betterArmString = isTbcAlpha ? "with_tbc" : "without_tbc";
   const [criterionDict] = JSON.parse(contributionRow.criterion_json);
-  assert.deepEqual([criterionDict.betterArmString, criterionDict[betterArmString]], [betterArmString, `${isTbcAlpha ? "[with TBC]" : "[without TBC]"} has a test.`]);
+  assert.deepEqual([criterionDict.betterArmString, criterionDict.textByArmDict[betterArmString]], [betterArmString, `${isTbcAlpha ? "[with TBC]" : "[without TBC]"} has a test.`]);
 });
 
 test("the agent gets a stream though our AWS user may only make plain calls", async () => {

@@ -22,7 +22,7 @@ const VERDICT_SCHEMA_DICT = { type: "object", additionalProperties: false, requi
  * @param {object} workerEnvironment Worker env with BEDROCK_API_KEY
  * @param {string} issueString the issue's repo, number and title
  * @param {Record<string, string>} diffByArmDict the diffString of "with_tbc" and of "without_tbc"
- * @returns {Promise<{preferredArmString: string, reasonString: string, scoreByArmDict: {with_tbc: number, without_tbc: number}, criterionDictList: {criterionString: string, with_tbc: string, without_tbc: string, betterArmString: string}[], usage: object}>} the better arm or "tie", why (naming the arms), the scores, the rubric, and the usage
+ * @returns {Promise<{preferredArmString: string, reasonString: string, scoreByArmDict: {with_tbc: number, without_tbc: number}, criterionDictList: {criterionString: string, betterArmString: string, textByArmDict: {with_tbc: string, without_tbc: string}}[], usage: object}>} the better arm or "tie", why (naming the arms), the scores, the rubric, and the usage
  * @throws {Error} if Claude doesn't answer
  */
 export async function getVerdictDict(workerEnvironment, issueString, diffByArmDict) {
@@ -36,7 +36,7 @@ export async function getVerdictDict(workerEnvironment, issueString, diffByArmDi
   return { preferredArmString: getNamedArmString(preferredString, armList), reasonString: getNamedReasonString(reasonString, armList),
     scoreByArmDict: { [armList[0]]: alphaScoreInteger, [armList[1]]: betaScoreInteger }, usage,
     criterionDictList: criterionDictList.map(({ criterionString, alphaString, betaString, betterString }) => ({ criterionString, betterArmString: getNamedArmString(betterString, armList),
-      [armList[0]]: getNamedReasonString(alphaString, armList), [armList[1]]: getNamedReasonString(betaString, armList) })) };
+      textByArmDict: { [armList[0]]: getNamedReasonString(alphaString, armList), [armList[1]]: getNamedReasonString(betaString, armList) } })) };
 }
 
 function getNamedArmString(nameString, armList) {

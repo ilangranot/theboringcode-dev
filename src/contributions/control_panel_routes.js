@@ -2,6 +2,7 @@
 import { getJsonResponse } from "../account/http_response.js";
 import { isOwnerRow } from "../account/user_role.js";
 import { COMPARISON_ROUTE_HANDLER_DICT } from "./comparison_routes.js";
+import { isImageName } from "./container_image.js";
 import { getApprovalRefusalString } from "./contribution_approval.js";
 import { getSpendDict, getStartRefusalString } from "./contribution_budget.js";
 import { getContributionSettingDict } from "./contribution_settings.js";
@@ -10,7 +11,6 @@ import { getAdminHandler, getBodyDict, getErrorResponse, getOwnerHandler } from 
 import { SUGGESTION_ROUTE_HANDLER_DICT } from "./suggestion_routes.js";
 
 const FULL_NAME_REGEX = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
-const IMAGE_REGEX = /^[a-z0-9][a-z0-9./_-]*(?::[\w.-]+)?$/;
 const POLICY_URL_REGEX = /^https:\/\/\S+$/;
 const MAX_CONTRIBUTION_INTEGER = 100;
 const SESSION_COLUMN_STRING = "id, contribution_id, arm, status, model, created_at, started_at, seen_at, finished_at, activity, call_count, token_count, microdollar, test_before, test_after, tbc_call_count, added_line_count, removed_line_count, summary";
@@ -51,7 +51,7 @@ async function getDiffsResponse(request, workerEnvironment) {
 async function postRepositoryResponse(request, workerEnvironment) {
   const { fullNameString = "", imageString = "", setupCommandString = "", testCommandString = "", policyUrlString = "", isAiWelcome } = await getBodyDict(request);
   if (!FULL_NAME_REGEX.test(fullNameString)) return getErrorResponse("Repo: owner/name, as on GitHub.");
-  if (!IMAGE_REGEX.test(imageString)) return getErrorResponse("Docker image: e.g. node:24 or python:3.14.");
+  if (!isImageName(imageString)) return getErrorResponse("Docker image: e.g. node:24 or python:3.14.");
   if (!setupCommandString.trim() || !testCommandString.trim()) return getErrorResponse("Give the commands that install and test the repo.");
   if (isAiWelcome !== true || !POLICY_URL_REGEX.test(policyUrlString)) return getErrorResponse("Read the repo's contributing guide, link it, and confirm it accepts AI-assisted contributions.");
   await workerEnvironment.DB.prepare("INSERT INTO contribution_repository (full_name, image, setup_command, test_command, policy_url, created_at) VALUES (?, ?, ?, ?, ?, ?) "

@@ -37,10 +37,10 @@ export function ControlPanel() {
   }, [])
 
   // Every change is followed by a reload, so the panel never shows a guess.
-  const runReportedChange: ChangeRunner = useCallback(async (done, runChange) => {
+  const runReportedChange: ChangeRunner = useCallback(async (doneString, runChange) => {
     try {
-      const result = await runChange()
-      toast.success(typeof done === "string" ? done : done(result))
+      const changeResult = await runChange()
+      toast.success(typeof doneString === "string" ? doneString : doneString(changeResult))
     } catch (changeError) {
       toast.error((changeError as Error).message)
     }

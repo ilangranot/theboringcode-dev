@@ -35,8 +35,8 @@ export function ComparisonRubric({ contribution, onChange }: { contribution: Con
             {criterionList.map((criterion) => (
               <TableRow key={criterion.criterionString} className="align-top">
                 <TableCell className="font-medium whitespace-normal">{criterion.criterionString}</TableCell>
-                <TableCell className={`whitespace-normal ${criterion.betterArmString === "with_tbc" ? "bg-with-tbc/10" : ""}`}>{criterion.with_tbc}</TableCell>
-                <TableCell className={`whitespace-normal ${criterion.betterArmString === "without_tbc" ? "bg-without-tbc/10" : ""}`}>{criterion.without_tbc}</TableCell>
+                <TableCell className={`whitespace-normal ${criterion.betterArmString === "with_tbc" ? "bg-with-tbc/10" : ""}`}>{criterion.textByArmDict.with_tbc}</TableCell>
+                <TableCell className={`whitespace-normal ${criterion.betterArmString === "without_tbc" ? "bg-without-tbc/10" : ""}`}>{criterion.textByArmDict.without_tbc}</TableCell>
                 <TableCell>{criterion.betterArmString === "tie" ? "Equal" : ARM_LABEL_DICT[criterion.betterArmString]}</TableCell>
               </TableRow>
             ))}

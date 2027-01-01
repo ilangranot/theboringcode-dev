@@ -39,7 +39,7 @@ export type Contribution = {
   sessionList: SessionRow[]
 }
 
-export type Criterion = { criterionString: string; with_tbc: string; without_tbc: string; betterArmString: Arm | "tie" }
+export type Criterion = { criterionString: string; betterArmString: Arm | "tie"; textByArmDict: Record<Arm, string> }
 
 export type LessonRow = { contribution_id: number; principle: string; label: string; rule: string; problem: string; status: string; pull_request_url: string | null }
 
@@ -89,6 +89,6 @@ export type Overview = {
 export type Issue = { number: number; title: string; html_url: string; comments: number; labels: { name: string }[] }
 
 /** Runs a change, says how it went, and reloads the overview. */
-export type ChangeRunner = <Result>(done: string | ((result: Result) => string), runChange: () => Promise<Result>) => Promise<void>
+export type ChangeRunner = <Result>(doneString: string | ((changeResult: Result) => string), runChange: () => Promise<Result>) => Promise<void>
 
 export const ARM_LABEL_DICT: Record<Arm, string> = { with_tbc: "With TBC", without_tbc: "Without TBC" }

@@ -37,9 +37,11 @@ export function getTaughtGraphDict({ torahString, decisionString }, lessonRow) {
 
 function getTorahWithRuleString(torahString, ruleIdString, { principle: principleString, label: labelString, rule: ruleString }) {
   const ruleMatchList = [...torahString.matchAll(new RegExp(`t:partOf t:${principleString} ;\\n  t:order (\\d+) ;`, "g"))];
-  // After the chapter's last rule, which ends at the next statement about something else.
-  const endInteger = torahString.slice(ruleMatchList.at(-1)?.index).search(/\.\n(?=\nt:|$)/) + ruleMatchList.at(-1)?.index + 2;
   const orderInteger = getNextOrderInteger(ruleMatchList, principleString);
+  // The chapter's last rule ends at the next statement about something else.
+  const lastRuleIndexInteger = ruleMatchList.at(-1).index;
+  const ruleLengthInteger = torahString.slice(lastRuleIndexInteger).search(/\.\n(?=\nt:|$)/) + ".\n".length;
+  const endInteger = lastRuleIndexInteger + ruleLengthInteger;
   return `${torahString.slice(0, endInteger)}
 t:${ruleIdString} a t:Rule ;
   rdfs:label ${getTurtleString(labelString)} ;

@@ -39,13 +39,13 @@ export async function getKnownProjectNameList(workerEnvironment, languageString,
  *
  * @param {object} workerEnvironment Worker env with DB, KEY_ENCRYPTION_SECRET and OWNER_USER_ID
  * @param {string} fullNameString "owner/name"
- * @returns {Promise<{fullNameString: string, starInteger: number, descriptionString: string, defaultBranchString: string, rootNameList: string[], fileDictList: {pathString: string, contentString: string}[], issueDictList: object[]}>} the project; the issues as GitHub gives them
+ * @returns {Promise<{fullNameString: string, starInteger: number, descriptionString: string, defaultBranchString: string, rootNameStringList: string[], fileDictList: {pathString: string, contentString: string}[], issueDictList: object[]}>} the project; the issues as GitHub gives them
  * @throws {Error} if GitHub isn't connected or refuses
  */
 export async function getProjectDict(workerEnvironment, fullNameString) {
   const { repository: repositoryDict } = await getGraphDict(workerEnvironment, PROJECT_QUERY_STRING, getNameVariableDict(fullNameString));
   return { fullNameString: repositoryDict.nameWithOwner, starInteger: repositoryDict.stargazerCount, descriptionString: repositoryDict.description ?? "", defaultBranchString: repositoryDict.defaultBranchRef.name,
-    rootNameList: repositoryDict.rootTree.entries.map(({ name }) => name), issueDictList: repositoryDict.issues.nodes.filter((issueDict) => !getTakenReasonString(issueDict)),
+    rootNameStringList: repositoryDict.rootTree.entries.map(({ name }) => name), issueDictList: repositoryDict.issues.nodes.filter((issueDict) => !getTakenReasonString(issueDict)),
     fileDictList: FILE_PATH_LIST.map((pathString, indexInteger) => ({ pathString, contentString: repositoryDict[`file${indexInteger}`]?.text ?? "" })).filter(({ contentString }) => contentString) };
 }
 

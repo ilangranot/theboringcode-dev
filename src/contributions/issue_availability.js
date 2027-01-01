@@ -15,6 +15,6 @@ export const WORK_FIELD_STRING = `state assignees(first: 1) { totalCount } close
 export function getTakenReasonString({ state: stateString, assignees: assigneeDict, closedByPullRequestsReferences: linkedDict, timelineItems: timelineDict }, ownLoginString) {
   if (stateString !== "OPEN") return "The issue is closed.";
   if (assigneeDict.totalCount) return "Somebody is assigned to it.";
-  const pullRequestDict = [...linkedDict.nodes, ...timelineDict.nodes.map(({ source }) => source)].find((sourceDict) => sourceDict?.url && sourceDict.state !== "CLOSED" && !(ownLoginString && sourceDict.author?.login === ownLoginString));
-  return pullRequestDict ? `Somebody else already has a pull request for it: ${pullRequestDict.url}` : "";
+  const otherPullRequestDict = [...linkedDict.nodes, ...timelineDict.nodes.map(({ source }) => source)].find((sourceDict) => sourceDict?.url && sourceDict.state !== "CLOSED" && !(ownLoginString && sourceDict.author?.login === ownLoginString));
+  return otherPullRequestDict ? `Somebody else already has a pull request for it: ${otherPullRequestDict.url}` : "";
 }

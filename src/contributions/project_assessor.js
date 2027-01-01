@@ -33,9 +33,9 @@ export async function getAssessmentDict(workerEnvironment, projectDict) {
   return { assessmentDict: JSON.parse(textString), usage };
 }
 
-function getProjectString({ fullNameString, descriptionString, defaultBranchString, rootNameList, fileDictList, issueDictList }) {
+function getProjectString({ fullNameString, descriptionString, defaultBranchString, rootNameStringList, fileDictList, issueDictList }) {
   const fileString = fileDictList.map(({ pathString, contentString }) => `<file path="${pathString}">\n${contentString.slice(0, MAX_FILE_CHARACTER_INTEGER)}\n</file>`).join("\n");
-  return `<project name="${fullNameString}" default_branch="${defaultBranchString}">\n${descriptionString}\nIts root: ${rootNameList.join(", ")}\n</project>\n\n${fileString}\n\n${issueDictList.map(getIssueString).join("\n")}`;
+  return `<project name="${fullNameString}" default_branch="${defaultBranchString}">\n${descriptionString}\nIts root: ${rootNameStringList.join(", ")}\n</project>\n\n${fileString}\n\n${issueDictList.map(getIssueString).join("\n")}`;
 }
 
 function getIssueString({ number: issueInteger, title: titleString, bodyText: bodyString, createdAt: createdAtString, labels: labelDict, comments: commentDict }) {

@@ -1,13 +1,13 @@
 // "Find new suggestions" in /cp: well-known projects in the control file's language that take AI-written changes, each with one issue nobody works on.
 import { addTokenUsage } from "../stats/token_usage.js";
 import { CONTRIBUTION_STREAM_STRING } from "./bedrock_gateway.js";
+import { isImageName } from "./container_image.js";
 import { getContributionSettingDict } from "./contribution_settings.js";
 import { getKnownProjectNameList, getProjectDict } from "./github_graph.js";
 import { getAssessmentDict } from "./project_assessor.js";
 
 // A project that turned AI away may change its mind.
 const REFUSAL_DAY_INTEGER = 90;
-const IMAGE_REGEX = /^[a-z0-9][a-z0-9./_-]*(?::[\w.-]+)?$/;
 const BUSY_QUERY_STRING = "SELECT full_name FROM contribution_suggestion WHERE status = 'open' UNION SELECT full_name FROM contribution JOIN contribution_repository ON contribution_repository.id = repository_id WHERE contribution.status IN ('queued', 'running', 'judging', 'ready', 'approved', 'submitted')";
 
 /**
@@ -45,7 +45,7 @@ async function isSuggestionAdded(workerEnvironment, fullNameString) {
   await workerEnvironment.DB.prepare("INSERT INTO contribution_check (full_name, is_ai_welcome, checked_at) VALUES (?, ?, ?) ON CONFLICT (full_name) DO UPDATE SET is_ai_welcome = excluded.is_ai_welcome, checked_at = excluded.checked_at")
     .bind(fullNameString, assessmentDict.isAiWelcomeBoolean ? 1 : 0, new Date().toISOString()).run();
   const issueDict = projectDict.issueDictList.find(({ number }) => number === assessmentDict.issueInteger);
-  if (!assessmentDict.isAiWelcomeBoolean || !issueDict || !IMAGE_REGEX.test(assessmentDict.imageString)) return false;
+  if (!assessmentDict.isAiWelcomeBoolean || !issueDict || !isImageName(assessmentDict.imageString)) return false;
   const policyPathString = projectDict.fileDictList.some(({ pathString }) => pathString === assessmentDict.policyPathString) ? `/blob/${projectDict.defaultBranchString}/${assessmentDict.policyPathString}` : "";
   const insertResult = await workerEnvironment.DB.prepare("INSERT INTO contribution_suggestion (full_name, star_count, issue_number, issue_title, reason, policy_url, policy_summary, is_human_review_required, base_branch, image, setup_command, test_command, status, created_at) "
     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?) ON CONFLICT (full_name, issue_number) DO NOTHING")

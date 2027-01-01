@@ -14,7 +14,7 @@ const SPEND_QUERY_STRING = "SELECT (SELECT COALESCE(SUM(microdollar), 0) FROM co
 /**
  * Reads what was spent and what is running.
  *
- * @param {object} workerEnvironment Worker env with DB
+ * @param {object} workerEnvironment Worker env with DB and ENVIRONMENT_NAME
  * @returns {Promise<{totalDollarNumber: number, dailyDollarNumber: number, dailySessionInteger: number, runningSessionInteger: number, isPaused: boolean, isAutoApproveOn: boolean, isContributingSite: boolean}>} the spend and the switches; a day is a UTC day
  */
 export async function getSpendDict(workerEnvironment) {
