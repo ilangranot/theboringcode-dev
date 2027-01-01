@@ -27,7 +27,7 @@ mock.module("../scripts/shared/shell_command.mjs", { namedExports: { getCommandO
 test("a rule joins its chapter and is reachable by questions and by reviews", () => {
   for (const principleString of ["naming", "minimal_loc", "structure", "docs", "standards", "self_explanatory"]) {
     const graphDict = getTaughtGraphDict({ torahString, decisionString }, { ...LESSON_ROW, principle: principleString });
-    assert.match(graphDict.torahString, new RegExp(`\\nt:test_the_empty_case a t:Rule ;\\n  rdfs:label "Test the empty case" ;\\n  t:partOf t:${principleString} ;\\n  t:order \\d+ ;\\n  t:text "Test \\\\\\\\"nothing\\\\\\\\" too\\." \\.\\n`.replaceAll("\\\\\\\\", "\\\\")));
+    assert.ok(graphDict.torahString.replace(/t:order \d+/g, "t:order N").includes(getExpectedRuleString(principleString)));
     assert.match(graphDict.decisionString, /t:key "test_the_empty_case" ; rdfs:label "No test for an empty list" ; t:next t:test_the_empty_case \./);
   }
   assert.equal(getRuleIdString("Don't repeat: 2 times!"), "don_t_repeat_times");
@@ -49,6 +49,16 @@ test("it is merged only once every check passed, and the next lesson waits for i
     assert.equal(commandStringList.some((commandString) => commandString.startsWith("gh pr merge") && commandString.endsWith("--match-head-commit abc")), stateString === "OPEN" && expectedStatusString === "taught");
   }
 });
+
+function getExpectedRuleString(principleString) {
+  return `
+t:test_the_empty_case a t:Rule ;
+  rdfs:label "Test the empty case" ;
+  t:partOf t:${principleString} ;
+  t:order N ;
+  t:text "Test \\"nothing\\" too." .
+`;
+}
 
 async function runTeacher(rowList, viewedPullRequestDict = {}) {
   [lessonRowList, pullRequestDict, commandStringList, statementStringList] = [rowList, viewedPullRequestDict, [], []];

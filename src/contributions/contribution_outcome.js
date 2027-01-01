@@ -52,24 +52,24 @@ async function getOutcomeVerdictDict(workerEnvironment, contributionIdInteger) {
   });
 }
 
-async function setVerdict(workerEnvironment, contributionIdInteger, { preferredArmString, reasonString, scoreByArmDict, criterionDictList, usage }) {
+async function setVerdict(workerEnvironment, contributionIdInteger, { preferredArmString, reasonString, scoreByArmDict, criterionDictList, usage: judgeUsageDict }) {
   await workerEnvironment.DB.prepare("UPDATE contribution SET preferred_arm = ?, judge_reason = ?, judge_score_with_tbc = ?, judge_score_without_tbc = ?, criterion_json = ? WHERE id = ?")
     .bind(preferredArmString, reasonString, scoreByArmDict.with_tbc ?? null, scoreByArmDict.without_tbc ?? null, criterionDictList ? JSON.stringify(criterionDictList) : null, contributionIdInteger).run();
   if (!criterionDictList) return;
-  await addJudgeUsage(workerEnvironment, contributionIdInteger, usage);
+  await addJudgeUsage(workerEnvironment, contributionIdInteger, judgeUsageDict);
   await setLesson(workerEnvironment, contributionIdInteger, { reasonString, criterionDictList }).catch((lessonError) => console.error("contributions: lesson:", lessonError.message));
 }
 
 async function setLesson(workerEnvironment, contributionIdInteger, verdictDict) {
-  const { lessonDict, usage } = await getLessonDict(workerEnvironment, await getIssueString(workerEnvironment, contributionIdInteger), verdictDict);
-  await addJudgeUsage(workerEnvironment, contributionIdInteger, usage);
+  const { lessonDict, usage: judgeUsageDict } = await getLessonDict(workerEnvironment, await getIssueString(workerEnvironment, contributionIdInteger), verdictDict);
+  await addJudgeUsage(workerEnvironment, contributionIdInteger, judgeUsageDict);
   await workerEnvironment.DB.prepare("INSERT INTO contribution_lesson (contribution_id, principle, label, rule, problem, status) VALUES (?, ?, ?, ?, ?, 'suggested') ON CONFLICT (contribution_id) DO NOTHING")
     .bind(contributionIdInteger, lessonDict.principleString, lessonDict.labelString, lessonDict.ruleString, lessonDict.problemString).run();
 }
 
-async function addJudgeUsage(workerEnvironment, contributionIdInteger, usage) {
-  await workerEnvironment.DB.prepare("UPDATE contribution SET judge_microdollar = judge_microdollar + ? WHERE id = ?").bind(usage.cost_microdollar, contributionIdInteger).run();
-  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, usage.model, usage);
+async function addJudgeUsage(workerEnvironment, contributionIdInteger, judgeUsageDict) {
+  await workerEnvironment.DB.prepare("UPDATE contribution SET judge_microdollar = judge_microdollar + ? WHERE id = ?").bind(judgeUsageDict.cost_microdollar, contributionIdInteger).run();
+  await addTokenUsage(workerEnvironment, CONTRIBUTION_STREAM_STRING, judgeUsageDict.model, judgeUsageDict);
 }
 
 async function getIssueString(workerEnvironment, contributionIdInteger) {
