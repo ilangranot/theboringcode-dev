@@ -234,12 +234,9 @@ test("a repo that is switched on gets one issue at a time, rests after a failure
   assert.equal((await getPanelResponse("PUT", "/auto-pick", { repositoryIdInteger, isOn: true })).status, 204);
   await startAutoPickedContributions({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" });
   assert.deepEqual(getStatusList(), [], "never on staging");
-  const pickWhen = async (setTrouble, endTrouble) => {
-    setTrouble();
-    await startAutoPickedContributions(testWorkerEnvironment);
-    endTrouble();
-  };
-  await pickWhen(() => { githubTokenString = null; }, () => { githubTokenString = "owner-token"; });
+  githubTokenString = null;
+  await startAutoPickedContributions(testWorkerEnvironment);
+  githubTokenString = "owner-token";
   assert.deepEqual(getStatusList(), [], "GitHub was away, and the suggestion is still there");
   for (let runInteger = 0; runInteger < 2; runInteger += 1) await startAutoPickedContributions(testWorkerEnvironment);
   assert.deepEqual(getStatusList(), ["queued"], "the open suggestion, once");
