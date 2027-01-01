@@ -13,6 +13,10 @@ jobs:
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    # For its secrets only; a session deploys nothing
+    environment:
+      name: production
+      deployment: false
     # id-token: GitHub signs who this run is, and the site gives sessions to nobody else. The containers never see it.
     permissions:
       contents: read

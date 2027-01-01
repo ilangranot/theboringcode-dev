@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { ENDPOINT_DICT } from "./endpoint_list.mjs";
-import { getLiveResponse, getMcpUrlStringList, getReviewResponse, getSetCookieString, getSiteResponse, getToolListResponse, isSignInRequired, SITE_ORIGIN_STRING } from "./live_site.mjs";
+import { getLiveResponse, getMcpUrlStringList, getReviewResponse, getSetCookieString, getSignInMcpUrlStringList, getSiteResponse, getToolListResponse, isSignInRequired, SITE_ORIGIN_STRING } from "./live_site.mjs";
 
 const REDIRECT_URL_STRING = "http://localhost:33418/callback";
 const isAccountAllowed = new URL(SITE_ORIGIN_STRING).hostname.startsWith("staging.") || process.env.LIVE_SITE_ACCOUNT === "on";
@@ -59,8 +59,7 @@ describe("a throwaway account", { skip: !isAccountAllowed && "no accounts are ma
   });
 
   test("connects an agent on every address that signs in; deleting the account signs it and its agents out", async () => {
-    const mcpUrlStringList = [...await getMcpUrlStringList("/mcp/account"), ...isSignInRequired ? await getMcpUrlStringList("/mcp") : []];
-    const accessDictList = await Promise.all(mcpUrlStringList.map((mcpUrlString) => getAccessDict(mcpUrlString, cookieString)));
+    const accessDictList = await Promise.all((await getSignInMcpUrlStringList()).map((mcpUrlString) => getAccessDict(mcpUrlString, cookieString)));
     for (const { mcpUrlString, tokenString } of accessDictList) {
       assert.match(await (await getToolListResponse(mcpUrlString, tokenString)).text(), /"review_code_changes"/);
     }

@@ -78,6 +78,16 @@ export async function getMcpUrlStringList(pathString) {
 }
 
 /**
+ * Finds the addresses that need sign-in: /mcp/account always does, /mcp only where isSignInRequired.
+ *
+ * @returns {Promise<string[]>} the addresses on both hosts
+ */
+export async function getSignInMcpUrlStringList() {
+  const accountMcpUrlStringList = await getMcpUrlStringList("/mcp/account");
+  return isSignInRequired ? [...accountMcpUrlStringList, ...await getMcpUrlStringList("/mcp")] : accountMcpUrlStringList;
+}
+
+/**
  * Reads the cookies a response sets, ready to send back.
  *
  * @param {Response} receivedResponse the response

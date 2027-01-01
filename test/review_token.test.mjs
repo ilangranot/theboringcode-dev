@@ -17,12 +17,12 @@ test("a signed-out visitor can neither see, make nor delete a token", async () =
 test("a token finds its account until it is replaced, deleted or the account is deleted", async () => {
   const cookieString = await getSignedUpCookieString("token_user");
   const userIdInteger = testDatabase.prepare("SELECT id FROM users WHERE username = 'token_user'").get().id;
-  assert.deepEqual(await getTokenStateDict(cookieString), { isNeeded: true, isReviewTokenSet: false });
+  assert.deepEqual(await getTokenStateDict(cookieString), { isReviewTokenNeeded: true, isReviewTokenSet: false });
 
   const firstTokenString = await getNewReviewTokenString(cookieString);
   assert.match(firstTokenString, /^tbc_[\w-]{43}$/);
   assert.equal(await getUserIdIntegerByReviewToken(testWorkerEnvironment, firstTokenString), userIdInteger);
-  assert.deepEqual(await getTokenStateDict(cookieString), { isNeeded: true, isReviewTokenSet: true });
+  assert.deepEqual(await getTokenStateDict(cookieString), { isReviewTokenNeeded: true, isReviewTokenSet: true });
   assert.ok(!JSON.stringify(testDatabase.prepare("SELECT * FROM users").all()).includes(firstTokenString));
 
   const secondTokenString = await getNewReviewTokenString(cookieString);

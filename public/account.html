@@ -140,8 +140,8 @@
     document.getElementById("jira-disconnect").hidden = !isConnected;
   };
   const showReviewToken = async (newTokenString = "") => {
-    const { isNeeded, isReviewTokenSet } = await (await fetch("/api/review-token")).json();
-    document.getElementById("review-token").hidden = !isNeeded;
+    const { isReviewTokenNeeded, isReviewTokenSet } = await (await fetch("/api/review-token")).json();
+    document.getElementById("review-token").hidden = !isReviewTokenNeeded;
     document.getElementById("review-token-status").textContent = newTokenString ? `${newTokenString} (copy it now: it is shown only once)` : isReviewTokenSet ? "You have a token. A new one replaces it." : "";
     document.getElementById("make-review-token").textContent = isReviewTokenSet ? "make a new token" : "make a token";
     document.getElementById("delete-review-token").hidden = !isReviewTokenSet;

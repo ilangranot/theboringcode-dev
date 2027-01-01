@@ -27,7 +27,7 @@ export async function getReviewTokenUserIdInteger(workerEnvironment, tokenString
 
 async function getReviewTokenResponse(request, workerEnvironment, userRow) {
   if (!userRow) return getSignedOutResponse();
-  return getJsonResponse({ isNeeded: workerEnvironment.SIGN_IN_REQUIRED === "on", isReviewTokenSet: Boolean(userRow.review_token_hash) });
+  return getJsonResponse({ isReviewTokenNeeded: workerEnvironment.SIGN_IN_REQUIRED === "on", isReviewTokenSet: Boolean(userRow.review_token_hash) });
 }
 
 async function postReviewTokenResponse(request, workerEnvironment, userRow) {

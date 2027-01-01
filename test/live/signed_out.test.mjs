@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { ENDPOINT_DICT, SESSION_ENDPOINT_DICT } from "./endpoint_list.mjs";
 import { getMachineTokenString } from "../../scripts/shared/machine_token.mjs";
-import { getLiveResponse, getMcpUrlStringList, getReviewResponse, getSiteResponse, getToolListResponse, isSignInRequired, SITE_ORIGIN_STRING } from "./live_site.mjs";
+import { getLiveResponse, getMcpUrlStringList, getReviewResponse, getSignInMcpUrlStringList, getSiteResponse, getToolListResponse, isSignInRequired, SITE_ORIGIN_STRING } from "./live_site.mjs";
 
 const PAGE_PATH_LIST = ["/", "/account", "/decisions", "/graph", "/privacy", "/claude-md-ignored", "/llms.txt", "/ontology/ontology.ttl"];
 
@@ -35,7 +35,7 @@ test("Google knows our sign-in: its page asks for an account instead of showing 
 });
 
 test("an address that needs sign-in refuses no token and a made-up one, and says where to sign in", async () => {
-  const mcpUrlStringList = [...await getMcpUrlStringList("/mcp/account"), ...isSignInRequired ? await getMcpUrlStringList("/mcp") : []];
+  const mcpUrlStringList = await getSignInMcpUrlStringList();
   assert.ok(mcpUrlStringList.length >= 2);
   for (const mcpUrlString of mcpUrlStringList) {
     const refusedResponse = await getToolListResponse(mcpUrlString);
