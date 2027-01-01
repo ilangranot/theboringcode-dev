@@ -1,6 +1,7 @@
 // The API behind /cp, for admins only: the repos we contribute to, the contributions and their sessions, and the switches. Approving one, which opens a pull request from the owner's GitHub account, is the owner's alone, by hand or automatically.
 import { getJsonResponse } from "../account/http_response.js";
 import { isOwnerRow } from "../account/user_role.js";
+import { ANSWER_ROUTE_HANDLER_DICT } from "./answer_routes.js";
 import { COMPARISON_ROUTE_HANDLER_DICT } from "./comparison_routes.js";
 import { isImageName } from "./container_image.js";
 import { getApprovalRefusalString } from "./contribution_approval.js";
@@ -28,6 +29,7 @@ export const CONTROL_PANEL_ROUTE_HANDLER_DICT = {
   "POST /api/cp/decision": getOwnerHandler(postDecisionResponse),
   ...SUGGESTION_ROUTE_HANDLER_DICT,
   ...COMPARISON_ROUTE_HANDLER_DICT,
+  ...ANSWER_ROUTE_HANDLER_DICT,
 };
 
 async function getOverviewResponse(_request, workerEnvironment, userRow) {
@@ -35,10 +37,12 @@ async function getOverviewResponse(_request, workerEnvironment, userRow) {
   const { results: contributionRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution ORDER BY id DESC LIMIT ?").bind(MAX_CONTRIBUTION_INTEGER).all();
   const { results: sessionRowList } = await workerEnvironment.DB.prepare(`SELECT ${SESSION_COLUMN_STRING} FROM contribution_session WHERE contribution_id >= ? ORDER BY id`).bind(contributionRowList.at(-1)?.id ?? 0).all();
   const { results: lessonRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_lesson").all();
+  const { results: answerRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_answer").all();
   const { results: suggestionRowList } = await workerEnvironment.DB.prepare("SELECT * FROM contribution_suggestion WHERE status = 'open' ORDER BY star_count DESC").all();
   const spendDict = await getSpendDict(workerEnvironment);
   return getJsonResponse({ isOwner: isOwnerRow(workerEnvironment, userRow), usernameString: userRow.username, settingDict: getContributionSettingDict(), spendDict, startRefusalString: getStartRefusalString(spendDict), repositoryRowList, suggestionRowList, instructionString: await getInstructionString(workerEnvironment),
     contributionList: contributionRowList.map(({ progress_json: progressJsonString, ...contributionRow }) => ({ ...contributionRow, progressDict: JSON.parse(progressJsonString), lessonRow: lessonRowList.find((lessonRow) => lessonRow.contribution_id === contributionRow.id) ?? null,
+      answerRow: getAnswerRow(answerRowList, contributionRow.id),
       sessionList: sessionRowList.filter((sessionRow) => sessionRow.contribution_id === contributionRow.id) })) });
 }
 
@@ -98,4 +102,11 @@ async function postDecisionResponse(request, workerEnvironment) {
   if (refusalString) return getErrorResponse(refusalString, 409);
   const updateResult = await workerEnvironment.DB.prepare("UPDATE contribution SET status = ?, decided_at = ? WHERE id = ? AND status = 'ready'").bind(isApproved ? "approved" : "rejected", new Date().toISOString(), contributionIdInteger ?? 0).run();
   return updateResult.meta.changes ? new Response(null, { status: 204 }) : getErrorResponse("It isn't waiting for a decision.", 409);
+}
+
+function getAnswerRow(answerRowList, contributionIdInteger) {
+  const answerRow = answerRowList.find((candidateRow) => candidateRow.contribution_id === contributionIdInteger);
+  if (!answerRow) return null;
+  const { message_json: messageJsonString, ...shownAnswerRow } = answerRow;
+  return { ...shownAnswerRow, messageDictList: JSON.parse(messageJsonString) };
 }
