@@ -18,15 +18,15 @@ const FILE_MODE_PREFIX_STRING = "100";
  * @param {string} commitDict.diffString the change
  * @param {string} commitDict.messageString the commit's message, one line
  * @returns {Promise<void>}
- * @throws {Error} if the change doesn't apply, or GitHub's commit isn't signed or isn't exactly the change
+ * @throws {Error} if the change doesn't apply or holds a link or a submodule, or GitHub's commit isn't signed or isn't exactly the change
  */
 export async function addSignedCommit({ directoryString, forkFullNameString, branchString, baseShaString, diffString, messageString }) {
   await getGitOutputString(directoryString, ["apply", "--index", "-"], diffString);
-  const fileChanges = await getFileChangeDict(directoryString);
+  const fileChangeDict = await getFileChangeDict(directoryString);
   // The project's own hooks are someone else's code, so they don't run on this Mac.
   await getGitOutputString(directoryString, ["-c", "core.hooksPath=/dev/null", "push", "-q", "--force", `https://github.com/${forkFullNameString}.git`, `${baseShaString}:refs/heads/${branchString}`]);
-  const input = { branch: { repositoryNameWithOwner: forkFullNameString, branchName: branchString }, expectedHeadOid: baseShaString, message: { headline: messageString }, fileChanges };
-  const answerString = await getCommandOutputString("gh", ["api", "graphql", "--input", "-"], { inputString: JSON.stringify({ query: COMMIT_MUTATION_STRING, variables: { input } }) });
+  const commitInputDict = { branch: { repositoryNameWithOwner: forkFullNameString, branchName: branchString }, expectedHeadOid: baseShaString, message: { headline: messageString }, fileChanges: fileChangeDict };
+  const answerString = await getCommandOutputString("gh", ["api", "graphql", "--input", "-"], { inputString: JSON.stringify({ query: COMMIT_MUTATION_STRING, variables: { input: commitInputDict } }) });
   const { tree, signature } = JSON.parse(answerString).data.createCommitOnBranch.commit;
   if (!signature?.isValid) throw new Error(`GitHub didn't sign the commit on ${forkFullNameString} ${branchString}.`);
   // GitHub can't set a file's mode this way, for one.
@@ -34,16 +34,22 @@ export async function addSignedCommit({ directoryString, forkFullNameString, bra
 }
 
 async function getFileChangeDict(directoryString) {
-  const fieldStringList = (await getGitOutputString(directoryString, ["diff", "--cached", "--raw", "--no-renames", "-z"])).split("\0").slice(0, -1);
-  const changeDictList = fieldStringList.flatMap((fieldString, indexInteger) => (indexInteger % 2 ? [] : [{ ...getChangeDict(fieldString), pathString: fieldStringList[indexInteger + 1] }]));
+  const changeDictList = await getChangeDictList(directoryString);
   const isDeleted = ({ statusString }) => statusString === DELETED_STATUS_STRING;
   return { deletions: changeDictList.filter(isDeleted).map(({ pathString }) => ({ path: pathString })),
     additions: await Promise.all(changeDictList.filter((changeDict) => !isDeleted(changeDict)).map((changeDict) => getAdditionDict(directoryString, changeDict))) };
 }
 
-function getChangeDict(fieldString) {
-  const [, newModeString, , , statusString] = fieldString.split(" ");
-  return { newModeString, statusString };
+async function getChangeDictList(directoryString) {
+  const changeDictList = [];
+  const fieldStringList = (await getGitOutputString(directoryString, ["diff", "--cached", "--raw", "--no-renames", "-z"])).split("\0").slice(0, -1);
+  // git prints each change as two fields: what happened to the file, then its path.
+  while (fieldStringList.length) {
+    const [modeAndStatusString, pathString] = fieldStringList.splice(0, 2);
+    const [, newModeString, , , statusString] = modeAndStatusString.split(" ");
+    changeDictList.push({ newModeString, statusString, pathString });
+  }
+  return changeDictList;
 }
 
 async function getAdditionDict(directoryString, { newModeString, pathString }) {
