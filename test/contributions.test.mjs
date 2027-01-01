@@ -283,9 +283,9 @@ test("messages on a pull request get a drafted answer, which only the owner send
   testDatabase.prepare("INSERT INTO contribution_answer (contribution_id, message_json, last_message_at, status) VALUES (?, ?, '2027-01-01T03:00:00Z', 'new')").run(contributionIdInteger, JSON.stringify([{ authorString: "maintainer", textString: "Why?" }]));
   await addAnswerDrafts({ ...testWorkerEnvironment, ENVIRONMENT_NAME: "staging" });
   assert.equal((await getAnswerRow()).status, "new", "staging drafts nothing");
-  const costInteger = testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count;
+  const costRowCountInteger = testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count;
   await addAnswerDrafts(testWorkerEnvironment);
-  assert.equal(testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count, costInteger + 1);
+  assert.equal(testDatabase.prepare("SELECT COUNT(*) AS cost_count FROM contribution_search_cost").get().cost_count, costRowCountInteger + 1);
   const { status, draft, is_code_change_asked, messageDictList } = await getAnswerRow();
   assert.deepEqual([status, draft, is_code_change_asked, messageDictList[0].textString], ["drafted", "The loop ended one early.", 1, "Why?"]);
   assert.equal((await sendAnswer({}, userCookieString)).status, 403);

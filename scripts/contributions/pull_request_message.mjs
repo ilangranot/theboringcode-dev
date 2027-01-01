@@ -16,8 +16,8 @@ const MAX_MESSAGE_LENGTH_INTEGER = 4000;
 export async function getMessageDictList(pullRequestUrlString, loginString) {
   const [ownerString, nameString, , numberString] = new URL(pullRequestUrlString).pathname.slice(1).split("/");
   const pathStringList = [`issues/${numberString}/comments`, `pulls/${numberString}/reviews`, `pulls/${numberString}/comments`];
-  const commentListList = await Promise.all(pathStringList.map((pathString) => getCommentDictList(`repos/${ownerString}/${nameString}/${pathString}`)));
-  return commentListList.flat().filter((commentDict) => commentDict.body?.trim() && (commentDict.user?.login === loginString || isFromProject(commentDict))).map((commentDict) => getMessageDict(commentDict, loginString))
+  const commentDictListList = await Promise.all(pathStringList.map((pathString) => getCommentDictList(`repos/${ownerString}/${nameString}/${pathString}`)));
+  return commentDictListList.flat().filter((commentDict) => commentDict.body?.trim() && (commentDict.user?.login === loginString || isFromProject(commentDict))).map((commentDict) => getMessageDict(commentDict, loginString))
     .sort((firstMessageDict, secondMessageDict) => firstMessageDict.sentAtString.localeCompare(secondMessageDict.sentAtString));
 }
 

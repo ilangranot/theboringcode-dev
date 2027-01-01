@@ -72,8 +72,8 @@ export function getProgressString({ status: statusString, pull_request_url: pull
   const reviewLabelString = isOpen || reviewString !== "waiting" ? REVIEW_LABEL_DICT[reviewString] : ""
   const conflictString = isOpen && isConflicting ? "Conflicts with newer changes" : ""
   const replyCountString = replyInteger ? `${replyInteger} ${replyInteger === 1 ? "reply" : "replies"}` : ""
-  const answerString = answerRow?.status === "drafted" ? "Answer waits for you" : ""
-  return [answerString, reviewLabelString, getCheckString(progressDict), conflictString, replyCountString].filter(Boolean).join(" · ")
+  const answerWaitingLabelString = answerRow?.status === "drafted" ? "Answer waits for you" : ""
+  return [answerWaitingLabelString, reviewLabelString, getCheckString(progressDict), conflictString, replyCountString].filter(Boolean).join(" · ")
 }
 
 function getCheckString({ passedCheckInteger, pendingCheckInteger, failedCheckNameStringList: { length: failedCheckInteger } }: PullRequestProgress): string {

@@ -1,3 +1,4 @@
+import { MessageQuote } from "@/components/message-quote"
 import { getProgressString } from "@/lib/panel-format"
 import type { Contribution } from "@/lib/panel-types"
 
@@ -14,7 +15,7 @@ export function PullRequestCard({ contribution }: { contribution: Contribution }
       <h3 className="font-medium"><a className="underline underline-offset-4" href={pullRequestUrlString} target="_blank" rel="noreferrer">Pull request {pullRequestUrlString.split("/").at(-1)}</a></h3>
       <p>{getProgressString(contribution)}</p>
       {progressDict && progressDict.failedCheckNameStringList.length > 0 && <p className="text-muted-foreground">Failed checks: {progressDict.failedCheckNameStringList.join(", ")}</p>}
-      {progressDict?.lastReplyDict && !contribution.answerRow && <blockquote className="border-l-2 pl-3 wrap-anywhere whitespace-pre-wrap"><span className="text-muted-foreground">{progressDict.lastReplyDict.authorString}:</span> {progressDict.lastReplyDict.textString}</blockquote>}
+      {progressDict?.lastReplyDict && !contribution.answerRow && <MessageQuote {...progressDict.lastReplyDict} />}
       {contribution.progress_at && <p className="text-xs text-muted-foreground">As of {new Date(contribution.progress_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}. Updated every hour while it is open.</p>}
     </section>
   )

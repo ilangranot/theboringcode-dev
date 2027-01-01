@@ -27,12 +27,13 @@ export async function addAnswerDrafts(workerEnvironment) {
  *
  * @param {object} workerEnvironment Worker env with DB
  * @param {{contributionIdInteger: number, lastMessageAtString: string, isApproved: boolean, answerString: string}} decisionDict the answer as the owner left it, and the time of the last message they saw
- * @returns {Promise<boolean>} whether it was still theirs to decide: false once a newer message came in, or it was decided
+ * @returns {Promise<void>}
+ * @throws {RangeError} if a newer message came in, or it was decided already
  */
-export async function isAnswerDecided(workerEnvironment, { contributionIdInteger, lastMessageAtString, isApproved, answerString }) {
+export async function setAnswerDecision(workerEnvironment, { contributionIdInteger, lastMessageAtString, isApproved, answerString }) {
   const updateResult = await workerEnvironment.DB.prepare("UPDATE contribution_answer SET status = ?, draft = ? WHERE contribution_id = ? AND last_message_at = ? AND status = 'drafted'")
     .bind(isApproved ? "approved" : "dismissed", answerString, contributionIdInteger, lastMessageAtString).run();
-  return updateResult.meta.changes > 0;
+  if (!updateResult.meta.changes) throw new RangeError("Newer messages came in, or it was decided already. Reload the page.");
 }
 
 async function addAnswerDraft(workerEnvironment, answerRow) {
