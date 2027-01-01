@@ -1,5 +1,6 @@
 name: contribute
 # Runs the sessions queued in /cp (src/contributions): Claude Code on issues of other open source projects, with and without TBC. main runs production's queue every 30 minutes, develop runs staging's.
+# GitHub starts a schedule hours late, so each run on main starts the next one (job next); the schedule only restarts a chain that broke.
 # Nothing here writes to another project; an approved change is sent by scripts/contributions/send_approved.mjs.
 on:
   schedule:
@@ -39,3 +40,20 @@ jobs:
         env:
           SITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://theboringcode.dev' || 'https://staging.theboringcode.dev' }}
           GITHUB_TOKEN: ${{ github.token }}
+  next:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The environment's wait timer is the 30 minutes; a waiting job uses no machine.
+    environment:
+      name: every-30-minutes
+      deployment: false
+    permissions:
+      actions: write
+    concurrency:
+      group: contribute-next-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - run: gh workflow run contribute.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
